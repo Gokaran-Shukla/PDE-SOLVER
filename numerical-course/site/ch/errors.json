@@ -1,0 +1,164 @@
+{
+"id": "errors",
+"title": "Errors, floating point and conditioning",
+"part": 1,
+"time": 50,
+"goals": [
+"Predict how accurately a real number is stored",
+"Spot and remove catastrophic cancellation",
+"Tell an ill-conditioned problem from an unstable algorithm",
+"Balance truncation error against rounding error"
+],
+"books": [
+"higham",
+"overton",
+"muller",
+"wilkinson-err",
+"heath",
+"burden",
+"hamming"
+],
+"text": [
+{
+"t": "Where error comes from",
+"h": "<p>A numerical answer differs from the true one for four reasons: the model leaves out physics, the data are measured, the algorithm replaces an infinite process with a finite one (<strong>truncation error</strong>), and the computer stores numbers with finitely many digits (<strong>rounding error</strong>). This course is about the last two, because those are the ones you control when you choose a method and a step size.</p>\n<p>If <span class=\"m\">\\hat x</span> approximates <span class=\"m\">x</span>, the absolute and relative errors are</p>\n<div class=\"eq\"><span class=\"m d\">E_a=|x-\\hat x|,\\qquad E_r=\\frac{|x-\\hat x|}{|x|}\\quad(x\\neq0).</span></div>\n<p>Relative error is the one to watch. A relative error of <span class=\"m\">5\\times10^{-k}</span> means about <span class=\"m\">k</span> correct significant digits, whatever the size of <span class=\"m\">x</span>.</p>\n"
+},
+{
+"t": "How a computer stores a real number",
+"h": "<p>IEEE double precision stores</p>\n<div class=\"eq\"><span class=\"m d\">x=\\pm(1.b_1b_2\\ldots b_{52})_2\\times2^{e},\\qquad -1022\\le e\\le1023.</span></div>\n<p>There are 53 significant bits, counting the leading 1. The gap between 1 and the next larger number is <strong>machine epsilon</strong>, <span class=\"m\">\\varepsilon=2^{-52}\\approx2.22\\times10^{-16}</span>. Rounding to nearest gives the central fact of floating-point arithmetic: for any <span class=\"m\">x</span> in range,</p>\n<div class=\"eq\"><span class=\"m d\">\\mathrm{fl}(x)=x(1+\\delta),\\quad|\\delta|\\le u=\\tfrac{\\varepsilon}{2}\\approx1.11\\times10^{-16},</span></div>\n<p>and each basic operation behaves as if it were done exactly and then rounded,</p>\n<div class=\"eq\"><span class=\"m d\">\\mathrm{fl}(a\\circ b)=(a\\circ b)(1+\\delta),\\quad|\\delta|\\le u.</span></div>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Format</th>\n<th>Significant bits</th>\n<th><span class=\"m\">u</span></th>\n<th>Largest number</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Half</td>\n<td>11</td>\n<td><span class=\"m\">4.9\\times10^{-4}</span></td>\n<td><span class=\"m\">6.6\\times10^{4}</span></td>\n</tr>\n<tr>\n<td>Single</td>\n<td>24</td>\n<td><span class=\"m\">6.0\\times10^{-8}</span></td>\n<td><span class=\"m\">3.4\\times10^{38}</span></td>\n</tr>\n<tr>\n<td>Double</td>\n<td>53</td>\n<td><span class=\"m\">1.1\\times10^{-16}</span></td>\n<td><span class=\"m\">1.8\\times10^{308}</span></td>\n</tr>\n</tbody>\n</table></div>\n<p>The spacing between neighbours grows with the number, so floating-point addition is not associative, and 0.1 is not stored exactly because its binary expansion never ends.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nprint(0.1 + 0.2 == 0.3, 0.1 + 0.2 - 0.3)\nprint((1e16 + 1) - 1e16)            # the 1 is lost\nprint(np.spacing(1.0), np.spacing(1e6))</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">False 5.551115123125783e-17\n0.0\n2.220446049250313e-16 1.1641532182693481e-10</pre></figure>\n"
+},
+{
+"t": "Catastrophic cancellation",
+"h": "<p>Subtracting two nearly equal numbers is itself almost exact. The trouble is that it exposes the rounding errors already in the operands. If <span class=\"m\">\\hat a=a(1+\\delta_a)</span> and <span class=\"m\">\\hat b=b(1+\\delta_b)</span>, then</p>\n<div class=\"eq\"><span class=\"m d\">\\left|\\frac{(\\hat a-\\hat b)-(a-b)}{a-b}\\right|\\le\\max(|\\delta_a|,|\\delta_b|)\\,\\frac{|a|+|b|}{|a-b|}.</span></div>\n<p>The fraction on the right is the amplification. When <span class=\"m\">a</span> and <span class=\"m\">b</span> agree to 10 digits, 10 digits are lost.</p>\n<p>The cure is algebra rather than more digits. For the quadratic <span class=\"m\">ax^2+bx+c=0</span> with <span class=\"m\">b^2\\gg4ac</span>, compute the root that adds numbers of the same sign first, then use the product of the roots:</p>\n<div class=\"eq\"><span class=\"m d\">q=-\\tfrac12\\left(b+\\operatorname{sign}(b)\\sqrt{b^2-4ac}\\right),\\qquad x_1=\\frac qa,\\quad x_2=\\frac cq.</span></div>\n"
+},
+{
+"t": "Conditioning belongs to the problem",
+"h": "<p>The <strong>condition number</strong> measures how much a relative change in the input is magnified in the exact output. For a differentiable scalar function,</p>\n<div class=\"eq\"><span class=\"m d\">\\kappa(x)=\\left|\\frac{x\\,f&#x27;(x)}{f(x)}\\right|.</span></div>\n<p>If <span class=\"m\">\\kappa=10^6</span>, a perfect algorithm fed 16-digit data can still promise only about 10 digits. Nothing in the code can repair that.</p>\n"
+},
+{
+"t": "Stability belongs to the algorithm",
+"h": "<p>An algorithm is <strong>backward stable</strong> if its computed answer is the exact answer to a slightly perturbed problem: <span class=\"m\">\\hat y=f(x+\\Delta x)</span> with <span class=\"m\">|\\Delta x|/|x|=O(u)</span>. Combining the two ideas gives the rule of thumb used throughout the subject:</p>\n<div class=\"eq\"><span class=\"m d\">\\text{forward error}\\;\\lesssim\\;\\text{condition number}\\times\\text{backward error}.</span></div>\n<p>A bad answer therefore has two possible causes. If the problem is ill-conditioned, reformulate the problem. If the algorithm is unstable, change the algorithm.</p>\n"
+},
+{
+"t": "The step-size trade-off",
+"h": "<p>The central difference <span class=\"m\">D_h=\\dfrac{f(x+h)-f(x-h)}{2h}</span> has truncation error <span class=\"m\">\\frac{h^2}{6}|f&#x27;&#x27;&#x27;|</span>, which shrinks with <span class=\"m\">h</span>, and rounding error of about <span class=\"m\">\\frac{u|f|}{h}</span>, which grows. The total</p>\n<div class=\"eq\"><span class=\"m d\">E(h)\\approx\\frac{h^2}{6}M_3+\\frac{u\\,M_0}{h}</span></div>\n<p>is smallest at <span class=\"m\">h^*=(3uM_0/M_3)^{1/3}</span>, about <span class=\"m\">10^{-5}</span> in double precision. Move the slider and watch the error fall along the truncation slope, then climb again.</p>\n<div class=\"lab\" data-lab=\"float\"></div>\n"
+}
+],
+"problems": [
+{
+"t": "The quadratic formula fails",
+"q": "<p>Solve <span class=\"m\">x^2-10^8x+1=0</span> in double precision with the textbook formula, then with the stable formula. Compare the smaller root.</p>\n",
+"a": "<p><strong>Step 1. Discriminant.</strong> <span class=\"m\">b^2-4ac=10^{16}-4</span>. The spacing of doubles just below <span class=\"m\">10^{16}</span> is 1, so this subtraction is still representable, but its square root, <span class=\"m\">10^8-2\\times10^{-8}</span>, must be rounded to a grid of spacing <span class=\"m\">1.49\\times10^{-8}</span>.</p>\n<p><strong>Step 2. Textbook formula.</strong> <span class=\"m\">x_2=\\dfrac{10^8-\\sqrt{10^{16}-4}}{2}</span> evaluates to 7.450581e-09.</p>\n<p><strong>Step 3. Stable formula.</strong> <span class=\"m\">q=\\frac12(10^8+\\sqrt{10^{16}-4})</span> evaluates to 1.00000000e+08, and <span class=\"m\">x_2=1/q</span> evaluates to 1.000000000000000e-08.</p>\n<p><strong>Step 4. Compare.</strong> The true root is <span class=\"m\">1.0000000000000001\\times10^{-8}</span>. The textbook formula has a relative error of 25.5 %. The stable formula is correct to full precision, for the same cost.</p>\n"
+},
+{
+"t": "Rewriting to avoid cancellation",
+"q": "<p>Evaluate <span class=\"m\">f(x)=\\dfrac{1-\\cos x}{x^2}</span> at <span class=\"m\">x=10^{-8}</span>. The limit as <span class=\"m\">x\\to0</span> is <span class=\"m\">\\tfrac12</span>.</p>\n",
+"a": "<p><strong>Direct evaluation.</strong> <span class=\"m\">\\cos(10^{-8})=1-5\\times10^{-17}</span>, which is closer to 1 than to any other double, so it rounds to exactly 1. The computed value is 0.0, a 100% error.</p>\n<p><strong>Rewrite.</strong> Since <span class=\"m\">1-\\cos x=2\\sin^2(x/2)</span>,</p>\n<div class=\"eq\"><span class=\"m d\">f(x)=\\frac12\\left(\\frac{\\sin(x/2)}{x/2}\\right)^2.</span></div>\n<p>Now nothing is subtracted, and the computed value is 0.500000000000000, correct to machine precision.</p>\n"
+},
+{
+"t": "Condition number of a function",
+"q": "<p>Find the condition number of <span class=\"m\">f(x)=\\tan x</span> at <span class=\"m\">x=1.57</span>. If <span class=\"m\">x</span> is known to 6 significant digits, how many digits of <span class=\"m\">\\tan x</span> can be trusted?</p>\n",
+"a": "<p><span class=\"m\">f&#x27;(x)=\\sec^2x=1+\\tan^2x</span>, so</p>\n<div class=\"eq\"><span class=\"m d\">\\kappa=\\left|\\frac{x(1+\\tan^2x)}{\\tan x}\\right|.</span></div>\n<p>At <span class=\"m\">x=1.57</span>: <span class=\"m\">\\tan x=</span> 1255.7656, so <span class=\"m\">\\kappa=\\dfrac{1.57\\,(1+1255.7656^2)}{1255.7656}=</span> 1971.6.</p>\n<p>That is about <span class=\"m\">10^{3.3}</span>, so roughly 3 digits are lost and only about 3 of the 6 survive. The loss comes from the nearby pole at <span class=\"m\">\\pi/2</span>, so every algorithm suffers it.</p>\n"
+},
+{
+"t": "Best step for a central difference",
+"q": "<p>For <span class=\"m\">f(x)=e^x</span> at <span class=\"m\">x=0</span>, estimate the best step <span class=\"m\">h^*</span> and the error there. Use <span class=\"m\">u=1.11\\times10^{-16}</span>.</p>\n",
+"a": "<p>With <span class=\"m\">M_0=M_3=1</span>, setting <span class=\"m\">E&#x27;(h)=\\dfrac h3-\\dfrac u{h^2}=0</span> gives</p>\n<div class=\"eq\"><span class=\"m d\">h^*=(3u)^{1/3}=(3.33\\times10^{-16})^{1/3}=6.93\\times10^{-6}.</span></div>\n<p>The error at the optimum is <span class=\"m\">\\dfrac{h^{*2}}6+\\dfrac u{h^*}=2.40\\times10^{-11}</span>.</p>\n<p>So a second-order difference gives about 10 or 11 correct digits at best, never 16. Taking <span class=\"m\">h=10^{-12}</span> &quot;to be safe&quot; would raise the rounding part to about <span class=\"m\">10^{-4}</span>.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Which of these can be improved by choosing a better algorithm for the same problem?",
+"o": [
+"The condition number",
+"The backward error",
+"Measurement error in the data",
+"The value of machine epsilon"
+],
+"c": 1,
+"e": "Backward error depends on the algorithm. The condition number depends only on the problem."
+},
+{
+"q": "Why is <span class=\"m\">0.1+0.2\\neq0.3</span> in double precision?",
+"o": [
+"The adder in the processor is only approximate",
+"Doubles hold only 8 decimal digits",
+"None of the three decimals has a finite binary expansion",
+"Addition overflows"
+],
+"c": 2,
+"e": "Each is rounded on input, and the rounded inputs do not add up to the rounded 0.3."
+},
+{
+"q": "You halve <span class=\"m\">h</span> in a central difference from <span class=\"m\">10^{-9}</span> to <span class=\"m\">5\\times10^{-10}</span>. The error will most likely",
+"o": [
+"fall by a factor of 4",
+"fall by a factor of 2",
+"grow by about a factor of 2",
+"stay the same"
+],
+"c": 2,
+"e": "Below <span class=\"m\">h^*\\approx10^{-5}</span>, rounding error <span class=\"m\">u/h</span> dominates, and it doubles when <span class=\"m\">h</span> halves."
+},
+{
+"q": "A backward stable algorithm is applied to a problem with <span class=\"m\">\\kappa=10^{12}</span> in double precision. Roughly how many digits are right?",
+"o": [
+"16",
+"12",
+"4",
+"0"
+],
+"c": 2,
+"e": "About <span class=\"m\">16-12=4</span>. Stability cannot protect you from ill-conditioning."
+},
+{
+"q": "Which expression is safest for large <span class=\"m\">x</span>?",
+"o": [
+"<span class=\"m\">\\sqrt{x+1}-\\sqrt x</span>",
+"<span class=\"m\">1/(\\sqrt{x+1}+\\sqrt x)</span>",
+"<span class=\"m\">\\sqrt x(\\sqrt{1+1/x}-1)</span>",
+"They are all the same"
+],
+"c": 1,
+"e": "They are equal on paper, but only the second avoids subtracting nearly equal numbers."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "Compute the relative error, in percent, of <span class=\"m\">22/7</span> as an approximation to <span class=\"m\">\\pi</span>.",
+"n": 0.040249943,
+"tol": 0.02,
+"show": "0.0402",
+"e": "<span class=\"m\">|22/7-\\pi|/\\pi=4.02\\times10^{-4}</span>, or 0.0402%."
+},
+{
+"q": "Find the condition number of <span class=\"m\">f(x)=\\ln x</span> at <span class=\"m\">x=1.01</span>.",
+"n": 100.49917,
+"tol": 0.01,
+"show": "100.50",
+"e": "<span class=\"m\">\\kappa=|x\\cdot\\frac1x/\\ln x|=1/\\ln1.01</span>. The logarithm is ill-conditioned near 1."
+},
+{
+"q": "What is the gap between 1024 and the next larger double? Answer in units of <span class=\"m\">10^{-13}</span>.",
+"n": 2.2737368,
+"tol": 0.01,
+"show": "2.274",
+"e": "<span class=\"m\">1024=2^{10}</span>, so the gap is <span class=\"m\">2^{10-52}=2^{-42}=2.274\\times10^{-13}</span>."
+},
+{
+"q": "A forward difference has error <span class=\"m\">\\frac h2M_2+\\frac{2u}hM_0</span>. With <span class=\"m\">M_0=M_2=1</span> and <span class=\"m\">u=1.11\\times10^{-16}</span>, find the best <span class=\"m\">h</span> in units of <span class=\"m\">10^{-8}</span>.",
+"n": 2.1071308,
+"tol": 0.02,
+"show": "2.107",
+"e": "Setting the derivative to zero gives <span class=\"m\">h=\\sqrt{4u}=2.1\\times10^{-8}</span>."
+}
+]
+}
+]
+}

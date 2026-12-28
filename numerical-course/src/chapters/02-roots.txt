@@ -1,0 +1,167 @@
+id: roots
+title: Solving a single nonlinear equation
+part: 1
+time: 50
+goals: Bracket a root and guarantee convergence | Derive Newton's method and its quadratic convergence | Measure the order of convergence from data | Choose a stopping test that means something
+books: burden kelley dennis ortega sauer chapra press
+===text
+## The problem
+Find $x$ with $f(x)=0$. Few equations that matter have closed-form roots: the Colebrook friction factor, Kepler's equation and the van der Waals volume all need iteration. Every method below makes the same trade between **safety**, a guarantee of converging, and **speed**, the number of digits gained per function evaluation.
+
+## Bisection
+If $f$ is continuous and $f(a)f(b)<0$, the intermediate value theorem puts a root in $[a,b]$. Halve the interval and keep the half where the sign changes. After $n$ steps the midpoint satisfies
+$$|x_n-x^*|\le\frac{b-a}{2^{n+1}},\qquad n\ge\log_2\frac{b-a}{\text{tol}}-1.$$
+Each step gains one bit, so three decimal digits cost about ten steps. The method is slow, but it cannot fail when the function is continuous and the bracket is valid.
+
+## Fixed-point iteration
+Rewrite $f(x)=0$ as $x=g(x)$ and iterate $x_{n+1}=g(x_n)$. Subtracting $x^*=g(x^*)$ and using the mean value theorem gives $e_{n+1}=g'(\xi_n)e_n$. The iteration converges locally when $|g'(x^*)|<1$, and the error shrinks by about $|g'(x^*)|$ each step. The same equation can be rearranged into a convergent or a divergent $g$.
+
+## Newton's method
+Replace $f$ by its tangent line and solve that instead:
+$$x_{n+1}=x_n-\frac{f(x_n)}{f'(x_n)}.$$
+**Why it is fast.** Expand about $x_n$: $0=f(x^*)=f(x_n)+f'(x_n)(x^*-x_n)+\tfrac12f''(\xi)(x^*-x_n)^2$. Divide by $f'(x_n)$ and rearrange:
+$$e_{n+1}=\frac{f''(\xi)}{2f'(x_n)}\,e_n^2.$$
+The error is squared, so the number of correct digits roughly doubles each step. This **quadratic convergence** needs a simple root ($f'(x^*)\ne0$) and a start that is close enough. At a root of multiplicity $m$ it drops to linear with factor $1-1/m$. Far from the root, Newton can cycle or escape to infinity.
+
+{{lab:newton}}
+
+## The secant method
+When $f'$ is unavailable, use the slope through the last two points:
+$$x_{n+1}=x_n-f(x_n)\frac{x_n-x_{n-1}}{f(x_n)-f(x_{n-1})}.$$
+Its order is the golden ratio, $p=\frac{1+\sqrt5}2\approx1.618$. It uses one new function value per step where Newton uses two evaluations, so per evaluation it is often the faster method.
+
+## Hybrid methods and stopping
+Production codes such as Brent's method keep a bracket, try a fast step, and bisect whenever the fast step leaves the bracket or shrinks it too slowly. Below is the simplest version: safeguarded Newton.
+
+```python
+import math
+
+def newton_safe(f, df, a, b, tol=1e-12, maxit=100):
+    fa = f(a)
+    assert fa * f(b) < 0, "no sign change"
+    x = 0.5 * (a + b)
+    for n in range(1, maxit + 1):
+        fx = f(x)
+        if fa * fx < 0: b = x
+        else:           a, fa = x, fx
+        d = df(x)
+        new = x - fx / d if d != 0 else a
+        if not (a < new < b):          # Newton left the bracket: bisect
+            new = 0.5 * (a + b)
+        if abs(new - x) <= tol * max(1, abs(new)):
+            return new, n
+        x = new
+    raise RuntimeError("no convergence")
+
+root, n = newton_safe(lambda x: x**3 - 2*x - 5, lambda x: 3*x*x - 2, 2, 3)
+print(f"root = {root:.12f} after {n} steps")
+```
+
+A small residual $|f(x_n)|$ does not prove a small error, because $|e_n|\approx|f(x_n)|/|f'(x^*)|$. Where the graph is flat, the residual is tiny far from the root. Test the step size as well as the residual.
+===py
+f=lambda x:math.cos(x)-x
+def newt(f,df,x,n):
+    r=[x]
+    for _ in range(n): x=x-f(x)/df(x); r.append(x)
+    return r
+N=newt(f,lambda x:-math.sin(x)-1,1.0,4); xs=0.7390851332151607
+T1=tab(['$n$','$x_n$','$|e_n|$'],[(i,x,abs(x-xs)) for i,x in enumerate(N)],['d','.12f','.2e'])
+a,b=1.,2.;R=[]
+g=lambda x:x**3-x-2
+for i in range(1,7):
+    c=(a+b)/2; R.append((i,a,b,c,g(c)))
+    if g(a)*g(c)<0:b=c
+    else:a=c
+T2=tab(['$n$','$a$','$b$','midpoint','$f(\\text{mid})$'],R,['d','.6f','.6f','.6f','.5f'])
+def sec(f,x0,x1,n):
+    r=[x0,x1]
+    for _ in range(n): x0,x1=x1,x1-f(x1)*(x1-x0)/(f(x1)-f(x0)); r.append(x1)
+    return r
+S=sec(lambda x:x**2-2,1.,2.,5)
+T3=tab(['$n$','$x_n$','$|e_n|$'],[(i,x,abs(x-2**.5)) for i,x in enumerate(S)],['d','.10f','.2e'])
+es=[abs(x-2**.5) for x in S]; pest=math.log(es[6]/es[5])/math.log(es[5]/es[4])
+Re=1e5;rr=1e-4
+F=[0.02]
+for _ in range(4):
+    F.append((-2*math.log10(rr/3.7+2.51/(Re*math.sqrt(F[-1]))))**-2)
+===problem Bisection by hand
+Use bisection on $f(x)=x^3-x-2$ in $[1,2]$. Carry out six steps, then find how many steps guarantee an error below $10^{-6}$.
+---
+$f(1)=-2$ and $f(2)=4$, so the bracket is valid.
+
+«T2»
+
+After six steps the root lies in $[«a::.6f»,«b::.6f»]$. The exact root is $1.521380$.
+
+For the guarantee, $\dfrac{1}{2^{n+1}}\le10^{-6}$ gives $n\ge\log_2 10^6-1=«math.log2(1e6)-1::.2f»$, so **19 steps**.
+===problem Newton on cos x = x
+Solve $\cos x=x$ from $x_0=1$ and check that convergence is quadratic.
+---
+Take $f(x)=\cos x-x$ and $f'(x)=-\sin x-1$. The first step is
+$$x_1=1-\frac{\cos1-1}{-\sin1-1}=1-\frac{«math.cos(1)-1::.6f»}{«-math.sin(1)-1::.6f»}=«N[1]::.6f».$$
+
+«T1»
+
+Theory predicts $e_{n+1}\approx C e_n^2$ with $C=\left|\dfrac{f''}{2f'}\right|=\dfrac{\cos x^*}{2(1+\sin x^*)}=«math.cos(xs)/2/(1+math.sin(xs))::.3f»$. From the table, $e_2/e_1^2=«abs(N[2]-xs)/abs(N[1]-xs)**2::.3f»$, which agrees.
+===problem Order of the secant method
+Apply the secant method to $x^2-2=0$ with $x_0=1$, $x_1=2$ and estimate its order from the errors.
+---
+First step: $x_2=2-2\cdot\dfrac{2-1}{2-(-1)}=1.333333$.
+
+«T3»
+
+The order follows from three consecutive errors:
+$$p\approx\frac{\ln(e_6/e_5)}{\ln(e_5/e_4)}=«pest::.3f»,$$
+close to the theoretical 1.618.
+===problem Friction factor in a pipe
+Solve the Colebrook equation $\dfrac1{\sqrt f}=-2\log_{10}\!\left(\dfrac{\varepsilon/D}{3.7}+\dfrac{2.51}{Re\sqrt f}\right)$ for $Re=10^5$ and $\varepsilon/D=10^{-4}$ by fixed-point iteration from $f_0=0.02$.
+---
+Iterate $f_{n+1}=\left[-2\log_{10}\left(\dfrac{10^{-4}}{3.7}+\dfrac{2.51}{10^5\sqrt{f_n}}\right)\right]^{-2}$.
+
+«tab(['$n$','$f_n$'],list(enumerate(F)),['d','.8f'])»
+
+The ratio of successive changes is about «abs((F[3]-F[2])/(F[2]-F[1]))::.2f», so $|g'|$ is small and the iteration gains about one digit a step. The friction factor is **$f=«F[4]::.5f»$**.
+===quiz Concepts
+Q Bisection needs 20 steps for a certain tolerance. How many are needed for a tolerance 1000 times smaller?
+- 23
++ 30
+- 40
+- 20 000
+E Each step halves the error, and $2^{10}\approx1000$, so ten more steps.
+Q Newton's method converges only linearly when
+- the starting point is negative
+- $f''(x^*)=0$
++ the root is a multiple root
+- $f$ is a polynomial
+E At a multiple root $f'(x^*)=0$, which breaks the quadratic error formula. The factor becomes $1-1/m$.
+Q $x=g(x)$ has $g'(x^*)=-1.4$. Fixed-point iteration started near $x^*$ will
+- converge, alternating sides
+- converge from one side
++ move away from $x^*$, alternating sides
+- converge quadratically
+E $|g'|>1$ means divergence, and the negative sign makes the error alternate.
+Q Why can the secant method beat Newton in run time?
+- It has a higher order
+- It always converges
++ It needs one new function value per step and no derivative
+- It uses less memory
+E Two secant steps cost about one Newton step when $f'$ costs as much as $f$, and $1.618^2\approx2.6>2$.
+Q The residual is $10^{-10}$ and $f'(x^*)\approx10^{-6}$. The error is about
+- $10^{-16}$
+- $10^{-10}$
++ $10^{-4}$
+- $10^{-6}$
+E $|e|\approx|f|/|f'|=10^{-4}$. A flat function hides the error.
+===quiz Calculations
+Q One Newton step for $x^2-7=0$ from $x_0=3$. Give $x_1$.
+= 3-2/6 ; .001 ; .5f
+E $x_1=3-\frac{9-7}{6}=2.66667$.
+Q How many bisection steps guarantee an error below $10^{-4}$ on a bracket of width 3?
+= math.ceil(math.log2(3e4)-1) ; .001 ; .0f
+E $n\ge\log_2(3\times10^4)-1=13.87$, so 14.
+Q Two Newton steps for $e^x=3x$ from $x_0=0$. Give $x_2$.
+= newt(lambda x:math.exp(x)-3*x,lambda x:math.exp(x)-3,0.,2)[2] ; .002 ; .5f
+E $x_1=0-\frac{1}{1-3}=0.5$, then $x_2=0.5-\frac{e^{0.5}-1.5}{e^{0.5}-3}=0.61006$.
+Q Solve Kepler's equation $E-0.3\sin E=1$ for $E$ in radians.
+= newt(lambda E:E-.3*math.sin(E)-1,lambda E:1-.3*math.cos(E),1.,9)[-1] ; .002 ; .5f
+E Newton from $E_0=1$ converges in three steps.

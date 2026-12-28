@@ -1,0 +1,155 @@
+{
+"id": "iterative",
+"title": "Stationary iterative methods",
+"part": 1,
+"time": 45,
+"goals": [
+"Write Jacobi, Gauss–Seidel and SOR as matrix splittings",
+"Predict convergence from the spectral radius",
+"Choose the relaxation factor",
+"Explain why smooth error is slow to remove"
+],
+"books": [
+"varga",
+"young",
+"saad",
+"greenbaum",
+"isaacson",
+"kelley",
+"golub"
+],
+"text": [
+{
+"t": "Why iterate",
+"h": "<p>A 3D grid with <span class=\"m\">100^3</span> points gives a million unknowns but only seven nonzeros per row. Elimination destroys that sparsity. An iterative method only ever multiplies by <span class=\"m\">A</span>, which costs about <span class=\"m\">7n</span> operations, and it can stop as soon as the answer is good enough.</p>\n"
+},
+{
+"t": "Splittings",
+"h": "<p>Write <span class=\"m\">A=M-N</span> with <span class=\"m\">M</span> easy to invert, and iterate</p>\n<div class=\"eq\"><span class=\"m d\">Mx^{(k+1)}=Nx^{(k)}+b\\quad\\Longleftrightarrow\\quad x^{(k+1)}=x^{(k)}+M^{-1}r^{(k)}.</span></div>\n<p>With <span class=\"m\">A=D-L-U</span> (diagonal, minus strictly lower part, minus strictly upper part):</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Method</th>\n<th><span class=\"m\">M</span></th>\n<th>Component form</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Jacobi</td>\n<td><span class=\"m\">D</span></td>\n<td><span class=\"m\">x_i^{new}=\\frac1{a_{ii}}\\big(b_i-\\sum_{j\\ne i}a_{ij}x_j^{old}\\big)</span></td>\n</tr>\n<tr>\n<td>Gauss–Seidel</td>\n<td><span class=\"m\">D-L</span></td>\n<td>the same, using new values as soon as they exist</td>\n</tr>\n<tr>\n<td>SOR</td>\n<td><span class=\"m\">\\frac1\\omega D-L</span></td>\n<td><span class=\"m\">x_i\\leftarrow(1-\\omega)x_i+\\omega x_i^{GS}</span></td>\n</tr>\n</tbody>\n</table></div>\n"
+},
+{
+"t": "Convergence",
+"h": "<p>The error obeys <span class=\"m\">e^{(k+1)}=Ge^{(k)}</span> with <span class=\"m\">G=M^{-1}N=I-M^{-1}A</span>. The iteration converges from every starting vector if and only if the <strong>spectral radius</strong> satisfies</p>\n<div class=\"eq\"><span class=\"m d\">\\rho(G)=\\max_i|\\lambda_i(G)|&lt;1.</span></div>\n<p>Gaining one decimal digit takes about <span class=\"m\">1/(-\\log_{10}\\rho)</span> steps. Two conditions are easy to check. Strict diagonal dominance, <span class=\"m\">|a_{ii}|&gt;\\sum_{j\\ne i}|a_{ij}|</span>, makes Jacobi and Gauss–Seidel converge. Symmetric positive definiteness makes Gauss–Seidel converge, and SOR too for <span class=\"m\">0&lt;\\omega&lt;2</span>.</p>\n"
+},
+{
+"t": "The model problem",
+"h": "<p>For the 2D Laplacian on an <span class=\"m\">N\\times N</span> interior grid with <span class=\"m\">h=1/(N+1)</span>,</p>\n<div class=\"eq\"><span class=\"m d\">\\rho_J=\\cos\\pi h\\approx1-\\tfrac{\\pi^2h^2}2,\\qquad\\rho_{GS}=\\rho_J^2,\\qquad\\omega_{opt}=\\frac2{1+\\sin\\pi h},\\quad\\rho_{SOR}=\\omega_{opt}-1.</span></div>\n<p>Jacobi needs <span class=\"m\">O(N^2)</span> sweeps and optimal SOR only <span class=\"m\">O(N)</span>. On a <span class=\"m\">100\\times100</span> grid that is roughly 14 000 sweeps against 230 for six digits.</p>\n<div class=\"lab\" data-lab=\"relax\"></div>\n"
+},
+{
+"t": "Smooth error is the hard part",
+"h": "<p>A Jacobi sweep replaces each value by an average of its neighbours. That removes jagged error immediately and hardly touches smooth error: the mode <span class=\"m\">\\sin(\\pi x)</span> is multiplied by <span class=\"m\">\\cos\\pi h\\approx1</span> per sweep. Poor solver, excellent <strong>smoother</strong>. Chapter 34 turns this weakness into the fastest solver known for elliptic problems, by moving the smooth error to a coarser grid, where it looks jagged again.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\n\ndef sor(A, b, omega=1.0, tol=1e-8, maxit=10000):\n    x = np.zeros(len(b)); nb = np.linalg.norm(b)\n    for k in range(1, maxit + 1):\n        for i in range(len(b)):\n            gs = (b[i] - A[i] @ x + A[i, i] * x[i]) / A[i, i]\n            x[i] += omega * (gs - x[i])\n        if np.linalg.norm(b - A @ x) &lt;= tol * nb:\n            return x, k\n    return x, maxit\n\nn = 30; h = 1 / (n + 1)\nA = 2*np.eye(n) - np.eye(n, k=1) - np.eye(n, k=-1); b = h*h*np.ones(n)\nw = 2 / (1 + np.sin(np.pi * h))\nprint(&quot;Gauss-Seidel sweeps:&quot;, sor(A, b)[1])\nprint(f&quot;SOR sweeps, omega = {w:.3f}:&quot;, sor(A, b, w)[1])</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">Gauss-Seidel sweeps: 1783\nSOR sweeps, omega = 1.816: 115</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Jacobi and Gauss–Seidel side by side",
+"q": "<p>Solve <span class=\"m\">\\begin{pmatrix}10&amp;-1&amp;2\\\\-1&amp;11&amp;-1\\\\2&amp;-1&amp;10\\end{pmatrix}x=\\begin{pmatrix}6\\\\25\\\\-11\\end{pmatrix}</span> from <span class=\"m\">x^{(0)}=0</span>.</p>\n",
+"a": "<p>The matrix is strictly diagonally dominant (<span class=\"m\">10&gt;3</span>, <span class=\"m\">11&gt;2</span>, <span class=\"m\">10&gt;3</span>), so both methods converge.</p>\n<p><strong>First Jacobi step:</strong> <span class=\"m\">x=(6/10,\\,25/11,\\,-11/10)=(0.6,\\,2.2727,\\,-1.1)</span>.</p>\n<p><strong>First Gauss–Seidel step:</strong> <span class=\"m\">x_1=0.6</span>, then <span class=\"m\">x_2=(25+0.6)/11=2.3273</span>, then <span class=\"m\">x_3=(-11-2(0.6)+2.3273)/10=-0.9873</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">k</span></th>\n<th style=\"text-align:right\">Jacobi <span class=\"m\">x_1</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_2</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_3</span></th>\n<th style=\"text-align:right\">G–S <span class=\"m\">x_1</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_2</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_3</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">0.60000</td>\n<td style=\"text-align:right\">2.27273</td>\n<td style=\"text-align:right\">-1.10000</td>\n<td style=\"text-align:right\">0.60000</td>\n<td style=\"text-align:right\">2.32727</td>\n<td style=\"text-align:right\">-0.98727</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">1.04727</td>\n<td style=\"text-align:right\">2.22727</td>\n<td style=\"text-align:right\">-0.99273</td>\n<td style=\"text-align:right\">1.03018</td>\n<td style=\"text-align:right\">2.27663</td>\n<td style=\"text-align:right\">-1.07837</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">1.02127</td>\n<td style=\"text-align:right\">2.27769</td>\n<td style=\"text-align:right\">-1.08673</td>\n<td style=\"text-align:right\">1.04334</td>\n<td style=\"text-align:right\">2.26954</td>\n<td style=\"text-align:right\">-1.08171</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">1.04511</td>\n<td style=\"text-align:right\">2.26678</td>\n<td style=\"text-align:right\">-1.07649</td>\n<td style=\"text-align:right\">1.04330</td>\n<td style=\"text-align:right\">2.26923</td>\n<td style=\"text-align:right\">-1.08174</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\">1.04197</td>\n<td style=\"text-align:right\">2.26988</td>\n<td style=\"text-align:right\">-1.08235</td>\n<td style=\"text-align:right\">1.04327</td>\n<td style=\"text-align:right\">2.26923</td>\n<td style=\"text-align:right\">-1.08173</td>\n</tr>\n</tbody>\n</table></div>\n<p>The exact solution is <span class=\"m\">(1.04327,2.26923,-1.08173)</span>. After five sweeps the largest Jacobi error is 1.3e-03, and the largest Gauss–Seidel error is 1.4e-06.</p>\n"
+},
+{
+"t": "Spectral radii",
+"q": "<p>Compute <span class=\"m\">\\rho(G)</span> for both methods in the previous problem and predict the number of steps per decimal digit.</p>\n",
+"a": "<p>For Jacobi, <span class=\"m\">G_J=I-D^{-1}A</span>. Its eigenvalues give <span class=\"m\">\\rho_J=0.2679</span>. For Gauss–Seidel, <span class=\"m\">\\rho_{GS}=0.0426</span>.</p>\n<p>Steps per digit are <span class=\"m\">-1/\\log_{10}\\rho</span>: 1.75 for Jacobi and 0.73 for Gauss–Seidel. Five Gauss–Seidel sweeps should therefore gain about 6.9 digits, in line with the table.</p>\n"
+},
+{
+"t": "Choosing the relaxation factor",
+"q": "<p>A Poisson problem is solved on a <span class=\"m\">20\\times20</span> interior grid. Find <span class=\"m\">\\omega_{opt}</span> and the sweeps needed to reduce the error by <span class=\"m\">10^{-6}</span> with Jacobi, Gauss–Seidel and optimal SOR.</p>\n",
+"a": "<p><span class=\"m\">h=1/21</span>, so <span class=\"m\">\\rho_J=\\cos(\\pi/21)=0.988831</span>.</p>\n<p><span class=\"m\">\\omega_{opt}=\\dfrac2{1+\\sin(\\pi/21)}=1.7406</span> and <span class=\"m\">\\rho_{SOR}=\\omega_{opt}-1=0.7406</span>.</p>\n<p>The number of sweeps is <span class=\"m\">k=\\ln10^{-6}/\\ln\\rho</span>:</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\">Method</th>\n<th style=\"text-align:right\"><span class=\"m\">\\rho</span></th>\n<th style=\"text-align:right\">Sweeps</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">Jacobi</td>\n<td style=\"text-align:right\">0.98883</td>\n<td style=\"text-align:right\">1231</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">Gauss–Seidel</td>\n<td style=\"text-align:right\">0.97779</td>\n<td style=\"text-align:right\">616</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">SOR</td>\n<td style=\"text-align:right\">0.74058</td>\n<td style=\"text-align:right\">47</td>\n</tr>\n</tbody>\n</table></div>\n<p>SOR is about 27 times faster than Jacobi, and the advantage grows in proportion to <span class=\"m\">N</span>.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "An iteration <span class=\"m\">e^{(k+1)}=Ge^{(k)}</span> converges for every start exactly when",
+"o": [
+"<span class=\"m\">\\|G\\|_\\infty&lt;1</span>",
+"<span class=\"m\">\\rho(G)&lt;1</span>",
+"<span class=\"m\">G</span> is symmetric",
+"<span class=\"m\">\\det G&lt;1</span>"
+],
+"c": 1,
+"e": "A norm below 1 is sufficient but not necessary. The spectral radius decides."
+},
+{
+"q": "On the model Poisson problem, one Gauss–Seidel sweep is worth about how many Jacobi sweeps?",
+"o": [
+"1",
+"2",
+"4",
+"<span class=\"m\">N</span>"
+],
+"c": 1,
+"e": "<span class=\"m\">\\rho_{GS}=\\rho_J^2</span>."
+},
+{
+"q": "SOR with <span class=\"m\">\\omega=2.1</span> on a symmetric positive definite matrix will",
+"o": [
+"converge fastest",
+"converge slowly",
+"fail to converge",
+"behave like Jacobi"
+],
+"c": 2,
+"e": "<span class=\"m\">\\rho(G_\\omega)\\ge|\\omega-1|</span>, so <span class=\"m\">\\omega</span> must lie in <span class=\"m\">(0,2)</span>."
+},
+{
+"q": "Which error component does weighted Jacobi remove fastest?",
+"o": [
+"The constant part",
+"The smoothest sine mode",
+"Oscillatory modes at the grid scale",
+"All equally"
+],
+"c": 2,
+"e": "Averaging neighbours cancels rapid oscillation. Smooth error survives, which motivates multigrid."
+},
+{
+"q": "The grid is refined from <span class=\"m\">N</span> to <span class=\"m\">2N</span>. The number of Jacobi sweeps grows by a factor of",
+"o": [
+"1",
+"2",
+"4",
+"8"
+],
+"c": 2,
+"e": "Sweeps scale like <span class=\"m\">1/h^2</span>. Each sweep also costs 4 times more in 2D."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "One Jacobi step from zero for <span class=\"m\">4x+y=9,\\ x+3y=5</span>. Then a second step: what is <span class=\"m\">x</span>?",
+"n": 1.8333333,
+"tol": 0.002,
+"show": "1.8333",
+"e": "First step <span class=\"m\">(2.25,\\,1.6667)</span>, then <span class=\"m\">x=(9-1.6667)/4=1.8333</span>."
+},
+{
+"q": "For <span class=\"m\">\\begin{pmatrix}4&amp;1\\\\1&amp;3\\end{pmatrix}</span>, what is the Jacobi spectral radius?",
+"n": 0.28867513,
+"tol": 0.005,
+"show": "0.2887",
+"e": "<span class=\"m\">G=\\begin{pmatrix}0&amp;-1/4\\\\-1/3&amp;0\\end{pmatrix}</span> has eigenvalues <span class=\"m\">\\pm\\sqrt{1/12}</span>."
+},
+{
+"q": "Find <span class=\"m\">\\omega_{opt}</span> for the model problem with <span class=\"m\">h=1/50</span>.",
+"n": 1.8818384,
+"tol": 0.002,
+"show": "1.8818",
+"e": "<span class=\"m\">2/(1+\\sin(\\pi/50))=1.8818</span>."
+},
+{
+"q": "If <span class=\"m\">\\rho=0.9</span>, how many iterations reduce the error by a factor of 1000? Round up.",
+"n": 66.0,
+"tol": 0.001,
+"show": "66",
+"e": "<span class=\"m\">k=\\ln10^{-3}/\\ln0.9=65.6</span>, so 66."
+}
+]
+}
+]
+}

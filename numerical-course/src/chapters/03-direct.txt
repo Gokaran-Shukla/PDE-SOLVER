@@ -1,0 +1,167 @@
+id: direct
+title: Linear systems: LU, Cholesky and banded solvers
+part: 1
+time: 60
+goals: Factor a matrix and reuse the factors | Explain why pivoting is needed | Bound the error with the condition number | Pick the solver that matches the matrix structure
+books: golub trefethen-bau demmel davis higham watkins strang-cse meurant
+===text
+## Why this chapter carries the rest
+Almost every method in this course ends in $Ax=b$. Finite differences, finite elements and implicit time steps all produce linear systems, and solving them usually takes most of the run time.
+
+## Gaussian elimination is a factorisation
+Subtracting $\ell_{ik}=a_{ik}/a_{kk}$ times row $k$ from each lower row makes the matrix upper triangular. Storing the multipliers gives
+$$A=LU,\qquad L\text{ unit lower triangular},\ U\text{ upper triangular}.$$
+Then $Ax=b$ splits into two triangular solves: $Ly=b$ forwards and $Ux=y$ backwards. The factorisation costs $\tfrac23n^3$ operations and each solve $2n^2$. Factor once and solve for as many right-hand sides as you like. Never form $A^{-1}$: it costs three times as much and is less accurate.
+
+## Pivoting
+Elimination breaks down when a pivot $a_{kk}$ is zero, and it is dangerous when a pivot is merely small. Consider
+$$\begin{pmatrix}10^{-20}&1\\1&1\end{pmatrix}\begin{pmatrix}x_1\\x_2\end{pmatrix}=\begin{pmatrix}1\\2\end{pmatrix},$$
+whose solution is very nearly $(1,1)$. Without pivoting the multiplier is $10^{20}$, the 1 and the 2 in the second row are swamped, and the computed answer is $(0,1)$. **Partial pivoting** swaps the row with the largest $|a_{ik}|$ into place, so every multiplier satisfies $|\ell_{ik}|\le1$. The result is $PA=LU$, which is backward stable in practice.
+
+```python
+import numpy as np
+
+def lu(A):
+    A = A.astype(float).copy(); n = len(A); p = np.arange(n)
+    for k in range(n - 1):
+        m = k + np.argmax(abs(A[k:, k]))        # partial pivoting
+        if m != k:
+            A[[k, m]] = A[[m, k]]; p[[k, m]] = p[[m, k]]
+        A[k+1:, k] /= A[k, k]
+        A[k+1:, k+1:] -= np.outer(A[k+1:, k], A[k, k+1:])
+    return A, p                                 # L and U packed together
+
+def solve(LU, p, b):
+    x = b[p].astype(float); n = len(x)
+    for i in range(n):            x[i] -= LU[i, :i] @ x[:i]
+    for i in reversed(range(n)):  x[i] = (x[i] - LU[i, i+1:] @ x[i+1:]) / LU[i, i]
+    return x
+
+A = np.array([[2., 1, 1], [4, -6, 0], [-2, 7, 2]]); b = np.array([5., -2, 9])
+LU, p = lu(A)
+print("row order", p, " x =", solve(LU, p, b))
+```
+
+## Use the structure
+| Matrix | Method | Cost |
+|---|---|---|
+| General dense | $PA=LU$ | $\tfrac23n^3$ |
+| Symmetric positive definite | Cholesky $A=R^TR$, no pivoting needed | $\tfrac13n^3$ |
+| Banded, half-width $w$ | Banded LU | about $2nw^2$ |
+| Tridiagonal | Thomas algorithm | about $8n$ |
+| Large sparse | Reordered sparse LU, or iteration | depends on fill-in |
+
+**Thomas algorithm.** For $a_ix_{i-1}+b_ix_i+c_ix_{i+1}=d_i$, sweep forward with
+$$c_i'=\frac{c_i}{b_i-a_ic_{i-1}'},\qquad d_i'=\frac{d_i-a_id_{i-1}'}{b_i-a_ic_{i-1}'},$$
+then back-substitute $x_i=d_i'-c_i'x_{i+1}$. One-dimensional implicit PDE solvers are fast because of these few lines.
+
+**Fill-in.** Elimination turns zeros of a sparse matrix into nonzeros. For an $N\times N$ grid Laplacian, natural ordering gives factors with $O(N^3)$ nonzeros, and nested dissection reduces that to $O(N^2\log N)$. In 3D the growth is far worse, which is why the next two chapters turn to iteration.
+
+## How accurate is the answer?
+Define $\kappa(A)=\|A\|\,\|A^{-1}\|$. If $\hat x$ is the computed solution and $r=b-A\hat x$ is its residual, then
+$$\frac{\|x-\hat x\|}{\|x\|}\le\kappa(A)\frac{\|r\|}{\|b\|}.$$
+You lose about $\log_{10}\kappa$ digits. In the plane, a large $\kappa$ means that the two lines are nearly parallel, so a small shift in one moves the crossing point a long way.
+
+{{lab:condition}}
+===py
+import math
+A1=np.array([[2.,1,1],[4,-6,0],[-2,7,2]])
+A2=np.array([[4.,2,2],[2,5,3],[2,3,6]]); Rc=np.linalg.cholesky(A2)
+def thomas(a,b,c,d):
+    n=len(b);cp=[0]*n;dp=[0]*n
+    for i in range(n):
+        m=b[i]-(a[i]*cp[i-1] if i else 0); cp[i]=c[i]/m; dp[i]=(d[i]-(a[i]*dp[i-1] if i else 0))/m
+    x=dp[:]
+    for i in range(n-2,-1,-1): x[i]=dp[i]-cp[i]*x[i+1]
+    return cp,dp,x
+cp,dp,xt=thomas([0,-1,-1,-1],[2.]*4,[-1,-1,-1,0],[1.]*4)
+Ac=np.array([[1,.99],[.99,.98]]); Aci=np.linalg.inv(Ac)
+kc=abs(Ac).sum(1).max()*abs(Aci).sum(1).max()
+xp=np.linalg.solve(Ac,[1.989,1.971])
+H=lambda n:np.array([[1/(i+j+1) for j in range(n)] for i in range(n)])
+===problem LU factorisation by hand
+Factor $A=\begin{pmatrix}2&1&1\\4&-6&0\\-2&7&2\end{pmatrix}$ without pivoting and solve $Ax=(5,-2,9)^T$.
+---
+**Column 1.** $\ell_{21}=4/2=2$ and $\ell_{31}=-2/2=-1$. The rows become $(0,-8,-2)$ and $(0,8,3)$.
+
+**Column 2.** $\ell_{32}=8/(-8)=-1$. The last row becomes $(0,0,1)$.
+$$L=\begin{pmatrix}1&0&0\\2&1&0\\-1&-1&1\end{pmatrix},\qquad U=\begin{pmatrix}2&1&1\\0&-8&-2\\0&0&1\end{pmatrix}.$$
+**Forward, $Ly=b$.** $y_1=5$, $y_2=-2-10=-12$, $y_3=9+5-12=2$.
+
+**Backward, $Ux=y$.** $x_3=2$, $x_2=\dfrac{-12+4}{-8}=1$, $x_1=\dfrac{5-1-2}{2}=1$.
+
+**Answer:** $x=(1,1,2)^T$. Check row 3: $-2+7+4=9$. The determinant comes free: $\det A=2\cdot(-8)\cdot1=-16$.
+===problem Cholesky factorisation
+Find lower triangular $G$ with $GG^T=A$ for $A=\begin{pmatrix}4&2&2\\2&5&3\\2&3&6\end{pmatrix}$.
+---
+Match entries column by column.
+
+$g_{11}=\sqrt4=2$, $g_{21}=2/2=1$, $g_{31}=2/2=1$.
+
+$g_{22}=\sqrt{5-1^2}=2$, $g_{32}=(3-1\cdot1)/2=1$.
+
+$g_{33}=\sqrt{6-1-1}=2$.
+$$G=\begin{pmatrix}2&0&0\\1&2&0\\1&1&2\end{pmatrix}.$$
+All the square roots are of positive numbers, which proves that $A$ is positive definite. Running Cholesky is the standard numerical test for that.
+===problem Thomas algorithm for a 1D Poisson problem
+Solve $-x_{i-1}+2x_i-x_{i+1}=1$ for $i=1,\dots,4$ with $x_0=x_5=0$.
+---
+Here $a_i=c_i=-1$, $b_i=2$, $d_i=1$.
+
+«tab(["$i$","$c_i'$","$d_i'$","$x_i$ (back sweep)"],[(i+1,cp[i],dp[i],xt[i]) for i in range(4)],['d','.6f','.6f','.4f'])»
+
+Back substitution starts with $x_4=d_4'=2$, then $x_3=d_3'-c_3'x_4=1.5+0.75\cdot2=3$, and so on.
+
+**Answer:** $x=(2,3,3,2)$. This matches the exact discrete solution $x_i=\tfrac12i(5-i)$.
+===problem An ill-conditioned 2 by 2 system
+For $A=\begin{pmatrix}1&0.99\\0.99&0.98\end{pmatrix}$, compute $\kappa_\infty(A)$. Then compare the solutions for $b=(1.99,1.97)$ and $b=(1.989,1.971)$.
+---
+$\det A=0.98-0.9801=-0.0001$, so
+$$A^{-1}=\frac1{-0.0001}\begin{pmatrix}0.98&-0.99\\-0.99&1\end{pmatrix}=\begin{pmatrix}-9800&9900\\9900&-10000\end{pmatrix}.$$
+$\|A\|_\infty=1.99$ and $\|A^{-1}\|_\infty=19900$, so $\kappa_\infty=«kc::.0f»$.
+
+For the first right-hand side, $x=(1,1)$. For the second, $x=(«xp[0]::.2f»,\ «xp[1]::.2f»)$. A change of $0.05\%$ in $b$ changed $x$ by nearly 2000%. That is an amplification of about 40 000, the full amount that $\kappa$ allows.
+===quiz Concepts
+Q You must solve $Ax=b$ for 500 right-hand sides with the same dense $A$. Best plan?
+- Run elimination 500 times
+- Compute $A^{-1}$ and multiply
++ Factor $A$ once and do 500 pairs of triangular solves
+- Use Cramer's rule
+E One $O(n^3)$ factorisation, then $O(n^2)$ per right-hand side.
+Q Partial pivoting guarantees that
+- the matrix becomes better conditioned
++ all multipliers satisfy $|\ell_{ik}|\le1$
+- there is no fill-in
+- $U$ has a unit diagonal
+E Dividing by the largest candidate keeps the multipliers at most 1, which limits element growth.
+Q A computed solution has a tiny residual but is badly wrong. The likely cause is
+- a bug in back substitution
+- no pivoting
++ a large condition number
+- the matrix is symmetric
+E The error bound is $\kappa$ times the relative residual, so a large $\kappa$ allows a large error.
+Q Doubling $n$ multiplies the cost of dense LU by about
+- 2
+- 4
++ 8
+- 16
+E The cost is $\frac23n^3$.
+Q Cholesky factorisation fails with a negative square root. That tells you
+- pivoting is required
+- the matrix is singular
++ the matrix is not positive definite
+- rounding error is too large
+E Cholesky succeeds in exact arithmetic exactly when the symmetric matrix is positive definite.
+===quiz Calculations
+Q For $\begin{pmatrix}3&1\\6&5\end{pmatrix}$, what is $u_{22}$ in LU without pivoting?
+= 3 ; .001 ; .0f
+E $\ell_{21}=2$ and $u_{22}=5-2\cdot1=3$.
+Q Compute $\kappa_\infty$ of $\begin{pmatrix}1&2\\3&4\end{pmatrix}$.
+= 21 ; .001 ; .0f
+E $\|A\|_\infty=7$, $A^{-1}=\begin{pmatrix}-2&1\\1.5&-0.5\end{pmatrix}$ has norm 3, so $\kappa=21$.
+Q How many billion floating-point operations does dense LU need for $n=3000$?
+= 2/3*27 ; .02 ; .0f
+E $\frac23(3000)^3=1.8\times10^{10}$, or 18 billion.
+Q Solve $2x_1-x_2=1,\ -x_1+2x_2-x_3=0,\ -x_2+2x_3=1$. What is $x_2$?
+= 1 ; .001 ; .3f
+E By symmetry $x_1=x_3$. Then $2x_2=2x_1$ and $2x_1-x_2=1$ give all ones.

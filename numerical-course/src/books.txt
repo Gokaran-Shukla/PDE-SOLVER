@@ -1,0 +1,111 @@
+# General numerical analysis
+burden|Burden, Faires & Burden|Numerical Analysis
+atkinson|Kendall Atkinson|An Introduction to Numerical Analysis
+suli|Endre Süli & David Mayers|An Introduction to Numerical Analysis
+stoer|Josef Stoer & Roland Bulirsch|Introduction to Numerical Analysis
+quarteroni|Quarteroni, Sacco & Saleri|Numerical Mathematics
+kincaid|David Kincaid & Ward Cheney|Numerical Analysis: Mathematics of Scientific Computing
+chapra|Steven Chapra & Raymond Canale|Numerical Methods for Engineers
+heath|Michael Heath|Scientific Computing: An Introductory Survey
+sauer|Timothy Sauer|Numerical Analysis
+press|Press, Teukolsky, Vetterling & Flannery|Numerical Recipes: The Art of Scientific Computing
+dahlquist|Germund Dahlquist & Åke Björck|Numerical Methods
+hamming|Richard Hamming|Numerical Methods for Scientists and Engineers
+isaacson|Eugene Isaacson & Herbert Keller|Analysis of Numerical Methods
+ralston|Anthony Ralston & Philip Rabinowitz|A First Course in Numerical Analysis
+ascher-greif|Uri Ascher & Chen Greif|A First Course in Numerical Methods
+greenbaum-chartier|Anne Greenbaum & Timothy Chartier|Numerical Methods: Design, Analysis, and Computer Implementation of Algorithms
+hildebrand|Francis Hildebrand|Introduction to Numerical Analysis
+kress|Rainer Kress|Numerical Analysis
+gautschi|Walter Gautschi|Numerical Analysis
+strang-cse|Gilbert Strang|Computational Science and Engineering
+# Errors and floating point
+higham|Nicholas Higham|Accuracy and Stability of Numerical Algorithms
+overton|Michael Overton|Numerical Computing with IEEE Floating Point Arithmetic
+muller|Jean-Michel Muller et al.|Handbook of Floating-Point Arithmetic
+wilkinson-err|James Wilkinson|Rounding Errors in Algebraic Processes
+# Linear algebra
+trefethen-bau|Lloyd N. Trefethen & David Bau|Numerical Linear Algebra
+golub|Gene Golub & Charles Van Loan|Matrix Computations
+demmel|James Demmel|Applied Numerical Linear Algebra
+saad|Yousef Saad|Iterative Methods for Sparse Linear Systems
+saad-eig|Yousef Saad|Numerical Methods for Large Eigenvalue Problems
+greenbaum|Anne Greenbaum|Iterative Methods for Solving Linear Systems
+varga|Richard Varga|Matrix Iterative Analysis
+young|David Young|Iterative Solution of Large Linear Systems
+davis|Timothy Davis|Direct Methods for Sparse Linear Systems
+parlett|Beresford Parlett|The Symmetric Eigenvalue Problem
+wilkinson-aep|James Wilkinson|The Algebraic Eigenvalue Problem
+bjorck|Åke Björck|Numerical Methods for Least Squares Problems
+watkins|David Watkins|Fundamentals of Matrix Computations
+meurant|Gérard Meurant|Computer Solution of Large Linear Systems
+# Nonlinear equations and optimisation
+kelley|C. T. Kelley|Iterative Methods for Linear and Nonlinear Equations
+dennis|John Dennis & Robert Schnabel|Numerical Methods for Unconstrained Optimization and Nonlinear Equations
+ortega|James Ortega & Werner Rheinboldt|Iterative Solution of Nonlinear Equations in Several Variables
+nocedal|Jorge Nocedal & Stephen Wright|Numerical Optimization
+boyd|Stephen Boyd & Lieven Vandenberghe|Convex Optimization
+# Approximation, interpolation, quadrature
+trefethen-atap|Lloyd N. Trefethen|Approximation Theory and Approximation Practice
+deboor|Carl de Boor|A Practical Guide to Splines
+davis-rab|Philip Davis & Philip Rabinowitz|Methods of Numerical Integration
+powell|M. J. D. Powell|Approximation Theory and Methods
+briggs-dft|William Briggs & Van Emden Henson|The DFT: An Owner's Manual for the Discrete Fourier Transform
+# Ordinary differential equations
+hairer1|Hairer, Nørsett & Wanner|Solving Ordinary Differential Equations I: Nonstiff Problems
+hairer2|Ernst Hairer & Gerhard Wanner|Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems
+hairer-gni|Hairer, Lubich & Wanner|Geometric Numerical Integration
+butcher|John Butcher|Numerical Methods for Ordinary Differential Equations
+lambert|John Lambert|Numerical Methods for Ordinary Differential Systems
+ascher-petzold|Uri Ascher & Linda Petzold|Computer Methods for Ordinary Differential Equations and Differential-Algebraic Equations
+ascher-bvp|Ascher, Mattheij & Russell|Numerical Solution of Boundary Value Problems for Ordinary Differential Equations
+iserles|Arieh Iserles|A First Course in the Numerical Analysis of Differential Equations
+# Finite differences and PDEs in general
+leveque-fdm|Randall LeVeque|Finite Difference Methods for Ordinary and Partial Differential Equations
+strikwerda|John Strikwerda|Finite Difference Schemes and Partial Differential Equations
+morton|K. W. Morton & D. F. Mayers|Numerical Solution of Partial Differential Equations
+smith|G. D. Smith|Numerical Solution of Partial Differential Equations: Finite Difference Methods
+richtmyer|Robert Richtmyer & K. W. Morton|Difference Methods for Initial-Value Problems
+thomas|J. W. Thomas|Numerical Partial Differential Equations: Finite Difference Methods
+gustafsson|Gustafsson, Kreiss & Oliger|Time-Dependent Problems and Difference Methods
+quarteroni-pde|Alfio Quarteroni & Alberto Valli|Numerical Approximation of Partial Differential Equations
+hundsdorfer|Willem Hundsdorfer & Jan Verwer|Numerical Solution of Time-Dependent Advection-Diffusion-Reaction Equations
+# Finite volumes and computational fluid dynamics
+patankar|Suhas Patankar|Numerical Heat Transfer and Fluid Flow
+versteeg|H. K. Versteeg & W. Malalasekera|An Introduction to Computational Fluid Dynamics: The Finite Volume Method
+leveque-fvm|Randall LeVeque|Finite Volume Methods for Hyperbolic Problems
+toro|Eleuterio Toro|Riemann Solvers and Numerical Methods for Fluid Dynamics
+ferziger|Joel Ferziger & Milovan Perić|Computational Methods for Fluid Dynamics
+hirsch|Charles Hirsch|Numerical Computation of Internal and External Flows
+anderson|John D. Anderson|Computational Fluid Dynamics: The Basics with Applications
+tannehill|Tannehill, Anderson & Pletcher|Computational Fluid Mechanics and Heat Transfer
+moukalled|Moukalled, Mangani & Darwish|The Finite Volume Method in Computational Fluid Dynamics
+blazek|Jiri Blazek|Computational Fluid Dynamics: Principles and Applications
+wilcox|David Wilcox|Turbulence Modeling for CFD
+pope|Stephen Pope|Turbulent Flows
+# Finite elements
+zienkiewicz|Zienkiewicz, Taylor & Zhu|The Finite Element Method: Its Basis and Fundamentals
+hughes|Thomas J. R. Hughes|The Finite Element Method: Linear Static and Dynamic Finite Element Analysis
+bathe|Klaus-Jürgen Bathe|Finite Element Procedures
+strang-fix|Gilbert Strang & George Fix|An Analysis of the Finite Element Method
+brenner|Susanne Brenner & Ridgway Scott|The Mathematical Theory of Finite Element Methods
+ciarlet|Philippe Ciarlet|The Finite Element Method for Elliptic Problems
+braess|Dietrich Braess|Finite Elements: Theory, Fast Solvers, and Applications in Solid Mechanics
+johnson|Claes Johnson|Numerical Solution of Partial Differential Equations by the Finite Element Method
+reddy|J. N. Reddy|An Introduction to the Finite Element Method
+larson|Mats Larson & Fredrik Bengzon|The Finite Element Method: Theory, Implementation, and Applications
+donea|Jean Donea & Antonio Huerta|Finite Element Methods for Flow Problems
+elman|Howard Elman, David Silvester & Andrew Wathen|Finite Elements and Fast Iterative Solvers
+# Spectral, high-order, boundary, meshfree and particle methods
+trefethen-spec|Lloyd N. Trefethen|Spectral Methods in MATLAB
+boyd-spec|John P. Boyd|Chebyshev and Fourier Spectral Methods
+canuto|Canuto, Hussaini, Quarteroni & Zang|Spectral Methods: Fundamentals in Single Domains
+hesthaven|Jan Hesthaven & Tim Warburton|Nodal Discontinuous Galerkin Methods
+brebbia|C. A. Brebbia & J. Dominguez|Boundary Elements: An Introductory Course
+fasshauer|Gregory Fasshauer|Meshfree Approximation Methods with MATLAB
+kruger|Timm Krüger et al.|The Lattice Boltzmann Method: Principles and Practice
+# Multilevel, stochastic and verification
+briggs-mg|Briggs, Henson & McCormick|A Multigrid Tutorial
+trottenberg|Trottenberg, Oosterlee & Schüller|Multigrid
+kloeden|Peter Kloeden & Eckhard Platen|Numerical Solution of Stochastic Differential Equations
+roache|Patrick Roache|Verification and Validation in Computational Science and Engineering

@@ -1,0 +1,164 @@
+{
+"id": "roots",
+"title": "Solving a single nonlinear equation",
+"part": 1,
+"time": 50,
+"goals": [
+"Bracket a root and guarantee convergence",
+"Derive Newton's method and its quadratic convergence",
+"Measure the order of convergence from data",
+"Choose a stopping test that means something"
+],
+"books": [
+"burden",
+"kelley",
+"dennis",
+"ortega",
+"sauer",
+"chapra",
+"press"
+],
+"text": [
+{
+"t": "The problem",
+"h": "<p>Find <span class=\"m\">x</span> with <span class=\"m\">f(x)=0</span>. Few equations that matter have closed-form roots: the Colebrook friction factor, Kepler's equation and the van der Waals volume all need iteration. Every method below makes the same trade between <strong>safety</strong>, a guarantee of converging, and <strong>speed</strong>, the number of digits gained per function evaluation.</p>\n"
+},
+{
+"t": "Bisection",
+"h": "<p>If <span class=\"m\">f</span> is continuous and <span class=\"m\">f(a)f(b)&lt;0</span>, the intermediate value theorem puts a root in <span class=\"m\">[a,b]</span>. Halve the interval and keep the half where the sign changes. After <span class=\"m\">n</span> steps the midpoint satisfies</p>\n<div class=\"eq\"><span class=\"m d\">|x_n-x^*|\\le\\frac{b-a}{2^{n+1}},\\qquad n\\ge\\log_2\\frac{b-a}{\\text{tol}}-1.</span></div>\n<p>Each step gains one bit, so three decimal digits cost about ten steps. The method is slow, but it cannot fail when the function is continuous and the bracket is valid.</p>\n"
+},
+{
+"t": "Fixed-point iteration",
+"h": "<p>Rewrite <span class=\"m\">f(x)=0</span> as <span class=\"m\">x=g(x)</span> and iterate <span class=\"m\">x_{n+1}=g(x_n)</span>. Subtracting <span class=\"m\">x^*=g(x^*)</span> and using the mean value theorem gives <span class=\"m\">e_{n+1}=g&#x27;(\\xi_n)e_n</span>. The iteration converges locally when <span class=\"m\">|g&#x27;(x^*)|&lt;1</span>, and the error shrinks by about <span class=\"m\">|g&#x27;(x^*)|</span> each step. The same equation can be rearranged into a convergent or a divergent <span class=\"m\">g</span>.</p>\n"
+},
+{
+"t": "Newton's method",
+"h": "<p>Replace <span class=\"m\">f</span> by its tangent line and solve that instead:</p>\n<div class=\"eq\"><span class=\"m d\">x_{n+1}=x_n-\\frac{f(x_n)}{f&#x27;(x_n)}.</span></div>\n<p><strong>Why it is fast.</strong> Expand about <span class=\"m\">x_n</span>: <span class=\"m\">0=f(x^*)=f(x_n)+f&#x27;(x_n)(x^*-x_n)+\\tfrac12f&#x27;&#x27;(\\xi)(x^*-x_n)^2</span>. Divide by <span class=\"m\">f&#x27;(x_n)</span> and rearrange:</p>\n<div class=\"eq\"><span class=\"m d\">e_{n+1}=\\frac{f&#x27;&#x27;(\\xi)}{2f&#x27;(x_n)}\\,e_n^2.</span></div>\n<p>The error is squared, so the number of correct digits roughly doubles each step. This <strong>quadratic convergence</strong> needs a simple root (<span class=\"m\">f&#x27;(x^*)\\ne0</span>) and a start that is close enough. At a root of multiplicity <span class=\"m\">m</span> it drops to linear with factor <span class=\"m\">1-1/m</span>. Far from the root, Newton can cycle or escape to infinity.</p>\n<div class=\"lab\" data-lab=\"newton\"></div>\n"
+},
+{
+"t": "The secant method",
+"h": "<p>When <span class=\"m\">f&#x27;</span> is unavailable, use the slope through the last two points:</p>\n<div class=\"eq\"><span class=\"m d\">x_{n+1}=x_n-f(x_n)\\frac{x_n-x_{n-1}}{f(x_n)-f(x_{n-1})}.</span></div>\n<p>Its order is the golden ratio, <span class=\"m\">p=\\frac{1+\\sqrt5}2\\approx1.618</span>. It uses one new function value per step where Newton uses two evaluations, so per evaluation it is often the faster method.</p>\n"
+},
+{
+"t": "Hybrid methods and stopping",
+"h": "<p>Production codes such as Brent's method keep a bracket, try a fast step, and bisect whenever the fast step leaves the bracket or shrinks it too slowly. Below is the simplest version: safeguarded Newton.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import math\n\ndef newton_safe(f, df, a, b, tol=1e-12, maxit=100):\n    fa = f(a)\n    assert fa * f(b) &lt; 0, &quot;no sign change&quot;\n    x = 0.5 * (a + b)\n    for n in range(1, maxit + 1):\n        fx = f(x)\n        if fa * fx &lt; 0: b = x\n        else:           a, fa = x, fx\n        d = df(x)\n        new = x - fx / d if d != 0 else a\n        if not (a &lt; new &lt; b):          # Newton left the bracket: bisect\n            new = 0.5 * (a + b)\n        if abs(new - x) &lt;= tol * max(1, abs(new)):\n            return new, n\n        x = new\n    raise RuntimeError(&quot;no convergence&quot;)\n\nroot, n = newton_safe(lambda x: x**3 - 2*x - 5, lambda x: 3*x*x - 2, 2, 3)\nprint(f&quot;root = {root:.12f} after {n} steps&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">root = 2.094551481544 after 7 steps</pre></figure>\n<p>A small residual <span class=\"m\">|f(x_n)|</span> does not prove a small error, because <span class=\"m\">|e_n|\\approx|f(x_n)|/|f&#x27;(x^*)|</span>. Where the graph is flat, the residual is tiny far from the root. Test the step size as well as the residual.</p>\n"
+}
+],
+"problems": [
+{
+"t": "Bisection by hand",
+"q": "<p>Use bisection on <span class=\"m\">f(x)=x^3-x-2</span> in <span class=\"m\">[1,2]</span>. Carry out six steps, then find how many steps guarantee an error below <span class=\"m\">10^{-6}</span>.</p>\n",
+"a": "<p><span class=\"m\">f(1)=-2</span> and <span class=\"m\">f(2)=4</span>, so the bracket is valid.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">n</span></th>\n<th style=\"text-align:right\"><span class=\"m\">a</span></th>\n<th style=\"text-align:right\"><span class=\"m\">b</span></th>\n<th style=\"text-align:right\">midpoint</th>\n<th style=\"text-align:right\"><span class=\"m\">f(\\text{mid})</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">1.000000</td>\n<td style=\"text-align:right\">2.000000</td>\n<td style=\"text-align:right\">1.500000</td>\n<td style=\"text-align:right\">-0.12500</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">1.500000</td>\n<td style=\"text-align:right\">2.000000</td>\n<td style=\"text-align:right\">1.750000</td>\n<td style=\"text-align:right\">1.60938</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">1.500000</td>\n<td style=\"text-align:right\">1.750000</td>\n<td style=\"text-align:right\">1.625000</td>\n<td style=\"text-align:right\">0.66602</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">1.500000</td>\n<td style=\"text-align:right\">1.625000</td>\n<td style=\"text-align:right\">1.562500</td>\n<td style=\"text-align:right\">0.25220</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\">1.500000</td>\n<td style=\"text-align:right\">1.562500</td>\n<td style=\"text-align:right\">1.531250</td>\n<td style=\"text-align:right\">0.05911</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">6</td>\n<td style=\"text-align:right\">1.500000</td>\n<td style=\"text-align:right\">1.531250</td>\n<td style=\"text-align:right\">1.515625</td>\n<td style=\"text-align:right\">-0.03405</td>\n</tr>\n</tbody>\n</table></div>\n<p>After six steps the root lies in <span class=\"m\">[1.515625,1.531250]</span>. The exact root is <span class=\"m\">1.521380</span>.</p>\n<p>For the guarantee, <span class=\"m\">\\dfrac{1}{2^{n+1}}\\le10^{-6}</span> gives <span class=\"m\">n\\ge\\log_2 10^6-1=18.93</span>, so <strong>19 steps</strong>.</p>\n"
+},
+{
+"t": "Newton on cos x = x",
+"q": "<p>Solve <span class=\"m\">\\cos x=x</span> from <span class=\"m\">x_0=1</span> and check that convergence is quadratic.</p>\n",
+"a": "<p>Take <span class=\"m\">f(x)=\\cos x-x</span> and <span class=\"m\">f&#x27;(x)=-\\sin x-1</span>. The first step is</p>\n<div class=\"eq\"><span class=\"m d\">x_1=1-\\frac{\\cos1-1}{-\\sin1-1}=1-\\frac{-0.459698}{-1.841471}=0.750364.</span></div>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">n</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_n</span></th>\n<th style=\"text-align:right\"><span class=\"m\">|e_n|</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">1.000000000000</td>\n<td style=\"text-align:right\">2.61e-01</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">0.750363867840</td>\n<td style=\"text-align:right\">1.13e-02</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">0.739112890911</td>\n<td style=\"text-align:right\">2.78e-05</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">0.739085133385</td>\n<td style=\"text-align:right\">1.70e-10</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">0.739085133215</td>\n<td style=\"text-align:right\">0.00e+00</td>\n</tr>\n</tbody>\n</table></div>\n<p>Theory predicts <span class=\"m\">e_{n+1}\\approx C e_n^2</span> with <span class=\"m\">C=\\left|\\dfrac{f&#x27;&#x27;}{2f&#x27;}\\right|=\\dfrac{\\cos x^*}{2(1+\\sin x^*)}=0.221</span>. From the table, <span class=\"m\">e_2/e_1^2=0.218</span>, which agrees.</p>\n"
+},
+{
+"t": "Order of the secant method",
+"q": "<p>Apply the secant method to <span class=\"m\">x^2-2=0</span> with <span class=\"m\">x_0=1</span>, <span class=\"m\">x_1=2</span> and estimate its order from the errors.</p>\n",
+"a": "<p>First step: <span class=\"m\">x_2=2-2\\cdot\\dfrac{2-1}{2-(-1)}=1.333333</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">n</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_n</span></th>\n<th style=\"text-align:right\"><span class=\"m\">|e_n|</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">1.0000000000</td>\n<td style=\"text-align:right\">4.14e-01</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">2.0000000000</td>\n<td style=\"text-align:right\">5.86e-01</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">1.3333333333</td>\n<td style=\"text-align:right\">8.09e-02</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">1.4000000000</td>\n<td style=\"text-align:right\">1.42e-02</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">1.4146341463</td>\n<td style=\"text-align:right\">4.21e-04</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\">1.4142114385</td>\n<td style=\"text-align:right\">2.12e-06</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">6</td>\n<td style=\"text-align:right\">1.4142135621</td>\n<td style=\"text-align:right\">3.16e-10</td>\n</tr>\n</tbody>\n</table></div>\n<p>The order follows from three consecutive errors:</p>\n<div class=\"eq\"><span class=\"m d\">p\\approx\\frac{\\ln(e_6/e_5)}{\\ln(e_5/e_4)}=1.667,</span></div>\n<p>close to the theoretical 1.618.</p>\n"
+},
+{
+"t": "Friction factor in a pipe",
+"q": "<p>Solve the Colebrook equation <span class=\"m\">\\dfrac1{\\sqrt f}=-2\\log_{10}\\!\\left(\\dfrac{\\varepsilon/D}{3.7}+\\dfrac{2.51}{Re\\sqrt f}\\right)</span> for <span class=\"m\">Re=10^5</span> and <span class=\"m\">\\varepsilon/D=10^{-4}</span> by fixed-point iteration from <span class=\"m\">f_0=0.02</span>.</p>\n",
+"a": "<p>Iterate <span class=\"m\">f_{n+1}=\\left[-2\\log_{10}\\left(\\dfrac{10^{-4}}{3.7}+\\dfrac{2.51}{10^5\\sqrt{f_n}}\\right)\\right]^{-2}</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">n</span></th>\n<th style=\"text-align:right\"><span class=\"m\">f_n</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">0.02000000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">0.01836775</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">0.01852900</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">0.01851231</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">0.01851403</td>\n</tr>\n</tbody>\n</table></div>\n<p>The ratio of successive changes is about 0.10, so <span class=\"m\">|g&#x27;|</span> is small and the iteration gains about one digit a step. The friction factor is <strong><span class=\"m\">f=0.01851</span></strong>.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Bisection needs 20 steps for a certain tolerance. How many are needed for a tolerance 1000 times smaller?",
+"o": [
+"23",
+"30",
+"40",
+"20 000"
+],
+"c": 1,
+"e": "Each step halves the error, and <span class=\"m\">2^{10}\\approx1000</span>, so ten more steps."
+},
+{
+"q": "Newton's method converges only linearly when",
+"o": [
+"the starting point is negative",
+"<span class=\"m\">f&#x27;&#x27;(x^*)=0</span>",
+"the root is a multiple root",
+"<span class=\"m\">f</span> is a polynomial"
+],
+"c": 2,
+"e": "At a multiple root <span class=\"m\">f&#x27;(x^*)=0</span>, which breaks the quadratic error formula. The factor becomes <span class=\"m\">1-1/m</span>."
+},
+{
+"q": "<span class=\"m\">x=g(x)</span> has <span class=\"m\">g&#x27;(x^*)=-1.4</span>. Fixed-point iteration started near <span class=\"m\">x^*</span> will",
+"o": [
+"converge, alternating sides",
+"converge from one side",
+"move away from <span class=\"m\">x^*</span>, alternating sides",
+"converge quadratically"
+],
+"c": 2,
+"e": "<span class=\"m\">|g&#x27;|&gt;1</span> means divergence, and the negative sign makes the error alternate."
+},
+{
+"q": "Why can the secant method beat Newton in run time?",
+"o": [
+"It has a higher order",
+"It always converges",
+"It needs one new function value per step and no derivative",
+"It uses less memory"
+],
+"c": 2,
+"e": "Two secant steps cost about one Newton step when <span class=\"m\">f&#x27;</span> costs as much as <span class=\"m\">f</span>, and <span class=\"m\">1.618^2\\approx2.6&gt;2</span>."
+},
+{
+"q": "The residual is <span class=\"m\">10^{-10}</span> and <span class=\"m\">f&#x27;(x^*)\\approx10^{-6}</span>. The error is about",
+"o": [
+"<span class=\"m\">10^{-16}</span>",
+"<span class=\"m\">10^{-10}</span>",
+"<span class=\"m\">10^{-4}</span>",
+"<span class=\"m\">10^{-6}</span>"
+],
+"c": 2,
+"e": "<span class=\"m\">|e|\\approx|f|/|f&#x27;|=10^{-4}</span>. A flat function hides the error."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "One Newton step for <span class=\"m\">x^2-7=0</span> from <span class=\"m\">x_0=3</span>. Give <span class=\"m\">x_1</span>.",
+"n": 2.6666667,
+"tol": 0.001,
+"show": "2.66667",
+"e": "<span class=\"m\">x_1=3-\\frac{9-7}{6}=2.66667</span>."
+},
+{
+"q": "How many bisection steps guarantee an error below <span class=\"m\">10^{-4}</span> on a bracket of width 3?",
+"n": 14.0,
+"tol": 0.001,
+"show": "14",
+"e": "<span class=\"m\">n\\ge\\log_2(3\\times10^4)-1=13.87</span>, so 14."
+},
+{
+"q": "Two Newton steps for <span class=\"m\">e^x=3x</span> from <span class=\"m\">x_0=0</span>. Give <span class=\"m\">x_2</span>.",
+"n": 0.61005965,
+"tol": 0.002,
+"show": "0.61006",
+"e": "<span class=\"m\">x_1=0-\\frac{1}{1-3}=0.5</span>, then <span class=\"m\">x_2=0.5-\\frac{e^{0.5}-1.5}{e^{0.5}-3}=0.61006</span>."
+},
+{
+"q": "Solve Kepler's equation <span class=\"m\">E-0.3\\sin E=1</span> for <span class=\"m\">E</span> in radians.",
+"n": 1.2880913,
+"tol": 0.002,
+"show": "1.28809",
+"e": "Newton from <span class=\"m\">E_0=1</span> converges in three steps."
+}
+]
+}
+]
+}

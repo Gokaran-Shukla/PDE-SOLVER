@@ -1,0 +1,736 @@
+{
+"parts": [
+"Foundations of computation",
+"Approximation and calculus",
+"Ordinary differential equations",
+"Finite difference methods",
+"Finite volume methods and CFD",
+"Finite element methods",
+"Other ways to discretise",
+"Large scale and trust"
+],
+"ch": [
+{
+"id": "errors",
+"title": "Errors, floating point and conditioning",
+"part": 1,
+"time": 50,
+"sec": [
+"Where error comes from",
+"How a computer stores a real number",
+"Catastrophic cancellation",
+"Conditioning belongs to the problem",
+"Stability belongs to the algorithm",
+"The step-size trade-off"
+],
+"np": 4,
+"nq": 9,
+"nz": 2
+},
+{
+"id": "roots",
+"title": "Solving a single nonlinear equation",
+"part": 1,
+"time": 50,
+"sec": [
+"The problem",
+"Bisection",
+"Fixed-point iteration",
+"Newton's method",
+"The secant method",
+"Hybrid methods and stopping"
+],
+"np": 4,
+"nq": 9,
+"nz": 2
+},
+{
+"id": "direct",
+"title": "Linear systems: LU, Cholesky and banded solvers",
+"part": 1,
+"time": 60,
+"sec": [
+"Why this chapter carries the rest",
+"Gaussian elimination is a factorisation",
+"Pivoting",
+"Use the structure",
+"How accurate is the answer?"
+],
+"np": 4,
+"nq": 9,
+"nz": 2
+},
+{
+"id": "iterative",
+"title": "Stationary iterative methods",
+"part": 1,
+"time": 45,
+"sec": [
+"Why iterate",
+"Splittings",
+"Convergence",
+"The model problem",
+"Smooth error is the hard part"
+],
+"np": 3,
+"nq": 9,
+"nz": 2
+}
+],
+"books": [
+{
+"a": "Burden, Faires & Burden",
+"t": "Numerical Analysis",
+"s": "General numerical analysis",
+"c": [
+"errors",
+"roots"
+]
+},
+{
+"a": "Kendall Atkinson",
+"t": "An Introduction to Numerical Analysis",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Endre Süli & David Mayers",
+"t": "An Introduction to Numerical Analysis",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Josef Stoer & Roland Bulirsch",
+"t": "Introduction to Numerical Analysis",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Quarteroni, Sacco & Saleri",
+"t": "Numerical Mathematics",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "David Kincaid & Ward Cheney",
+"t": "Numerical Analysis: Mathematics of Scientific Computing",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Steven Chapra & Raymond Canale",
+"t": "Numerical Methods for Engineers",
+"s": "General numerical analysis",
+"c": [
+"roots"
+]
+},
+{
+"a": "Michael Heath",
+"t": "Scientific Computing: An Introductory Survey",
+"s": "General numerical analysis",
+"c": [
+"errors"
+]
+},
+{
+"a": "Timothy Sauer",
+"t": "Numerical Analysis",
+"s": "General numerical analysis",
+"c": [
+"roots"
+]
+},
+{
+"a": "Press, Teukolsky, Vetterling & Flannery",
+"t": "Numerical Recipes: The Art of Scientific Computing",
+"s": "General numerical analysis",
+"c": [
+"roots"
+]
+},
+{
+"a": "Germund Dahlquist & Åke Björck",
+"t": "Numerical Methods",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Richard Hamming",
+"t": "Numerical Methods for Scientists and Engineers",
+"s": "General numerical analysis",
+"c": [
+"errors"
+]
+},
+{
+"a": "Eugene Isaacson & Herbert Keller",
+"t": "Analysis of Numerical Methods",
+"s": "General numerical analysis",
+"c": [
+"iterative"
+]
+},
+{
+"a": "Anthony Ralston & Philip Rabinowitz",
+"t": "A First Course in Numerical Analysis",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Uri Ascher & Chen Greif",
+"t": "A First Course in Numerical Methods",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Anne Greenbaum & Timothy Chartier",
+"t": "Numerical Methods: Design, Analysis, and Computer Implementation of Algorithms",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Francis Hildebrand",
+"t": "Introduction to Numerical Analysis",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Rainer Kress",
+"t": "Numerical Analysis",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Walter Gautschi",
+"t": "Numerical Analysis",
+"s": "General numerical analysis",
+"c": []
+},
+{
+"a": "Gilbert Strang",
+"t": "Computational Science and Engineering",
+"s": "General numerical analysis",
+"c": [
+"direct"
+]
+},
+{
+"a": "Nicholas Higham",
+"t": "Accuracy and Stability of Numerical Algorithms",
+"s": "Errors and floating point",
+"c": [
+"errors",
+"direct"
+]
+},
+{
+"a": "Michael Overton",
+"t": "Numerical Computing with IEEE Floating Point Arithmetic",
+"s": "Errors and floating point",
+"c": [
+"errors"
+]
+},
+{
+"a": "Jean-Michel Muller et al.",
+"t": "Handbook of Floating-Point Arithmetic",
+"s": "Errors and floating point",
+"c": [
+"errors"
+]
+},
+{
+"a": "James Wilkinson",
+"t": "Rounding Errors in Algebraic Processes",
+"s": "Errors and floating point",
+"c": [
+"errors"
+]
+},
+{
+"a": "Lloyd N. Trefethen & David Bau",
+"t": "Numerical Linear Algebra",
+"s": "Linear algebra",
+"c": [
+"direct"
+]
+},
+{
+"a": "Gene Golub & Charles Van Loan",
+"t": "Matrix Computations",
+"s": "Linear algebra",
+"c": [
+"direct",
+"iterative"
+]
+},
+{
+"a": "James Demmel",
+"t": "Applied Numerical Linear Algebra",
+"s": "Linear algebra",
+"c": [
+"direct"
+]
+},
+{
+"a": "Yousef Saad",
+"t": "Iterative Methods for Sparse Linear Systems",
+"s": "Linear algebra",
+"c": [
+"iterative"
+]
+},
+{
+"a": "Yousef Saad",
+"t": "Numerical Methods for Large Eigenvalue Problems",
+"s": "Linear algebra",
+"c": []
+},
+{
+"a": "Anne Greenbaum",
+"t": "Iterative Methods for Solving Linear Systems",
+"s": "Linear algebra",
+"c": [
+"iterative"
+]
+},
+{
+"a": "Richard Varga",
+"t": "Matrix Iterative Analysis",
+"s": "Linear algebra",
+"c": [
+"iterative"
+]
+},
+{
+"a": "David Young",
+"t": "Iterative Solution of Large Linear Systems",
+"s": "Linear algebra",
+"c": [
+"iterative"
+]
+},
+{
+"a": "Timothy Davis",
+"t": "Direct Methods for Sparse Linear Systems",
+"s": "Linear algebra",
+"c": [
+"direct"
+]
+},
+{
+"a": "Beresford Parlett",
+"t": "The Symmetric Eigenvalue Problem",
+"s": "Linear algebra",
+"c": []
+},
+{
+"a": "James Wilkinson",
+"t": "The Algebraic Eigenvalue Problem",
+"s": "Linear algebra",
+"c": []
+},
+{
+"a": "Åke Björck",
+"t": "Numerical Methods for Least Squares Problems",
+"s": "Linear algebra",
+"c": []
+},
+{
+"a": "David Watkins",
+"t": "Fundamentals of Matrix Computations",
+"s": "Linear algebra",
+"c": [
+"direct"
+]
+},
+{
+"a": "Gérard Meurant",
+"t": "Computer Solution of Large Linear Systems",
+"s": "Linear algebra",
+"c": [
+"direct"
+]
+},
+{
+"a": "C. T. Kelley",
+"t": "Iterative Methods for Linear and Nonlinear Equations",
+"s": "Nonlinear equations and optimisation",
+"c": [
+"roots",
+"iterative"
+]
+},
+{
+"a": "John Dennis & Robert Schnabel",
+"t": "Numerical Methods for Unconstrained Optimization and Nonlinear Equations",
+"s": "Nonlinear equations and optimisation",
+"c": [
+"roots"
+]
+},
+{
+"a": "James Ortega & Werner Rheinboldt",
+"t": "Iterative Solution of Nonlinear Equations in Several Variables",
+"s": "Nonlinear equations and optimisation",
+"c": [
+"roots"
+]
+},
+{
+"a": "Jorge Nocedal & Stephen Wright",
+"t": "Numerical Optimization",
+"s": "Nonlinear equations and optimisation",
+"c": []
+},
+{
+"a": "Stephen Boyd & Lieven Vandenberghe",
+"t": "Convex Optimization",
+"s": "Nonlinear equations and optimisation",
+"c": []
+},
+{
+"a": "Lloyd N. Trefethen",
+"t": "Approximation Theory and Approximation Practice",
+"s": "Approximation, interpolation, quadrature",
+"c": []
+},
+{
+"a": "Carl de Boor",
+"t": "A Practical Guide to Splines",
+"s": "Approximation, interpolation, quadrature",
+"c": []
+},
+{
+"a": "Philip Davis & Philip Rabinowitz",
+"t": "Methods of Numerical Integration",
+"s": "Approximation, interpolation, quadrature",
+"c": []
+},
+{
+"a": "M. J. D. Powell",
+"t": "Approximation Theory and Methods",
+"s": "Approximation, interpolation, quadrature",
+"c": []
+},
+{
+"a": "William Briggs & Van Emden Henson",
+"t": "The DFT: An Owner's Manual for the Discrete Fourier Transform",
+"s": "Approximation, interpolation, quadrature",
+"c": []
+},
+{
+"a": "Hairer, Nørsett & Wanner",
+"t": "Solving Ordinary Differential Equations I: Nonstiff Problems",
+"s": "Ordinary differential equations",
+"c": []
+},
+{
+"a": "Ernst Hairer & Gerhard Wanner",
+"t": "Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems",
+"s": "Ordinary differential equations",
+"c": []
+},
+{
+"a": "Hairer, Lubich & Wanner",
+"t": "Geometric Numerical Integration",
+"s": "Ordinary differential equations",
+"c": []
+},
+{
+"a": "John Butcher",
+"t": "Numerical Methods for Ordinary Differential Equations",
+"s": "Ordinary differential equations",
+"c": []
+},
+{
+"a": "John Lambert",
+"t": "Numerical Methods for Ordinary Differential Systems",
+"s": "Ordinary differential equations",
+"c": []
+},
+{
+"a": "Uri Ascher & Linda Petzold",
+"t": "Computer Methods for Ordinary Differential Equations and Differential-Algebraic Equations",
+"s": "Ordinary differential equations",
+"c": []
+},
+{
+"a": "Ascher, Mattheij & Russell",
+"t": "Numerical Solution of Boundary Value Problems for Ordinary Differential Equations",
+"s": "Ordinary differential equations",
+"c": []
+},
+{
+"a": "Arieh Iserles",
+"t": "A First Course in the Numerical Analysis of Differential Equations",
+"s": "Ordinary differential equations",
+"c": []
+},
+{
+"a": "Randall LeVeque",
+"t": "Finite Difference Methods for Ordinary and Partial Differential Equations",
+"s": "Finite differences and PDEs in general",
+"c": []
+},
+{
+"a": "John Strikwerda",
+"t": "Finite Difference Schemes and Partial Differential Equations",
+"s": "Finite differences and PDEs in general",
+"c": []
+},
+{
+"a": "K. W. Morton & D. F. Mayers",
+"t": "Numerical Solution of Partial Differential Equations",
+"s": "Finite differences and PDEs in general",
+"c": []
+},
+{
+"a": "G. D. Smith",
+"t": "Numerical Solution of Partial Differential Equations: Finite Difference Methods",
+"s": "Finite differences and PDEs in general",
+"c": []
+},
+{
+"a": "Robert Richtmyer & K. W. Morton",
+"t": "Difference Methods for Initial-Value Problems",
+"s": "Finite differences and PDEs in general",
+"c": []
+},
+{
+"a": "J. W. Thomas",
+"t": "Numerical Partial Differential Equations: Finite Difference Methods",
+"s": "Finite differences and PDEs in general",
+"c": []
+},
+{
+"a": "Gustafsson, Kreiss & Oliger",
+"t": "Time-Dependent Problems and Difference Methods",
+"s": "Finite differences and PDEs in general",
+"c": []
+},
+{
+"a": "Alfio Quarteroni & Alberto Valli",
+"t": "Numerical Approximation of Partial Differential Equations",
+"s": "Finite differences and PDEs in general",
+"c": []
+},
+{
+"a": "Willem Hundsdorfer & Jan Verwer",
+"t": "Numerical Solution of Time-Dependent Advection-Diffusion-Reaction Equations",
+"s": "Finite differences and PDEs in general",
+"c": []
+},
+{
+"a": "Suhas Patankar",
+"t": "Numerical Heat Transfer and Fluid Flow",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "H. K. Versteeg & W. Malalasekera",
+"t": "An Introduction to Computational Fluid Dynamics: The Finite Volume Method",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "Randall LeVeque",
+"t": "Finite Volume Methods for Hyperbolic Problems",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "Eleuterio Toro",
+"t": "Riemann Solvers and Numerical Methods for Fluid Dynamics",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "Joel Ferziger & Milovan Perić",
+"t": "Computational Methods for Fluid Dynamics",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "Charles Hirsch",
+"t": "Numerical Computation of Internal and External Flows",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "John D. Anderson",
+"t": "Computational Fluid Dynamics: The Basics with Applications",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "Tannehill, Anderson & Pletcher",
+"t": "Computational Fluid Mechanics and Heat Transfer",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "Moukalled, Mangani & Darwish",
+"t": "The Finite Volume Method in Computational Fluid Dynamics",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "Jiri Blazek",
+"t": "Computational Fluid Dynamics: Principles and Applications",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "David Wilcox",
+"t": "Turbulence Modeling for CFD",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "Stephen Pope",
+"t": "Turbulent Flows",
+"s": "Finite volumes and computational fluid dynamics",
+"c": []
+},
+{
+"a": "Zienkiewicz, Taylor & Zhu",
+"t": "The Finite Element Method: Its Basis and Fundamentals",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Thomas J. R. Hughes",
+"t": "The Finite Element Method: Linear Static and Dynamic Finite Element Analysis",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Klaus-Jürgen Bathe",
+"t": "Finite Element Procedures",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Gilbert Strang & George Fix",
+"t": "An Analysis of the Finite Element Method",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Susanne Brenner & Ridgway Scott",
+"t": "The Mathematical Theory of Finite Element Methods",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Philippe Ciarlet",
+"t": "The Finite Element Method for Elliptic Problems",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Dietrich Braess",
+"t": "Finite Elements: Theory, Fast Solvers, and Applications in Solid Mechanics",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Claes Johnson",
+"t": "Numerical Solution of Partial Differential Equations by the Finite Element Method",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "J. N. Reddy",
+"t": "An Introduction to the Finite Element Method",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Mats Larson & Fredrik Bengzon",
+"t": "The Finite Element Method: Theory, Implementation, and Applications",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Jean Donea & Antonio Huerta",
+"t": "Finite Element Methods for Flow Problems",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Howard Elman, David Silvester & Andrew Wathen",
+"t": "Finite Elements and Fast Iterative Solvers",
+"s": "Finite elements",
+"c": []
+},
+{
+"a": "Lloyd N. Trefethen",
+"t": "Spectral Methods in MATLAB",
+"s": "Spectral, high-order, boundary, meshfree and particle methods",
+"c": []
+},
+{
+"a": "John P. Boyd",
+"t": "Chebyshev and Fourier Spectral Methods",
+"s": "Spectral, high-order, boundary, meshfree and particle methods",
+"c": []
+},
+{
+"a": "Canuto, Hussaini, Quarteroni & Zang",
+"t": "Spectral Methods: Fundamentals in Single Domains",
+"s": "Spectral, high-order, boundary, meshfree and particle methods",
+"c": []
+},
+{
+"a": "Jan Hesthaven & Tim Warburton",
+"t": "Nodal Discontinuous Galerkin Methods",
+"s": "Spectral, high-order, boundary, meshfree and particle methods",
+"c": []
+},
+{
+"a": "C. A. Brebbia & J. Dominguez",
+"t": "Boundary Elements: An Introductory Course",
+"s": "Spectral, high-order, boundary, meshfree and particle methods",
+"c": []
+},
+{
+"a": "Gregory Fasshauer",
+"t": "Meshfree Approximation Methods with MATLAB",
+"s": "Spectral, high-order, boundary, meshfree and particle methods",
+"c": []
+},
+{
+"a": "Timm Krüger et al.",
+"t": "The Lattice Boltzmann Method: Principles and Practice",
+"s": "Spectral, high-order, boundary, meshfree and particle methods",
+"c": []
+},
+{
+"a": "Briggs, Henson & McCormick",
+"t": "A Multigrid Tutorial",
+"s": "Multilevel, stochastic and verification",
+"c": []
+},
+{
+"a": "Trottenberg, Oosterlee & Schüller",
+"t": "Multigrid",
+"s": "Multilevel, stochastic and verification",
+"c": []
+},
+{
+"a": "Peter Kloeden & Eckhard Platen",
+"t": "Numerical Solution of Stochastic Differential Equations",
+"s": "Multilevel, stochastic and verification",
+"c": []
+},
+{
+"a": "Patrick Roache",
+"t": "Verification and Validation in Computational Science and Engineering",
+"s": "Multilevel, stochastic and verification",
+"c": []
+}
+]
+}

@@ -1,0 +1,161 @@
+{
+"id": "direct",
+"title": "Linear systems: LU, Cholesky and banded solvers",
+"part": 1,
+"time": 60,
+"goals": [
+"Factor a matrix and reuse the factors",
+"Explain why pivoting is needed",
+"Bound the error with the condition number",
+"Pick the solver that matches the matrix structure"
+],
+"books": [
+"golub",
+"trefethen-bau",
+"demmel",
+"davis",
+"higham",
+"watkins",
+"strang-cse",
+"meurant"
+],
+"text": [
+{
+"t": "Why this chapter carries the rest",
+"h": "<p>Almost every method in this course ends in <span class=\"m\">Ax=b</span>. Finite differences, finite elements and implicit time steps all produce linear systems, and solving them usually takes most of the run time.</p>\n"
+},
+{
+"t": "Gaussian elimination is a factorisation",
+"h": "<p>Subtracting <span class=\"m\">\\ell_{ik}=a_{ik}/a_{kk}</span> times row <span class=\"m\">k</span> from each lower row makes the matrix upper triangular. Storing the multipliers gives</p>\n<div class=\"eq\"><span class=\"m d\">A=LU,\\qquad L\\text{ unit lower triangular},\\ U\\text{ upper triangular}.</span></div>\n<p>Then <span class=\"m\">Ax=b</span> splits into two triangular solves: <span class=\"m\">Ly=b</span> forwards and <span class=\"m\">Ux=y</span> backwards. The factorisation costs <span class=\"m\">\\tfrac23n^3</span> operations and each solve <span class=\"m\">2n^2</span>. Factor once and solve for as many right-hand sides as you like. Never form <span class=\"m\">A^{-1}</span>: it costs three times as much and is less accurate.</p>\n"
+},
+{
+"t": "Pivoting",
+"h": "<p>Elimination breaks down when a pivot <span class=\"m\">a_{kk}</span> is zero, and it is dangerous when a pivot is merely small. Consider</p>\n<div class=\"eq\"><span class=\"m d\">\\begin{pmatrix}10^{-20}&amp;1\\\\1&amp;1\\end{pmatrix}\\begin{pmatrix}x_1\\\\x_2\\end{pmatrix}=\\begin{pmatrix}1\\\\2\\end{pmatrix},</span></div>\n<p>whose solution is very nearly <span class=\"m\">(1,1)</span>. Without pivoting the multiplier is <span class=\"m\">10^{20}</span>, the 1 and the 2 in the second row are swamped, and the computed answer is <span class=\"m\">(0,1)</span>. <strong>Partial pivoting</strong> swaps the row with the largest <span class=\"m\">|a_{ik}|</span> into place, so every multiplier satisfies <span class=\"m\">|\\ell_{ik}|\\le1</span>. The result is <span class=\"m\">PA=LU</span>, which is backward stable in practice.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\n\ndef lu(A):\n    A = A.astype(float).copy(); n = len(A); p = np.arange(n)\n    for k in range(n - 1):\n        m = k + np.argmax(abs(A[k:, k]))        # partial pivoting\n        if m != k:\n            A[[k, m]] = A[[m, k]]; p[[k, m]] = p[[m, k]]\n        A[k+1:, k] /= A[k, k]\n        A[k+1:, k+1:] -= np.outer(A[k+1:, k], A[k, k+1:])\n    return A, p                                 # L and U packed together\n\ndef solve(LU, p, b):\n    x = b[p].astype(float); n = len(x)\n    for i in range(n):            x[i] -= LU[i, :i] @ x[:i]\n    for i in reversed(range(n)):  x[i] = (x[i] - LU[i, i+1:] @ x[i+1:]) / LU[i, i]\n    return x\n\nA = np.array([[2., 1, 1], [4, -6, 0], [-2, 7, 2]]); b = np.array([5., -2, 9])\nLU, p = lu(A)\nprint(&quot;row order&quot;, p, &quot; x =&quot;, solve(LU, p, b))</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">row order [1 0 2]  x = [1. 1. 2.]</pre></figure>\n"
+},
+{
+"t": "Use the structure",
+"h": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Matrix</th>\n<th>Method</th>\n<th>Cost</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>General dense</td>\n<td><span class=\"m\">PA=LU</span></td>\n<td><span class=\"m\">\\tfrac23n^3</span></td>\n</tr>\n<tr>\n<td>Symmetric positive definite</td>\n<td>Cholesky <span class=\"m\">A=R^TR</span>, no pivoting needed</td>\n<td><span class=\"m\">\\tfrac13n^3</span></td>\n</tr>\n<tr>\n<td>Banded, half-width <span class=\"m\">w</span></td>\n<td>Banded LU</td>\n<td>about <span class=\"m\">2nw^2</span></td>\n</tr>\n<tr>\n<td>Tridiagonal</td>\n<td>Thomas algorithm</td>\n<td>about <span class=\"m\">8n</span></td>\n</tr>\n<tr>\n<td>Large sparse</td>\n<td>Reordered sparse LU, or iteration</td>\n<td>depends on fill-in</td>\n</tr>\n</tbody>\n</table></div>\n<p><strong>Thomas algorithm.</strong> For <span class=\"m\">a_ix_{i-1}+b_ix_i+c_ix_{i+1}=d_i</span>, sweep forward with</p>\n<div class=\"eq\"><span class=\"m d\">c_i&#x27;=\\frac{c_i}{b_i-a_ic_{i-1}&#x27;},\\qquad d_i&#x27;=\\frac{d_i-a_id_{i-1}&#x27;}{b_i-a_ic_{i-1}&#x27;},</span></div>\n<p>then back-substitute <span class=\"m\">x_i=d_i&#x27;-c_i&#x27;x_{i+1}</span>. One-dimensional implicit PDE solvers are fast because of these few lines.</p>\n<p><strong>Fill-in.</strong> Elimination turns zeros of a sparse matrix into nonzeros. For an <span class=\"m\">N\\times N</span> grid Laplacian, natural ordering gives factors with <span class=\"m\">O(N^3)</span> nonzeros, and nested dissection reduces that to <span class=\"m\">O(N^2\\log N)</span>. In 3D the growth is far worse, which is why the next two chapters turn to iteration.</p>\n"
+},
+{
+"t": "How accurate is the answer?",
+"h": "<p>Define <span class=\"m\">\\kappa(A)=\\|A\\|\\,\\|A^{-1}\\|</span>. If <span class=\"m\">\\hat x</span> is the computed solution and <span class=\"m\">r=b-A\\hat x</span> is its residual, then</p>\n<div class=\"eq\"><span class=\"m d\">\\frac{\\|x-\\hat x\\|}{\\|x\\|}\\le\\kappa(A)\\frac{\\|r\\|}{\\|b\\|}.</span></div>\n<p>You lose about <span class=\"m\">\\log_{10}\\kappa</span> digits. In the plane, a large <span class=\"m\">\\kappa</span> means that the two lines are nearly parallel, so a small shift in one moves the crossing point a long way.</p>\n<div class=\"lab\" data-lab=\"condition\"></div>\n"
+}
+],
+"problems": [
+{
+"t": "LU factorisation by hand",
+"q": "<p>Factor <span class=\"m\">A=\\begin{pmatrix}2&amp;1&amp;1\\\\4&amp;-6&amp;0\\\\-2&amp;7&amp;2\\end{pmatrix}</span> without pivoting and solve <span class=\"m\">Ax=(5,-2,9)^T</span>.</p>\n",
+"a": "<p><strong>Column 1.</strong> <span class=\"m\">\\ell_{21}=4/2=2</span> and <span class=\"m\">\\ell_{31}=-2/2=-1</span>. The rows become <span class=\"m\">(0,-8,-2)</span> and <span class=\"m\">(0,8,3)</span>.</p>\n<p><strong>Column 2.</strong> <span class=\"m\">\\ell_{32}=8/(-8)=-1</span>. The last row becomes <span class=\"m\">(0,0,1)</span>.</p>\n<div class=\"eq\"><span class=\"m d\">L=\\begin{pmatrix}1&amp;0&amp;0\\\\2&amp;1&amp;0\\\\-1&amp;-1&amp;1\\end{pmatrix},\\qquad U=\\begin{pmatrix}2&amp;1&amp;1\\\\0&amp;-8&amp;-2\\\\0&amp;0&amp;1\\end{pmatrix}.</span></div>\n<p><strong>Forward, <span class=\"m\">Ly=b</span>.</strong> <span class=\"m\">y_1=5</span>, <span class=\"m\">y_2=-2-10=-12</span>, <span class=\"m\">y_3=9+5-12=2</span>.</p>\n<p><strong>Backward, <span class=\"m\">Ux=y</span>.</strong> <span class=\"m\">x_3=2</span>, <span class=\"m\">x_2=\\dfrac{-12+4}{-8}=1</span>, <span class=\"m\">x_1=\\dfrac{5-1-2}{2}=1</span>.</p>\n<p><strong>Answer:</strong> <span class=\"m\">x=(1,1,2)^T</span>. Check row 3: <span class=\"m\">-2+7+4=9</span>. The determinant comes free: <span class=\"m\">\\det A=2\\cdot(-8)\\cdot1=-16</span>.</p>\n"
+},
+{
+"t": "Cholesky factorisation",
+"q": "<p>Find lower triangular <span class=\"m\">G</span> with <span class=\"m\">GG^T=A</span> for <span class=\"m\">A=\\begin{pmatrix}4&amp;2&amp;2\\\\2&amp;5&amp;3\\\\2&amp;3&amp;6\\end{pmatrix}</span>.</p>\n",
+"a": "<p>Match entries column by column.</p>\n<p><span class=\"m\">g_{11}=\\sqrt4=2</span>, <span class=\"m\">g_{21}=2/2=1</span>, <span class=\"m\">g_{31}=2/2=1</span>.</p>\n<p><span class=\"m\">g_{22}=\\sqrt{5-1^2}=2</span>, <span class=\"m\">g_{32}=(3-1\\cdot1)/2=1</span>.</p>\n<p><span class=\"m\">g_{33}=\\sqrt{6-1-1}=2</span>.</p>\n<div class=\"eq\"><span class=\"m d\">G=\\begin{pmatrix}2&amp;0&amp;0\\\\1&amp;2&amp;0\\\\1&amp;1&amp;2\\end{pmatrix}.</span></div>\n<p>All the square roots are of positive numbers, which proves that <span class=\"m\">A</span> is positive definite. Running Cholesky is the standard numerical test for that.</p>\n"
+},
+{
+"t": "Thomas algorithm for a 1D Poisson problem",
+"q": "<p>Solve <span class=\"m\">-x_{i-1}+2x_i-x_{i+1}=1</span> for <span class=\"m\">i=1,\\dots,4</span> with <span class=\"m\">x_0=x_5=0</span>.</p>\n",
+"a": "<p>Here <span class=\"m\">a_i=c_i=-1</span>, <span class=\"m\">b_i=2</span>, <span class=\"m\">d_i=1</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">i</span></th>\n<th style=\"text-align:right\"><span class=\"m\">c_i&#x27;</span></th>\n<th style=\"text-align:right\"><span class=\"m\">d_i&#x27;</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_i</span> (back sweep)</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">-0.500000</td>\n<td style=\"text-align:right\">0.500000</td>\n<td style=\"text-align:right\">2.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">-0.666667</td>\n<td style=\"text-align:right\">1.000000</td>\n<td style=\"text-align:right\">3.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">-0.750000</td>\n<td style=\"text-align:right\">1.500000</td>\n<td style=\"text-align:right\">3.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">0.000000</td>\n<td style=\"text-align:right\">2.000000</td>\n<td style=\"text-align:right\">2.0000</td>\n</tr>\n</tbody>\n</table></div>\n<p>Back substitution starts with <span class=\"m\">x_4=d_4&#x27;=2</span>, then <span class=\"m\">x_3=d_3&#x27;-c_3&#x27;x_4=1.5+0.75\\cdot2=3</span>, and so on.</p>\n<p><strong>Answer:</strong> <span class=\"m\">x=(2,3,3,2)</span>. This matches the exact discrete solution <span class=\"m\">x_i=\\tfrac12i(5-i)</span>.</p>\n"
+},
+{
+"t": "An ill-conditioned 2 by 2 system",
+"q": "<p>For <span class=\"m\">A=\\begin{pmatrix}1&amp;0.99\\\\0.99&amp;0.98\\end{pmatrix}</span>, compute <span class=\"m\">\\kappa_\\infty(A)</span>. Then compare the solutions for <span class=\"m\">b=(1.99,1.97)</span> and <span class=\"m\">b=(1.989,1.971)</span>.</p>\n",
+"a": "<p><span class=\"m\">\\det A=0.98-0.9801=-0.0001</span>, so</p>\n<div class=\"eq\"><span class=\"m d\">A^{-1}=\\frac1{-0.0001}\\begin{pmatrix}0.98&amp;-0.99\\\\-0.99&amp;1\\end{pmatrix}=\\begin{pmatrix}-9800&amp;9900\\\\9900&amp;-10000\\end{pmatrix}.</span></div>\n<p><span class=\"m\">\\|A\\|_\\infty=1.99</span> and <span class=\"m\">\\|A^{-1}\\|_\\infty=19900</span>, so <span class=\"m\">\\kappa_\\infty=39601</span>.</p>\n<p>For the first right-hand side, <span class=\"m\">x=(1,1)</span>. For the second, <span class=\"m\">x=(20.70,\\ -18.90)</span>. A change of <span class=\"m\">0.05\\%</span> in <span class=\"m\">b</span> changed <span class=\"m\">x</span> by nearly 2000%. That is an amplification of about 40 000, the full amount that <span class=\"m\">\\kappa</span> allows.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "You must solve <span class=\"m\">Ax=b</span> for 500 right-hand sides with the same dense <span class=\"m\">A</span>. Best plan?",
+"o": [
+"Run elimination 500 times",
+"Compute <span class=\"m\">A^{-1}</span> and multiply",
+"Factor <span class=\"m\">A</span> once and do 500 pairs of triangular solves",
+"Use Cramer's rule"
+],
+"c": 2,
+"e": "One <span class=\"m\">O(n^3)</span> factorisation, then <span class=\"m\">O(n^2)</span> per right-hand side."
+},
+{
+"q": "Partial pivoting guarantees that",
+"o": [
+"the matrix becomes better conditioned",
+"all multipliers satisfy <span class=\"m\">|\\ell_{ik}|\\le1</span>",
+"there is no fill-in",
+"<span class=\"m\">U</span> has a unit diagonal"
+],
+"c": 1,
+"e": "Dividing by the largest candidate keeps the multipliers at most 1, which limits element growth."
+},
+{
+"q": "A computed solution has a tiny residual but is badly wrong. The likely cause is",
+"o": [
+"a bug in back substitution",
+"no pivoting",
+"a large condition number",
+"the matrix is symmetric"
+],
+"c": 2,
+"e": "The error bound is <span class=\"m\">\\kappa</span> times the relative residual, so a large <span class=\"m\">\\kappa</span> allows a large error."
+},
+{
+"q": "Doubling <span class=\"m\">n</span> multiplies the cost of dense LU by about",
+"o": [
+"2",
+"4",
+"8",
+"16"
+],
+"c": 2,
+"e": "The cost is <span class=\"m\">\\frac23n^3</span>."
+},
+{
+"q": "Cholesky factorisation fails with a negative square root. That tells you",
+"o": [
+"pivoting is required",
+"the matrix is singular",
+"the matrix is not positive definite",
+"rounding error is too large"
+],
+"c": 2,
+"e": "Cholesky succeeds in exact arithmetic exactly when the symmetric matrix is positive definite."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "For <span class=\"m\">\\begin{pmatrix}3&amp;1\\\\6&amp;5\\end{pmatrix}</span>, what is <span class=\"m\">u_{22}</span> in LU without pivoting?",
+"n": 3.0,
+"tol": 0.001,
+"show": "3",
+"e": "<span class=\"m\">\\ell_{21}=2</span> and <span class=\"m\">u_{22}=5-2\\cdot1=3</span>."
+},
+{
+"q": "Compute <span class=\"m\">\\kappa_\\infty</span> of <span class=\"m\">\\begin{pmatrix}1&amp;2\\\\3&amp;4\\end{pmatrix}</span>.",
+"n": 21.0,
+"tol": 0.001,
+"show": "21",
+"e": "<span class=\"m\">\\|A\\|_\\infty=7</span>, <span class=\"m\">A^{-1}=\\begin{pmatrix}-2&amp;1\\\\1.5&amp;-0.5\\end{pmatrix}</span> has norm 3, so <span class=\"m\">\\kappa=21</span>."
+},
+{
+"q": "How many billion floating-point operations does dense LU need for <span class=\"m\">n=3000</span>?",
+"n": 18.0,
+"tol": 0.02,
+"show": "18",
+"e": "<span class=\"m\">\\frac23(3000)^3=1.8\\times10^{10}</span>, or 18 billion."
+},
+{
+"q": "Solve <span class=\"m\">2x_1-x_2=1,\\ -x_1+2x_2-x_3=0,\\ -x_2+2x_3=1</span>. What is <span class=\"m\">x_2</span>?",
+"n": 1.0,
+"tol": 0.001,
+"show": "1.000",
+"e": "By symmetry <span class=\"m\">x_1=x_3</span>. Then <span class=\"m\">2x_2=2x_1</span> and <span class=\"m\">2x_1-x_2=1</span> give all ones."
+}
+]
+}
+]
+}

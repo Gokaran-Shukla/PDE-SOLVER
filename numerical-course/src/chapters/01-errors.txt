@@ -1,0 +1,143 @@
+id: errors
+title: Errors, floating point and conditioning
+part: 1
+time: 50
+goals: Predict how accurately a real number is stored | Spot and remove catastrophic cancellation | Tell an ill-conditioned problem from an unstable algorithm | Balance truncation error against rounding error
+books: higham overton muller wilkinson-err heath burden hamming
+===py
+import math
+eps=np.finfo(float).eps
+hopt=(3*eps/2/1)**(1/3)
+===text
+## Where error comes from
+A numerical answer differs from the true one for four reasons: the model leaves out physics, the data are measured, the algorithm replaces an infinite process with a finite one (**truncation error**), and the computer stores numbers with finitely many digits (**rounding error**). This course is about the last two, because those are the ones you control when you choose a method and a step size.
+
+If $\hat x$ approximates $x$, the absolute and relative errors are
+$$E_a=|x-\hat x|,\qquad E_r=\frac{|x-\hat x|}{|x|}\quad(x\neq0).$$
+Relative error is the one to watch. A relative error of $5\times10^{-k}$ means about $k$ correct significant digits, whatever the size of $x$.
+
+## How a computer stores a real number
+IEEE double precision stores
+$$x=\pm(1.b_1b_2\ldots b_{52})_2\times2^{e},\qquad -1022\le e\le1023.$$
+There are 53 significant bits, counting the leading 1. The gap between 1 and the next larger number is **machine epsilon**, $\varepsilon=2^{-52}\approx2.22\times10^{-16}$. Rounding to nearest gives the central fact of floating-point arithmetic: for any $x$ in range,
+$$\mathrm{fl}(x)=x(1+\delta),\quad|\delta|\le u=\tfrac{\varepsilon}{2}\approx1.11\times10^{-16},$$
+and each basic operation behaves as if it were done exactly and then rounded,
+$$\mathrm{fl}(a\circ b)=(a\circ b)(1+\delta),\quad|\delta|\le u.$$
+
+| Format | Significant bits | $u$ | Largest number |
+|---|---|---|---|
+| Half | 11 | $4.9\times10^{-4}$ | $6.6\times10^{4}$ |
+| Single | 24 | $6.0\times10^{-8}$ | $3.4\times10^{38}$ |
+| Double | 53 | $1.1\times10^{-16}$ | $1.8\times10^{308}$ |
+
+The spacing between neighbours grows with the number, so floating-point addition is not associative, and 0.1 is not stored exactly because its binary expansion never ends.
+
+```python
+import numpy as np
+print(0.1 + 0.2 == 0.3, 0.1 + 0.2 - 0.3)
+print((1e16 + 1) - 1e16)            # the 1 is lost
+print(np.spacing(1.0), np.spacing(1e6))
+```
+
+## Catastrophic cancellation
+Subtracting two nearly equal numbers is itself almost exact. The trouble is that it exposes the rounding errors already in the operands. If $\hat a=a(1+\delta_a)$ and $\hat b=b(1+\delta_b)$, then
+$$\left|\frac{(\hat a-\hat b)-(a-b)}{a-b}\right|\le\max(|\delta_a|,|\delta_b|)\,\frac{|a|+|b|}{|a-b|}.$$
+The fraction on the right is the amplification. When $a$ and $b$ agree to 10 digits, 10 digits are lost.
+
+The cure is algebra rather than more digits. For the quadratic $ax^2+bx+c=0$ with $b^2\gg4ac$, compute the root that adds numbers of the same sign first, then use the product of the roots:
+$$q=-\tfrac12\left(b+\operatorname{sign}(b)\sqrt{b^2-4ac}\right),\qquad x_1=\frac qa,\quad x_2=\frac cq.$$
+
+## Conditioning belongs to the problem
+The **condition number** measures how much a relative change in the input is magnified in the exact output. For a differentiable scalar function,
+$$\kappa(x)=\left|\frac{x\,f'(x)}{f(x)}\right|.$$
+If $\kappa=10^6$, a perfect algorithm fed 16-digit data can still promise only about 10 digits. Nothing in the code can repair that.
+
+## Stability belongs to the algorithm
+An algorithm is **backward stable** if its computed answer is the exact answer to a slightly perturbed problem: $\hat y=f(x+\Delta x)$ with $|\Delta x|/|x|=O(u)$. Combining the two ideas gives the rule of thumb used throughout the subject:
+$$\text{forward error}\;\lesssim\;\text{condition number}\times\text{backward error}.$$
+A bad answer therefore has two possible causes. If the problem is ill-conditioned, reformulate the problem. If the algorithm is unstable, change the algorithm.
+
+## The step-size trade-off
+The central difference $D_h=\dfrac{f(x+h)-f(x-h)}{2h}$ has truncation error $\frac{h^2}{6}|f'''|$, which shrinks with $h$, and rounding error of about $\frac{u|f|}{h}$, which grows. The total
+$$E(h)\approx\frac{h^2}{6}M_3+\frac{u\,M_0}{h}$$
+is smallest at $h^*=(3uM_0/M_3)^{1/3}$, about $10^{-5}$ in double precision. Move the slider and watch the error fall along the truncation slope, then climb again.
+
+{{lab:float}}
+===problem The quadratic formula fails
+Solve $x^2-10^8x+1=0$ in double precision with the textbook formula, then with the stable formula. Compare the smaller root.
+---
+**Step 1. Discriminant.** $b^2-4ac=10^{16}-4$. The spacing of doubles just below $10^{16}$ is 1, so this subtraction is still representable, but its square root, $10^8-2\times10^{-8}$, must be rounded to a grid of spacing $1.49\times10^{-8}$.
+
+**Step 2. Textbook formula.** $x_2=\dfrac{10^8-\sqrt{10^{16}-4}}{2}$ evaluates to «(1e8-math.sqrt(1e16-4))/2::.6e».
+
+**Step 3. Stable formula.** $q=\frac12(10^8+\sqrt{10^{16}-4})$ evaluates to «(1e8+math.sqrt(1e16-4))/2::.8e», and $x_2=1/q$ evaluates to «1/((1e8+math.sqrt(1e16-4))/2)::.15e».
+
+**Step 4. Compare.** The true root is $1.0000000000000001\times10^{-8}$. The textbook formula has a relative error of «100*abs((1e8-math.sqrt(1e16-4))/2-1e-8)/1e-8::.1f» %. The stable formula is correct to full precision, for the same cost.
+===problem Rewriting to avoid cancellation
+Evaluate $f(x)=\dfrac{1-\cos x}{x^2}$ at $x=10^{-8}$. The limit as $x\to0$ is $\tfrac12$.
+---
+**Direct evaluation.** $\cos(10^{-8})=1-5\times10^{-17}$, which is closer to 1 than to any other double, so it rounds to exactly 1. The computed value is «(1-math.cos(1e-8))/1e-16::.1f», a 100% error.
+
+**Rewrite.** Since $1-\cos x=2\sin^2(x/2)$,
+$$f(x)=\frac12\left(\frac{\sin(x/2)}{x/2}\right)^2.$$
+Now nothing is subtracted, and the computed value is «0.5*(math.sin(5e-9)/5e-9)**2::.15f», correct to machine precision.
+===problem Condition number of a function
+Find the condition number of $f(x)=\tan x$ at $x=1.57$. If $x$ is known to 6 significant digits, how many digits of $\tan x$ can be trusted?
+---
+$f'(x)=\sec^2x=1+\tan^2x$, so
+$$\kappa=\left|\frac{x(1+\tan^2x)}{\tan x}\right|.$$
+At $x=1.57$: $\tan x=$ «math.tan(1.57)::.4f», so $\kappa=\dfrac{1.57\,(1+«math.tan(1.57)::.4f»^2)}{«math.tan(1.57)::.4f»}=$ «1.57*(1+math.tan(1.57)**2)/math.tan(1.57)::.1f».
+
+That is about $10^{3.3}$, so roughly 3 digits are lost and only about 3 of the 6 survive. The loss comes from the nearby pole at $\pi/2$, so every algorithm suffers it.
+===problem Best step for a central difference
+For $f(x)=e^x$ at $x=0$, estimate the best step $h^*$ and the error there. Use $u=1.11\times10^{-16}$.
+---
+With $M_0=M_3=1$, setting $E'(h)=\dfrac h3-\dfrac u{h^2}=0$ gives
+$$h^*=(3u)^{1/3}=(3.33\times10^{-16})^{1/3}=«sci((1.5*eps)**(1/3),2)».$$
+The error at the optimum is $\dfrac{h^{*2}}6+\dfrac u{h^*}=«sci(((1.5*eps)**(1/3))**2/6+eps/2/(1.5*eps)**(1/3),2)»$.
+
+So a second-order difference gives about 10 or 11 correct digits at best, never 16. Taking $h=10^{-12}$ "to be safe" would raise the rounding part to about $10^{-4}$.
+===quiz Concepts
+Q Which of these can be improved by choosing a better algorithm for the same problem?
+- The condition number
++ The backward error
+- Measurement error in the data
+- The value of machine epsilon
+E Backward error depends on the algorithm. The condition number depends only on the problem.
+Q Why is $0.1+0.2\neq0.3$ in double precision?
+- The adder in the processor is only approximate
+- Doubles hold only 8 decimal digits
++ None of the three decimals has a finite binary expansion
+- Addition overflows
+E Each is rounded on input, and the rounded inputs do not add up to the rounded 0.3.
+Q You halve $h$ in a central difference from $10^{-9}$ to $5\times10^{-10}$. The error will most likely
+- fall by a factor of 4
+- fall by a factor of 2
++ grow by about a factor of 2
+- stay the same
+E Below $h^*\approx10^{-5}$, rounding error $u/h$ dominates, and it doubles when $h$ halves.
+Q A backward stable algorithm is applied to a problem with $\kappa=10^{12}$ in double precision. Roughly how many digits are right?
+- 16
+- 12
++ 4
+- 0
+E About $16-12=4$. Stability cannot protect you from ill-conditioning.
+Q Which expression is safest for large $x$?
+- $\sqrt{x+1}-\sqrt x$
++ $1/(\sqrt{x+1}+\sqrt x)$
+- $\sqrt x(\sqrt{1+1/x}-1)$
+- They are all the same
+E They are equal on paper, but only the second avoids subtracting nearly equal numbers.
+===quiz Calculations
+Q Compute the relative error, in percent, of $22/7$ as an approximation to $\pi$.
+= abs(22/7-math.pi)/math.pi*100 ; .02 ; .4f
+E $|22/7-\pi|/\pi=4.02\times10^{-4}$, or 0.0402%.
+Q Find the condition number of $f(x)=\ln x$ at $x=1.01$.
+= 1/math.log(1.01) ; .01 ; .2f
+E $\kappa=|x\cdot\frac1x/\ln x|=1/\ln1.01$. The logarithm is ill-conditioned near 1.
+Q What is the gap between 1024 and the next larger double? Answer in units of $10^{-13}$.
+= 2**-42*1e13 ; .01 ; .3f
+E $1024=2^{10}$, so the gap is $2^{10-52}=2^{-42}=2.274\times10^{-13}$.
+Q A forward difference has error $\frac h2M_2+\frac{2u}hM_0$. With $M_0=M_2=1$ and $u=1.11\times10^{-16}$, find the best $h$ in units of $10^{-8}$.
+= math.sqrt(4*1.11e-16)*1e8 ; .02 ; .3f
+E Setting the derivative to zero gives $h=\sqrt{4u}=2.1\times10^{-8}$.
