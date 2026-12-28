@@ -92,8 +92,8 @@
       for (let f = out.length - 1; f >= 0; f--) { const { np, m, C, L, U } = out[f], w = z[f], nc = m - np; for (let i = np - 1; i >= 0; i--) { let s = w[i]; const a = i * nc; for (let j = 0; j < nc; j++) s -= U[a + j] * x[C[np + j]]; const q = i * np; for (let j = i + 1; j < np; j++) s -= L[q + j] * x[C[j]]; x[C[i]] = s / L[q + i]; } }
       for (let i = 0; i < n; i++) x[i] *= cs[i]; return x;
     };
-    const solve = b => { // one step of iterative refinement
-      const x = once(b), r = new Float64Array(n); for (let i = 0; i < n; i++) { let s = b[i]; for (let p = rp[i]; p < rp[i + 1]; p++) s -= val[p] * x[ci[p]]; r[i] = s; }
+    const solve = (b, quick) => { // one step of iterative refinement unless quick
+      const x = once(b); if (quick) return x; const r = new Float64Array(n); for (let i = 0; i < n; i++) { let s = b[i]; for (let p = rp[i]; p < rp[i + 1]; p++) s -= val[p] * x[ci[p]]; r[i] = s; }
       const d = once(r); for (let i = 0; i < n; i++) x[i] += d[i]; return x;
     };
     return { solve, flops, nnz: out.reduce((s, o) => s + o.L.length + o.U.length, 0) };

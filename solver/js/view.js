@@ -1,0 +1,60 @@
+// Drawing: a small software renderer for coloured triangles (2D, height surfaces, 3D) and line charts.
+(function (root) {
+  const P = root.PDE;
+  const lut = a => { const c = a.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))), out = new Uint8Array(768); for (let i = 0; i < 256; i++) { const t = i / 255 * (c.length - 1), k = Math.min(c.length - 2, Math.floor(t)), f = t - k; for (let j = 0; j < 3; j++) out[3 * i + j] = Math.round(c[k][j] * (1 - f) + c[k + 1][j] * f); } return out; };
+  const SEQ = lut(['#30123b', '#4454c3', '#2f93f3', '#1fc8de', '#3ff28c', '#a4fc3c', '#eecf3a', '#fb8022', '#d23105', '#7a0403']), DIV = lut(['#0b3c7a', '#2f7fc1', '#9cc9e3', '#f4f4f2', '#f0a58a', '#cf4a3c', '#7d0d22']);
+  const css = (d, t) => { const L = d ? DIV : SEQ, i = 3 * Math.max(0, Math.min(255, Math.round(t * 255))); return `rgb(${L[i]},${L[i + 1]},${L[i + 2]})`; };
+  const nice = (a, b, n) => { const r = (b - a) / n || 1, p = 10 ** Math.floor(Math.log10(r)), m = r / p, s = (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p, o = []; for (let v = Math.ceil(a / s - 1e-9) * s; v <= b + 1e-9 * s; v += s) o.push(Math.abs(v) < 1e-12 * s ? 0 : v); return o; };
+  const fmt = v => v === null || v === undefined || Number.isNaN(v) ? 'n/a' : v === 0 ? '0' : Math.abs(v) >= 1e5 || Math.abs(v) < 1e-3 ? (+v.toPrecision(3)).toExponential().replace('e+', 'e') : String(+v.toPrecision(4));
+
+  // triangles to draw: {n0,n1,n2} node indices into the nodal arrays; 3D uses the outer surface or a cut
+  function surface(sp, cut) {
+    const { mesh, d, nd, npe, EN } = sp; if (d === 2) { if (npe === 3) return EN; const o = new Int32Array(mesh.ne * 12); for (let e = 0; e < mesh.ne; e++) { const [a, b, c, ab, ac, bc] = EN.subarray(e * 6, e * 6 + 6); o.set([a, ab, ac, ab, b, bc, ac, bc, c, ab, bc, ac], e * 12); } return o; }
+    if (!cut) return mesh.BF; const map = new Map(), T = mesh.T; for (let e = 0; e < mesh.ne; e++) { let s = 0; for (let i = 0; i < 4; i++) s += mesh.X[3 * T[4 * e + i] + cut.k] / 4; if (s > cut.v) continue; for (let f = 0; f < 4; f++) { const w = []; for (let i = 0; i < 4; i++) if (i !== f) w.push(T[4 * e + i]); const k = [...w].sort((a, b) => a - b).join(); if (map.has(k)) map.delete(k); else map.set(k, w); } } return Int32Array.from([...map.values()].flat());
+  }
+  class View {
+    constructor(canvas) { this.cv = canvas; this.g = canvas.getContext('2d'); this.reset(); }
+    reset() { this.zoom = 1; this.pan = [0, 0]; this.yaw = -.6; this.pitch = .95; }
+    size() { const r = Math.min(2, root.devicePixelRatio || 1), b = this.cv.getBoundingClientRect(), W = Math.max(50, Math.round(b.width * r)), H = Math.max(50, Math.round(b.height * r)); if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; this.img = null; } this.r = r; this.W = W; this.H = H; }
+    camera(lo, hi, solid) { // fits the box and returns the projection (x,y,z) -> screen, depth
+      const { W, H, r } = this, c = lo.map((v, i) => (v + hi[i]) / 2), m = { l: 22 * r, r: 96 * r, t: 22 * r, b: 26 * r }; let sx = Math.max(1e-300, hi[0] - lo[0]), sy = Math.max(1e-300, hi[1] - lo[1]);
+      const cy = Math.cos(this.yaw), sn = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), rot = (x, y, z) => { const a = cy * x - sn * y, b = sn * x + cy * y; return [a, b * cp + z * sp, -b * sp + z * cp]; };
+      if (solid) { let a = 0, b = 0; for (let i = 0; i < 8; i++) { const q = rot((i & 1 ? .5 : -.5) * (hi[0] - lo[0]), (i & 2 ? .5 : -.5) * (hi[1] - lo[1]), (i & 4 ? .5 : -.5) * (hi[2] - lo[2])); a = Math.max(a, Math.abs(q[0])); b = Math.max(b, Math.abs(q[1])); } sx = 2 * a; sy = 2 * b; }
+      const s = this.s = Math.min((W - m.l - m.r) / sx, (H - m.t - m.b) / sy) * this.zoom, ox = m.l + (W - m.l - m.r) / 2 + this.pan[0] * r, oy = m.t + (H - m.t - m.b) / 2 + this.pan[1] * r; this.solid = solid;
+      this.to = solid ? (x, y, z) => { const q = rot(x - c[0], y - c[1], (z || 0) - c[2]); return [ox + s * q[0], oy - s * q[1], q[2]]; } : (x, y) => [ox + s * (x - c[0]), oy - s * (y - c[1]), 0]; this.from = solid ? null : (px, py) => [(px * r - ox) / s + c[0], (oy - py * r) / s + c[1]];
+    }
+    // o: {sp, val, range, diverging, bands, disp:[arrays], dscale, height, cut, mesh, lines, line, hi:Set}
+    field(o) {
+      this.size(); const { sp } = o, { mesh, d, XN, nn } = sp, solid = d === 3 || o.height, n = d === 3 ? sp.nv : nn, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], [a, b] = o.range, Q = new Float64Array(n * 3);
+      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { let v = k < d ? XN[i * d + k] : 0; if (o.disp && o.disp[k]) v += o.dscale * o.disp[k][i]; if (o.height && k === 2) v = 0; Q[3 * i + k] = v; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+      if (o.height) { const L = .35 * Math.max(hi[0] - lo[0], hi[1] - lo[1]); for (let i = 0; i < n; i++) Q[3 * i + 2] = L * Math.max(-.1, Math.min(1.1, (o.val[i] - a) / (b - a || 1))); lo[2] = 0; hi[2] = L; }
+      this.camera(lo, hi, solid); const { W, H, g } = this, S = new Float64Array(n * 3); for (let i = 0; i < n; i++) { const p = this.to(Q[3 * i], Q[3 * i + 1], Q[3 * i + 2]); S[3 * i] = p[0]; S[3 * i + 1] = p[1]; S[3 * i + 2] = p[2]; }
+      if (!this.img) { this.img = g.createImageData(W, H); this.zb = new Float32Array(W * H); } const px = this.img.data; px.fill(0); if (solid) this.zb.fill(-1e30); const zb = this.zb, L = o.diverging ? DIV : SEQ, T = o.tri, ks = 255 / (b - a || 1), nb = o.bands ? 16 : 0;
+      for (let t = 0; t < T.length; t += 3) {
+        const i = T[t], j = T[t + 1], k = T[t + 2], x0 = S[3 * i], y0 = S[3 * i + 1], x1 = S[3 * j], y1 = S[3 * j + 1], x2 = S[3 * k], y2 = S[3 * k + 1], D = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0); if (!D || !(Math.abs(D) < 1e12)) continue;
+        let sh = 1; if (solid) { const ux = Q[3 * j] - Q[3 * i], uy = Q[3 * j + 1] - Q[3 * i + 1], uz = Q[3 * j + 2] - Q[3 * i + 2], vx = Q[3 * k] - Q[3 * i], vy = Q[3 * k + 1] - Q[3 * i + 1], vz = Q[3 * k + 2] - Q[3 * i + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, m = Math.hypot(nx, ny, nz) || 1; sh = .62 + .38 * Math.abs((.35 * nx - .45 * ny + .82 * nz) / m); }
+        const xa = Math.max(0, Math.ceil(Math.min(x0, x1, x2) - .5)), xb = Math.min(W - 1, Math.floor(Math.max(x0, x1, x2) + .5)), ya = Math.max(0, Math.ceil(Math.min(y0, y1, y2) - .5)), yb = Math.min(H - 1, Math.floor(Math.max(y0, y1, y2) + .5)), v0 = (o.val[i] - a) * ks, v1 = (o.val[j] - a) * ks, v2 = (o.val[k] - a) * ks, e = 1e-3;
+        for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+          const w1 = ((x - x0) * (y2 - y0) - (x2 - x0) * (y - y0)) / D, w2 = ((x1 - x0) * (y - y0) - (x - x0) * (y1 - y0)) / D, w0 = 1 - w1 - w2; if (w0 < -e || w1 < -e || w2 < -e) continue; const p = y * W + x;
+          if (solid) { const z = w0 * S[3 * i + 2] + w1 * S[3 * j + 2] + w2 * S[3 * k + 2]; if (z < zb[p]) continue; zb[p] = z; }
+          let v = w0 * v0 + w1 * v1 + w2 * v2; if (nb) v = (Math.floor(v / 256 * nb) + .5) * 256 / nb; const c = 3 * (v < 0 || v !== v ? 0 : v > 255 ? 255 : v | 0), q = 4 * p; px[q] = L[c] * sh; px[q + 1] = L[c + 1] * sh; px[q + 2] = L[c + 2] * sh; px[q + 3] = 255;
+        }
+      }
+      g.putImageData(this.img, 0, 0);
+      if (o.mesh && !solid) { g.strokeStyle = o.line; g.globalAlpha = .28; g.lineWidth = Math.max(.6, .5 * this.r); g.beginPath(); for (let e = 0; e < mesh.ne; e++) for (let k = 0; k < 3; k++) { const i = mesh.T[3 * e + k], j = mesh.T[3 * e + (k + 1) % 3]; if (i < j) { g.moveTo(S[3 * i], S[3 * i + 1]); g.lineTo(S[3 * j], S[3 * j + 1]); } } g.stroke(); g.globalAlpha = 1; }
+      if (o.mesh && solid) { g.strokeStyle = '#000'; g.globalAlpha = .25; g.lineWidth = .5 * this.r; g.beginPath(); const see = i => { const x = Math.round(S[3 * i]), y = Math.round(S[3 * i + 1]); return x > 0 && y > 0 && x < W && y < H && S[3 * i + 2] > zb[y * W + x] - .02 * (hi[0] - lo[0] + hi[1] - lo[1]); }; for (let t = 0; t < T.length; t += 3) for (let k = 0; k < 3; k++) { const i = T[t + k], j = T[t + (k + 1) % 3]; if (i < j && see(i) && see(j)) { g.moveTo(S[3 * i], S[3 * i + 1]); g.lineTo(S[3 * j], S[3 * j + 1]); } } g.stroke(); g.globalAlpha = 1; }
+      if (d === 2 && !solid) this.outline(mesh, S, o);
+      if (o.arrows) this.arrows(o);
+    }
+    outline(mesh, S, o) { const g = this.g; for (const pass of [0, 1]) { g.lineWidth = (pass ? 5 : 1.4) * this.r; g.strokeStyle = pass ? o.accent : o.line; g.lineCap = 'round'; g.beginPath(); for (let i = 0; i < mesh.nb; i++) { if (pass && !(o.hi && o.hi.has(mesh.tags[mesh.BT[i]]))) continue; const a = mesh.BF[2 * i], b = mesh.BF[2 * i + 1]; g.moveTo(S[3 * a], S[3 * a + 1]); g.lineTo(S[3 * b], S[3 * b + 1]); } if (!pass) for (let i = 0; i < mesh.inter.length; i += 2) { const a = mesh.inter[i], b = mesh.inter[i + 1]; g.moveTo(S[3 * a], S[3 * a + 1]); g.lineTo(S[3 * b], S[3 * b + 1]); } g.stroke(); } }
+    arrows(o) { const { g, r, W, H } = this, st = 26, list = []; let m = 0; for (let y = st / 2; y < H / r; y += st) for (let x = st / 2; x < W / r - 80; x += st) { const p = this.from(x, y), a = o.arrows[0](p); if (!(a === a)) continue; const b = o.arrows[1](p), l = Math.hypot(a, b); m = Math.max(m, l); list.push([x * r, y * r, a, b, l]); } if (!m) return; g.lineWidth = 1.3 * r; for (const col of ['rgba(0,0,0,.55)', '#fff']) { g.strokeStyle = col; g.beginPath(); for (const [x, y, a, b, l] of list) { if (l < .02 * m) continue; const k = (6 + 14 * Math.sqrt(l / m)) * r / l, dx = a * k, dy = -b * k, X = x + dx / 2 + (col === '#fff' ? 0 : r), Y = y + dy / 2 + (col === '#fff' ? 0 : r); g.moveTo(X - dx, Y - dy); g.lineTo(X, Y); g.moveTo(X - .35 * dx - .22 * dy, Y - .35 * dy + .22 * dx); g.lineTo(X, Y); g.lineTo(X - .35 * dx + .22 * dy, Y - .35 * dy - .22 * dx); } g.stroke(); } }
+    legend(range, diverging, ink) { const { g, r, W, H } = this, x = W - 74 * r, w = 12 * r, t = 34 * r, h = Math.min(H - 80 * r, 320 * r); for (let i = 0; i < h; i++) { g.fillStyle = css(diverging, 1 - i / h); g.fillRect(x, t + i, w, 1.5); } g.fillStyle = ink; g.font = `${13 * r}px Inter, system-ui, sans-serif`; g.textBaseline = 'middle'; for (const v of nice(range[0], range[1], 5)) { const y = t + h * (1 - (v - range[0]) / (range[1] - range[0] || 1)); g.fillRect(x + w, y - .5 * r, 4 * r, r); g.fillText(fmt(v), x + w + 7 * r, y); } }
+    chart(o) { // o: {lines:[{x,y,color,width,label}], range, xlabel, ink, soft}
+      this.size(); const { g, r, W, H } = this; g.clearRect(0, 0, W, H); const m = { l: 62 * r, r: 20 * r, t: 22 * r, b: 44 * r }; let a = Infinity, b = -Infinity; for (const l of o.lines) for (const v of l.x) { if (v < a) a = v; if (v > b) b = v; } let [c, d] = o.range; const pd = (d - c || Math.abs(c) || 1) * .06; c -= pd; d += pd; if (this.zoom !== 1) { const q = (a + b) / 2 - this.pan[0] * r / (W - m.l - m.r) * (b - a) / this.zoom, w = (b - a) / 2 / this.zoom; a = q - w; b = q + w; }
+      const X = v => m.l + (v - a) / (b - a) * (W - m.l - m.r), Y = v => H - m.b - (v - c) / (d - c) * (H - m.t - m.b); this.from = px => [a + (px * r - m.l) / (W - m.l - m.r) * (b - a)]; g.font = `${13 * r}px Inter, system-ui, sans-serif`; g.lineWidth = r;
+      g.textBaseline = 'middle'; g.textAlign = 'right'; for (const v of nice(c, d, 6)) { g.strokeStyle = o.soft; g.beginPath(); g.moveTo(m.l, Y(v)); g.lineTo(W - m.r, Y(v)); g.stroke(); g.fillStyle = o.ink; g.fillText(fmt(v), m.l - 8 * r, Y(v)); } g.textAlign = 'center'; for (const v of nice(a, b, Math.min(9, W / r / 80))) g.fillText(fmt(v), X(v), H - m.b + 16 * r); g.fillText(o.xlabel || 'x', (m.l + W - m.r) / 2, H - 9 * r); g.textAlign = 'left';
+      g.save(); g.beginPath(); g.rect(m.l, 0, W - m.l - m.r, H - m.b); g.clip(); for (const l of o.lines) { g.strokeStyle = l.color; g.lineWidth = (l.width || 2) * r; g.lineJoin = 'round'; g.beginPath(); l.x.forEach((v, i) => { const y = Y(l.y[i]); i ? g.lineTo(X(v), y) : g.moveTo(X(v), y); }); g.stroke(); } g.restore();
+    }
+  }
+  Object.assign(P, { View, surface, fmt, nice, cmap: css });
+})(typeof self !== 'undefined' ? self : globalThis);

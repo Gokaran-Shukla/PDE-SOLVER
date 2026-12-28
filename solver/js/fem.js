@@ -178,13 +178,13 @@
       let need = !reuse, R = this.assemble(st, need);
       for (let it = 1; it <= max; it++) {
         if (need) { if (it > 1) R = this.assemble(st, true); this.refactor(); this.key = key; fresh = true; need = false; }
-        const r0 = nrm(R), x = this.lu.solve(Float64Array.from(fl, i => -R[i])), old = st.U.slice(); let s = 1, r1;
+        const r0 = nrm(R), x = this.lu.solve(Float64Array.from(fl, i => -R[i]), true), old = st.U.slice(); let s = 1, r1;
         for (let k = 0; ; k++) { for (let i = 0; i < n; i++) st.U[fl[i]] = old[fl[i]] + s * x[i]; this.rates(st); R = this.assemble(st, false); r1 = nrm(R); if (r1 <= r0 * (1 - 0.1 * s) || r0 < 1e-13 || k >= 7) break; s /= 2; }
         const du = new Float64Array(nf), uu = new Float64Array(nf), c = new Float64Array(nf); for (let i = 0; i < n; i++) { const g = fl[i], k = fieldOf[g]; du[k] += (s * x[i]) ** 2; } for (let i = 0; i < st.U.length; i++) { const k = fieldOf[i]; uu[k] += st.U[i] ** 2; c[k]++; }
         const top = Math.max(...uu.map((v, k) => Math.sqrt(v / c[k]))); let err = 0; for (let k = 0; k < nf; k++) err = Math.max(err, Math.sqrt(du[k] / c[k]) / Math.max(Math.sqrt(uu[k] / c[k]), 1e-4 * top, 1e-14));
         if (log) log(it, err, s); this.stats.newton++;
         if (!(r1 < Infinity)) { if (!fresh) { st.U.set(old); need = true; continue; } throw new Error('The solution became infinite or undefined (NaN). Check for division by zero, or start from a better initial value.'); }
-        if (err < tol && s === 1) return it; if (s === 1 && err > 0.2 * prev || s < 1 || err > 0.1 && it > 1) { need = true; if (s < 1 && !fresh) st.U.set(old), this.rates(st), R = this.assemble(st, false); } prev = err; fresh = false;
+        const rate = it > 1 && prev < Infinity ? err / prev : 1; if (s === 1 && (err < tol || rate < 0.5 && err * rate / (1 - rate) < tol)) return it; if (s === 1 && err > 0.2 * prev || s < 1 || err > 0.1 && it > 1) { need = true; if (s < 1 && !fresh) st.U.set(old), this.rates(st), R = this.assemble(st, false); } prev = err; fresh = false;
         if (it > 3 && this.stats.newton && !need && err > 0.05) need = true;
       }
       const e = new Error('Newton iterations did not converge. Try a better initial value, a finer mesh, or reach the final parameter in smaller steps.'); e.newton = true; throw e;
@@ -219,12 +219,12 @@
         const w = U1 && s.scheme !== 'euler' ? h / dtp : 0, e1 = (1 + 2 * w) / (1 + w) / h, c0 = -(1 + w) / h, cm = w * w / (1 + w) / h; ord.forEach((o, k) => { st.a1[k] = o === 2 ? 2 / h : o === 1 ? e1 : 0; st.a2[k] = o === 2 ? 4 / (h * h) : 0; });
         for (let i = 0; i < n; i++) { const o = ord[fo[i]]; if (o === 1) { st.Ht[i] = c0 * U0[i] + (w ? cm * U1[i] : 0); st.Htt[i] = 0; } else if (o === 2) { st.Ht[i] = -2 / h * U0[i] - Vn[i]; st.Htt[i] = -4 / (h * h) * U0[i] - 4 / h * Vn[i] - An[i]; } }
         const pred = new Float64Array(n); for (let i = 0; i < n; i++) pred[i] = U1 ? U0[i] + h / dtp * (U0[i] - U1[i]) : U0[i]; st.U = this.linear ? U0.slice() : pred.slice(); st.t = t + h; this.setFixed(st, ord);
-        let bad = false, err = 0; try { this.newton(st, { tol: 1e-6, max: s.adaptive ? 12 : 25, key: st.a1.map(v => v.toPrecision(8)).join() }); } catch (e) { if (!s.adaptive || h < 1e-9 * T1) throw e; bad = true; }
+        let bad = false, err = 0; try { this.newton(st, { tol: 1e-5, max: s.adaptive ? 12 : 25, key: st.a1.map(v => v.toPrecision(8)).join() }); } catch (e) { if (!s.adaptive || h < 1e-9 * T1) throw e; bad = true; }
         if (!bad && s.adaptive && U1) { const mx = new Float64Array(nf), df = new Float64Array(nf); for (let i = 0; i < n; i++) if (ord[fo[i]]) { mx[fo[i]] = Math.max(mx[fo[i]], Math.abs(st.U[i])); df[fo[i]] = Math.max(df[fo[i]], Math.abs(st.U[i] - pred[i])); } for (let k = 0; k < nf; k++) if (mx[k]) err = Math.max(err, df[k] / mx[k] / (10 * tol)); if (err > 2) bad = true; }
         if (bad) { base = h * 0.4; if (base < 1e-10 * T1) throw new Error('The time step became too small. The solution may be blowing up at t = ' + t.toPrecision(4)); this.stats.rejected = (this.stats.rejected || 0) + 1; continue; }
         if (s.adaptive) base = h >= base * 0.5 ? h * Math.min(1.6, Math.max(0.4, 0.8 / Math.sqrt(err + 1e-3))) : base; if (s.dtmax) base = Math.min(base, s.dtmax); this.check(st.U);
         Vn = st.Ut.slice(); An = st.Utt.slice(); U1 = U0; U0 = st.U.slice(); dtp = h; t = Math.abs(t + h - tn) < 1e-9 * T1 ? tn : t + h; st.t = t; step++; this.stats.steps = step;
-        if (t >= tn * (1 - 1e-12)) { frames.push(this.frame(st)); next++; } cb({ text: `t = ${t.toPrecision(4)} of ${T1}`, frac: t / T1 });
+        if (t >= tn * (1 - 1e-12)) { frames.push(this.frame(st)); next++; } cb({ text: `t = ${t.toPrecision(4)} of ${T1}`, frac: t / T1, live: { kind: 'fem', sp, fields: this.fields, frames } });
       }
     }
     // ---------- eigenvalues: shift-invert block Krylov for symmetric K x = lambda M x ----------
