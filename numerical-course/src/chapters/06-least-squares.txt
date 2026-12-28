@@ -36,6 +36,22 @@ print(f"cond(A) = {np.linalg.cond(A):.1e}")
 print(f"error, normal equations: {np.linalg.norm(normal - x_true):.1e}")
 print(f"error, QR:               {np.linalg.norm(qr - x_true):.1e}")
 ```
+
+## Step by step: the normal equations and why QR is safer
+Minimise $\|Ax-b\|_2^2$ for an $m\times n$ matrix with independent columns.
+
+1. Expand: $\|Ax-b\|^2=x^TA^TAx-2x^TA^Tb+b^Tb$.
+2. Set the gradient to zero: $2A^TAx-2A^Tb=0$, which gives the **normal equations** $A^TAx=A^Tb$.
+3. Rewrite them as $A^T(b-Ax)=0$. The residual is perpendicular to every column of $A$, so $Ax$ is the orthogonal projection of $b$.
+4. Insert the factorisation $A=QR$ with $Q^TQ=I$:
+$$R^TQ^TQRx=R^TQ^Tb\quad\Rightarrow\quad Rx=Q^Tb.$$
+The factor $R^T$ is invertible and cancels.
+
+5. Compare conditioning. With singular values $\sigma_i$ of $A$, the matrix $A^TA$ has eigenvalues $\sigma_i^2$. So $\kappa(A^TA)=\kappa(A)^2$, while $\kappa(R)=\kappa(A)$.
+
+With $\kappa(A)=10^8$, forming $A^TA$ already loses all 16 digits. QR still keeps about 8 when the residual is small.
+
+**Common mistake.** Fitting a polynomial in raw years such as 1990 to 2020. Shift and scale the variable to $[-1,1]$ first, which often reduces $\kappa$ by many powers of ten.
 ===py
 import math
 X=np.array([0,1,2,3.]);Y=np.array([1,2.2,2.8,4.1])

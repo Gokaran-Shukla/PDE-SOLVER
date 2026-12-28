@@ -46,6 +46,22 @@ def bratu(lam, n=200):                       # y'' + lam*exp(y) = 0, y(0)=y(1)=0
 for n in (50, 100, 200):
     y, k = bratu(1.0, n); print(f"n = {n}: y(0.5) = {y[n//2]:.8f} in {k} Newton steps")
 ```
+
+## Step by step: convergence of the finite difference method
+Take $-u''=f$ on $(0,1)$ with $u=0$ at both ends, and the scheme $-\dfrac{U_{j-1}-2U_j+U_{j+1}}{h^2}=f_j$.
+
+1. **Truncation error.** Put the exact solution in the scheme and use Taylor series:
+$$\tau_j=-\frac{u(x_{j-1})-2u(x_j)+u(x_{j+1})}{h^2}-f_j=-\frac{h^2}{12}u''''(\xi_j).$$
+
+2. **Error equation.** Let $e_j=u(x_j)-U_j$. Subtracting the scheme gives $Ae=\tau$ with $e_0=e_{n+1}=0$, so $e=A^{-1}\tau$.
+3. **Stability.** We need $\|A^{-1}\|_\infty$. Every entry of $A^{-1}$ is non-negative, so the norm is the largest entry of the solution of $Aw=\mathbf1$.
+4. The function $w(x)=\frac12x(1-x)$ satisfies $-w''=1$. It is quadratic, so the scheme is exact for it. Its largest value is $\frac18$, hence $\|A^{-1}\|_\infty\le\frac18$ for every $h$.
+5. **Combine:**
+$$\max_j|e_j|\le\frac18\cdot\frac{h^2}{12}\max|u''''|=\frac{h^2}{96}\max|u''''|.$$
+
+This is the standard pattern for the rest of the course: consistency, a bound on the inverse that does not depend on $h$, and then convergence.
+
+**Common mistake.** A first-order formula for a derivative boundary condition. It can pull the whole solution down to first order. Use a ghost point or a second-order one-sided formula.
 ===py
 import math
 def fd(n):

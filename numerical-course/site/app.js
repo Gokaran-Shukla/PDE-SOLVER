@@ -43,7 +43,7 @@ function home(){
 <p>${sum('np')} worked problems and ${sum('nq')} quiz questions. Your scores are saved as you go.</p>
 <a class="go" href="#${next.id}">${began?'Continue: ':'Start: '}${esc(next.title)}</a></div>
 <figure><canvas id="hero" width="720" height="400" role="img" aria-label="Contour plot of flow in a box driven by a sliding lid"></canvas><figcaption>Fluid in a box whose lid slides to the right. Your browser is solving the flow equations now, by finite differences.</figcaption></figure></section>
-<section class="band"><div class="in">${C.parts.map((p,i)=>{const L=C.ch.filter(c=>c.part===i+1);return L.length?`<div class="part"><div><h2>${esc(p)}</h2><p>${L.reduce((s,c)=>s+c.time,0)/60|0} hours of study, about</p></div><ul>${L.map(c=>`<li><a href="#${c.id}"><span class="n">${c.n}</span><span>${esc(c.title)}</span><span class="bar" role="img" aria-label="${Math.round(score(c)*100)}% of quiz answers right"><i style="width:${score(c)*100}%"></i></span></a></li>`).join('')}</ul></div>`:''}).join('')}</div></section>`);
+<section class="band"><div class="in">${C.parts.map((p,i)=>{const L=C.ch.filter(c=>c.part===i+1);return L.length?`<div class="part"><div><h2>${esc(p)}</h2><p>About ${L.reduce((s,c)=>s+c.time,0)/60|0} hours</p></div><ul>${L.map(c=>`<li><a href="#${c.id}"><span class="n">${c.n}</span><span>${esc(c.title)}</span><span class="bar" role="img" aria-label="${Math.round(score(c)*100)}% of quiz answers right"><i style="width:${score(c)*100}%"></i></span></a></li>`).join('')}</ul></div>`:''}).join('')}</div></section>`);
   heroFlow($('#hero'));
 }
 

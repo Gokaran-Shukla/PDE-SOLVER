@@ -52,6 +52,21 @@ old = None
 for N in (8, 16, 32, 64, 128):
     e = poisson(N); print(f"N={N:4d}  max error {e:.3e}", "" if old is None else f" order {np.log2(old/e):.2f}"); old = e
 ```
+
+## Step by step: the five-point formula and its maximum principle
+Discretise $-\nabla^2u=f$ on a square grid of spacing $h$.
+
+1. Add the two second differences:
+$$\frac{4U_{ij}-U_{i-1,j}-U_{i+1,j}-U_{i,j-1}-U_{i,j+1}}{h^2}=f_{ij}.$$
+
+2. When $f=0$, each value is the **average of its four neighbours**.
+3. Suppose that $f\le0$ and the largest value occurs at an interior point. An average cannot exceed its largest member, so all four neighbours must equal that value too.
+4. Repeat from neighbour to neighbour until the boundary is reached. The solution is constant, or its maximum lies on the boundary. This is the **discrete maximum principle**.
+5. If $f=0$ and the boundary values are 0, the only solution is 0. So the matrix is invertible.
+6. **Error bound.** The truncation error satisfies $|\tau|\le\frac{h^2}{12}\big(\max|u_{xxxx}|+\max|u_{yyyy}|\big)=T$. Compare the error with $\Phi=\frac T4(x^2+y^2)$, for which the five-point operator gives exactly $-T$. The principle applied to $\pm e+\Phi$ yields, on the unit square,
+$$\max|e|\le\tfrac12T=O(h^2).$$
+
+**Common mistake.** Expecting second order at a re-entrant corner. The fourth derivatives are unbounded there, so the bound fails. Refine the mesh locally near the corner.
 ===py
 import math
 A9=np.zeros((4,4))

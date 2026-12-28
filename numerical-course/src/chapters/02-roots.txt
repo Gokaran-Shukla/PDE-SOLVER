@@ -58,6 +58,24 @@ print(f"root = {root:.12f} after {n} steps")
 ```
 
 A small residual $|f(x_n)|$ does not prove a small error, because $|e_n|\approx|f(x_n)|/|f'(x^*)|$. Where the graph is flat, the residual is tiny far from the root. Test the step size as well as the residual.
+
+## Step by step: why the secant method has order 1.618
+Let $e_n=x_n-x^*$ at a simple root, and write $f(x_n)=f'e_n+\frac12f''e_n^2+\dots$ with derivatives taken at $x^*$.
+
+1. Subtract $x^*$ from the secant formula and use a common denominator:
+$$e_{n+1}=\frac{e_{n-1}f(x_n)-e_nf(x_{n-1})}{f(x_n)-f(x_{n-1})}.$$
+
+2. Insert the expansions. In the numerator the $f'$ terms cancel, which leaves $\frac12f''e_ne_{n-1}(e_n-e_{n-1})$.
+3. The denominator is $f'(e_n-e_{n-1})$ to leading order.
+4. Divide:
+$$e_{n+1}\approx C\,e_n\,e_{n-1},\qquad C=\frac{f''}{2f'}.$$
+
+5. Look for a power law $|e_{n+1}|=A|e_n|^p$. Then $|e_{n-1}|=(|e_n|/A)^{1/p}$, and step 4 needs the powers of $|e_n|$ to match: $p=1+\frac1p$.
+6. So $p^2-p-1=0$, and the positive root is $p=\frac{1+\sqrt5}2\approx1.618$.
+
+Newton has $e_{n+1}\approx Ce_n^2$ with the same constant $C$. Two secant steps cost the same as one Newton step when $f'$ costs as much as $f$, and they give order $p^2=2.618$.
+
+**Common mistake.** Continuing after $f(x_n)-f(x_{n-1})$ has dropped to rounding level. The slope is then noise, so stop on the step size.
 ===py
 f=lambda x:math.cos(x)-x
 def newt(f,df,x,n):

@@ -54,6 +54,23 @@ for target in (8, 16, 32, 64):
     U = solve(x); assert abs(U - (x**(2/3) - x)).max() < 1e-9
     print(f"{target:6d}   {np.sqrt((energy_error(np.linspace(0, 1, target + 1))**2).sum()):.4f}    {np.sqrt((energy_error(x)**2).sum()):.4f}")
 ```
+
+## Step by step: the best amount of upwinding
+Take $au'-ku''=0$ with linear elements of length $h$, and let $\mathrm{Pe}=\dfrac{ah}{2k}$.
+
+1. Galerkin's method gives, at an interior node,
+$$\frac a2(U_{j+1}-U_{j-1})-\frac kh(U_{j+1}-2U_j+U_{j-1})=0.$$
+
+2. Try $U_j=\mu^j$. The roots are $\mu=1$ and $\mu=\dfrac{1+\mathrm{Pe}}{1-\mathrm{Pe}}$. The second is negative when $\mathrm{Pe}>1$, so the solution alternates in sign.
+3. The exact solution is $u=C_1+C_2e^{ax/k}$. Between nodes it grows by $e^{ah/k}=e^{2\mathrm{Pe}}$.
+4. Add artificial diffusion $\bar k=\beta\frac{ah}2$, and call the new number $\overline{\mathrm{Pe}}=\dfrac{ah}{2(k+\bar k)}=\dfrac{\mathrm{Pe}}{1+\beta\,\mathrm{Pe}}$.
+5. Ask for the exact growth: $\dfrac{1+\overline{\mathrm{Pe}}}{1-\overline{\mathrm{Pe}}}=e^{2\mathrm{Pe}}$, so $\overline{\mathrm{Pe}}=\tanh\mathrm{Pe}$.
+6. Solve for $\beta$:
+$$\beta=\coth\mathrm{Pe}-\frac1{\mathrm{Pe}}.$$
+
+This $\beta$ makes the nodal values exact. SUPG adds the same diffusion by changing the test function to $v+\tau av'$ with $\tau=\dfrac{\beta h}{2a}$. The changed test function acts on the whole residual, so the exact solution still satisfies the discrete equation. In several dimensions it acts only along the streamlines.
+
+**Common mistake.** Adding artificial diffusion to the convective term alone. With a source present the scheme is no longer consistent, and its accuracy falls to first order.
 ===py
 import math
 ===problem One time step with finite elements

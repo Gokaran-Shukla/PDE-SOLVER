@@ -38,6 +38,10 @@
 {
 "t": "Fast algorithms built on the FFT",
 "h": "<p>Convolution becomes multiplication, <span class=\"m\">\\widehat{u*v}=\\hat u\\hat v</span>, and differentiation becomes multiplication by <span class=\"m\">ik</span>. Those two facts power fast Poisson solvers, filtering and the spectral methods of Chapter 28.</p>\n"
+},
+{
+"t": "Step by step: how the FFT turns N² into N log N",
+"h": "<p>The discrete Fourier transform is <span class=\"m\">X_k=\\sum_{j=0}^{N-1}x_j\\,\\omega_N^{jk}</span> with <span class=\"m\">\\omega_N=e^{-2\\pi i/N}</span>. Computed directly it costs <span class=\"m\">N^2</span> multiplications.</p>\n<ol>\n<li>Let <span class=\"m\">N</span> be even, and split the sum into even and odd <span class=\"m\">j</span>:</li>\n</ol>\n<div class=\"eq\"><span class=\"m d\">X_k=\\sum_{m=0}^{N/2-1}x_{2m}\\,\\omega_N^{2mk}+\\omega_N^k\\sum_{m=0}^{N/2-1}x_{2m+1}\\,\\omega_N^{2mk}.</span></div>\n<ol start=\"2\">\n<li>Notice that <span class=\"m\">\\omega_N^2=\\omega_{N/2}</span>. The two sums are transforms <span class=\"m\">E_k</span> and <span class=\"m\">O_k</span> of half the length.</li>\n<li>Both have period <span class=\"m\">N/2</span> in <span class=\"m\">k</span>, and <span class=\"m\">\\omega_N^{k+N/2}=-\\omega_N^k</span>. So one pair of values serves two outputs:</li>\n</ol>\n<div class=\"eq\"><span class=\"m d\">X_k=E_k+\\omega_N^kO_k,\\qquad X_{k+N/2}=E_k-\\omega_N^kO_k.</span></div>\n<ol start=\"4\">\n<li>The cost obeys <span class=\"m\">C(N)=2C(N/2)+cN</span>.</li>\n<li>Repeat <span class=\"m\">\\log_2N</span> times. Each level costs <span class=\"m\">cN</span> in total, so <span class=\"m\">C(N)=cN\\log_2N</span>.</li>\n</ol>\n<p>For <span class=\"m\">N=2^{20}</span> that is about 20 million units of work in place of a million million, a saving of about 50 000 times.</p>\n<p><strong>Common mistake.</strong> Forgetting that the transform treats the data as periodic. A signal whose ends do not match has a hidden jump, and its coefficients decay slowly.</p>\n"
 }
 ],
 "problems": [

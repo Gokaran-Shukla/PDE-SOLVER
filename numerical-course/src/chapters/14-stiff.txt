@@ -50,6 +50,18 @@ for m in ("RK45", "Radau", "BDF"):
 
 ## Splitting stiff from non-stiff
 In advection–diffusion–reaction problems only some terms are stiff. **IMEX** schemes treat those implicitly and the rest explicitly, for example $\frac{u^{n+1}-u^n}{h}=f_{adv}(u^n)+f_{diff}(u^{n+1})$. That keeps the linear systems symmetric and easy.
+
+## Step by step: stability regions of Euler, backward Euler and the trapezium rule
+Use the test equation $y'=\lambda y$ with $\operatorname{Re}\lambda<0$, whose solution decays. Let $z=h\lambda$.
+
+1. **Forward Euler.** $y_{n+1}=y_n+h\lambda y_n=(1+z)y_n$. Decay needs $|1+z|\le1$, a disk of radius 1 centred at $-1$. For real $\lambda$ this means $h\le\frac2{|\lambda|}$.
+2. **Backward Euler.** $y_{n+1}=y_n+h\lambda y_{n+1}$, so $y_{n+1}=\dfrac{y_n}{1-z}$. For $\operatorname{Re}z<0$ we have $|1-z|>1$, so it decays for every $h$. The method is **A-stable**.
+3. **Trapezium rule.** $y_{n+1}=\dfrac{1+z/2}{1-z/2}\,y_n$. The size is below 1 exactly when $z$ is nearer to $-2$ than to $2$, which is the left half-plane. It is A-stable too.
+4. **Very stiff limit.** Let $z\to-\infty$. Backward Euler gives a factor 0, and it is called **L-stable**. The trapezium rule gives $-1$, so a fast transient flips sign at each step and hardly decays.
+
+For a system $\mathbf y'=A\mathbf y$, apply the same test to each eigenvalue. The largest $|\lambda|$ limits the explicit step even when its component has long since died away. That is the practical meaning of stiffness.
+
+**Common mistake.** Reducing the tolerance when an explicit solver is slow on a stiff problem. Change to an implicit method such as BDF or Radau.
 ===py
 import math
 def it(R,n): return [R**k for k in range(n+1)]

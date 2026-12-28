@@ -53,6 +53,26 @@ def kansa(n, eps=3.0):                      # -lap(u) = f in the unit disk, u gi
 for n in (25, 100, 400):
     e, k = kansa(n); print(f"{n:4d} random points: max error {e:.1e}, condition number {k:.0e}")
 ```
+
+## Step by step: the consistency of a particle average
+Smoothed particle hydrodynamics replaces a function by a local average with kernel $W$ of width $h$.
+
+1. Define $\langle f\rangle(x)=\int f(x')\,W(x-x',h)\,dx'$, with $\int W=1$ and $W$ even.
+2. Expand $f(x')$ about $x$ with $s=x'-x$:
+$$\langle f\rangle=f\int W\,ds+f'\int sW\,ds+\tfrac12f''\int s^2W\,ds+\dots$$
+
+3. The first integral is 1 and the second is 0 by symmetry. The third is proportional to $h^2$. So $\langle f\rangle=f+O(h^2)$.
+4. For a derivative, integrate by parts to move it onto the kernel: $\langle f'\rangle(x)=\int f(x')\,\dfrac{\partial W}{\partial x}(x-x')\,dx'$, as long as the kernel does not reach a boundary.
+5. Replace the integral by a sum over particles of volume $V_j=m_j/\rho_j$:
+$$f(x_i)\approx\sum_jV_jf_jW_{ij},\qquad f'(x_i)\approx\sum_jV_jf_j\,W'_{ij}.$$
+
+6. Check a constant field $f=1$. The derivative sum $\sum_jV_jW'_{ij}$ is not exactly zero for uneven particles. Subtract it:
+$$f'(x_i)\approx\sum_jV_j(f_j-f_i)W'_{ij}.$$
+Now a constant has exactly zero gradient.
+
+There are two errors: $O(h^2)$ from the averaging and another from the sum, which depends on $\Delta x/h$ and on how regular the particles are. Convergence needs $h\to0$ **and** more neighbours inside the kernel.
+
+**Common mistake.** Refining the particles with a fixed number of neighbours and expecting the error to go on falling. It levels off at the summation error.
 ===py
 import math
 g=lambda r:math.exp(-r*r)

@@ -52,6 +52,23 @@ The 300 Hz component shows up at $300-256=44$ Hz: aliasing in action.
 
 ## Fast algorithms built on the FFT
 Convolution becomes multiplication, $\widehat{u*v}=\hat u\hat v$, and differentiation becomes multiplication by $ik$. Those two facts power fast Poisson solvers, filtering and the spectral methods of Chapter 28.
+
+## Step by step: how the FFT turns N² into N log N
+The discrete Fourier transform is $X_k=\sum_{j=0}^{N-1}x_j\,\omega_N^{jk}$ with $\omega_N=e^{-2\pi i/N}$. Computed directly it costs $N^2$ multiplications.
+
+1. Let $N$ be even, and split the sum into even and odd $j$:
+$$X_k=\sum_{m=0}^{N/2-1}x_{2m}\,\omega_N^{2mk}+\omega_N^k\sum_{m=0}^{N/2-1}x_{2m+1}\,\omega_N^{2mk}.$$
+
+2. Notice that $\omega_N^2=\omega_{N/2}$. The two sums are transforms $E_k$ and $O_k$ of half the length.
+3. Both have period $N/2$ in $k$, and $\omega_N^{k+N/2}=-\omega_N^k$. So one pair of values serves two outputs:
+$$X_k=E_k+\omega_N^kO_k,\qquad X_{k+N/2}=E_k-\omega_N^kO_k.$$
+
+4. The cost obeys $C(N)=2C(N/2)+cN$.
+5. Repeat $\log_2N$ times. Each level costs $cN$ in total, so $C(N)=cN\log_2N$.
+
+For $N=2^{20}$ that is about 20 million units of work in place of a million million, a saving of about 50 000 times.
+
+**Common mistake.** Forgetting that the transform treats the data as periodic. A signal whose ends do not match has a hidden jump, and its coefficients decay slowly.
 ===py
 import math
 from scipy.integrate import quad

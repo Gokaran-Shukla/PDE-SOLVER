@@ -55,6 +55,26 @@ P, th = lambda x: np.tanh(np.outer(x, W) + B), np.tanh(np.outer(xc, W) + B)
 A = np.r_[2*th*(1 - th**2)*W**2, 100*P(np.array([0., 1.]))]; b = np.r_[np.pi**2*np.sin(np.pi*xc), 0, 0]
 c = np.linalg.lstsq(A, b, rcond=1e-12)[0]; print(f"collocation network, max error: {abs(P(x) @ c - np.sin(np.pi*x)).max():.1e}")
 ```
+
+## Step by step: Amdahl, Gustafson and the surface-to-volume rule
+Let a program take time 1 on one processor, with a fraction $s$ that cannot be shared.
+
+1. **Fixed problem.** On $P$ processors the time is $s+\dfrac{1-s}P$, so
+$$S(P)=\frac1{s+(1-s)/P}\le\frac1s.$$
+
+2. **Growing problem.** Now keep the time fixed at 1 on $P$ processors and let the parallel part grow. One processor would need $s+(1-s)P$, so
+$$S(P)=s+(1-s)P,$$
+which has no upper limit. This is Gustafson's law.
+
+3. **Where communication comes from.** Split a cube of $n^3$ cells among $P$ processors. Each has $n^3/P$ cells to update and exchanges the faces of its block, about $6(n^3/P)^{2/3}$ cells.
+4. With time $t_c$ per cell update and $t_f$ per face cell sent, the ratio of communication to work is
+$$\frac{6(n^3/P)^{2/3}t_f}{(n^3/P)\,t_c}=6\,\frac{t_f}{t_c}\Big(\frac P{n^3}\Big)^{1/3}.$$
+
+5. The ratio depends only on the number of cells per processor. Keep that number constant and the efficiency holds. Shrink it and communication takes over.
+
+For $10^5$ cells per processor and $t_f=t_c$, the ratio is $6/46\approx13\%$. For 1000 cells it is 60%. This is why CFD codes are usually run with tens of thousands of cells or more on each core.
+
+**Common mistake.** Reporting speed-up against a slow serial version of the parallel code. Compare with the best serial program.
 ===py
 import math
 am=lambda s,P:1/(s+(1-s)/P)

@@ -51,6 +51,24 @@ def channel(H, tau=0.9, umax=0.05, steps=None):          # force-driven flow bet
 for H in (5, 10, 20):
     a, b = channel(H); print(f"{H:2d} cells across: max error {100*abs(a - b).max()/0.05:.2f} % of the peak")
 ```
+
+## Step by step: from the lattice Boltzmann equation to viscosity
+The update is $f_i(\mathbf x+\mathbf e_i,t+1)-f_i(\mathbf x,t)=-\dfrac1\tau(f_i-f_i^{eq})$ in lattice units, with $c_s^2=\frac13$.
+
+1. Expand the left side to second order with $D_i=\partial_t+\mathbf e_i\cdot\nabla$:
+$$D_if_i+\tfrac12D_i^2f_i=-\tfrac1\tau(f_i-f_i^{eq}).$$
+
+2. To first order, $f_i\approx f_i^{eq}-\tau D_if_i^{eq}$. The departure from equilibrium is proportional to gradients.
+3. Substitute this back into step 1. The second-order terms combine:
+$$D_if_i^{eq}-\big(\tau-\tfrac12\big)D_i^2f_i^{eq}=-\tfrac1\tau\big(f_i-f_i^{eq}\big)+\dots$$
+
+4. Sum over $i$. Collisions conserve mass, so the right side vanishes, and the leading terms give $\partial_t\rho+\nabla\cdot(\rho\mathbf u)=0$.
+5. Multiply by $\mathbf e_i$ and sum. The leading terms give the Euler equations with pressure $p=c_s^2\rho$. The second-order terms give a viscous stress with
+$$\nu=c_s^2\big(\tau-\tfrac12\big)=\tfrac13\big(\tau-\tfrac12\big).$$
+
+**What the formula tells you.** The $-\frac12$ comes from the discrete step and not from physics. Viscosity must be positive, so $\tau>\frac12$, and values very near $\frac12$ are fragile. The pressure law makes the fluid slightly compressible, with an error of order $\mathrm{Ma}^2$, so keep the lattice velocity below about 0.1.
+
+**Common mistake.** Raising the lattice velocity to reach a high Reynolds number. Use more lattice points instead.
 ===py
 import math
 ===problem Equilibrium populations

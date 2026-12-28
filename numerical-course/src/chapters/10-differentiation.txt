@@ -46,6 +46,30 @@ The leading term cancels and the order rises to $q$. The correction term also se
 
 ## Differentiating without subtraction
 Rounding limits every difference formula. Two methods avoid it. The **complex step** $f'(x)\approx\operatorname{Im}f(x+ih)/h$ has error $O(h^2)$ and no cancellation, so $h=10^{-20}$ is fine. **Automatic differentiation** applies the chain rule to each operation in the code and is exact to rounding. It is how the Jacobians in modern solvers and all of deep learning are computed.
+
+## Step by step: building any difference formula
+Find the weights in $f'(x)\approx af(x)+bf(x+h)+cf(x+2h)$, a one-sided formula for use at a boundary.
+
+1. Expand each value about $x$:
+$$f(x+h)=f+hf'+\tfrac{h^2}2f''+\tfrac{h^3}6f'''+\dots,\qquad f(x+2h)=f+2hf'+2h^2f''+\tfrac{8h^3}6f'''+\dots$$
+
+2. Collect the coefficients and ask for $f'$ alone:
+
+| Term | Condition |
+|---|---|
+| $f$ | $a+b+c=0$ |
+| $f'$ | $h(b+2c)=1$ |
+| $f''$ | $\frac{h^2}2(b+4c)=0$ |
+
+3. Solve: $b=-4c$, so $-2ch=1$. Then $c=-\frac1{2h}$, $b=\frac2h$ and $a=-\frac3{2h}$.
+$$f'(x)\approx\frac{-3f(x)+4f(x+h)-f(x+2h)}{2h}.$$
+
+4. The first term not cancelled gives the error: $\frac{h^3}6(b+8c)f'''=\frac{h^3}6\cdot\big(-\frac2h\big)f'''=-\frac{h^2}3f'''$. The formula is second order.
+5. A central difference has error $+\frac{h^2}6f'''$, so the one-sided form is about twice as inaccurate at the same order.
+
+The same table works for any derivative, any points and any spacing. With $m$ points you can satisfy $m$ conditions.
+
+**Common mistake.** Making $h$ as small as possible. Rounding error grows like $u/h$, so there is a best $h$ and going below it makes the result worse.
 ===py
 import math,cmath
 f=math.sin

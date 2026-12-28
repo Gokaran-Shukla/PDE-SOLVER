@@ -53,6 +53,26 @@ def taylor(dx, dt, n=6):
 tau = (taylor(0, k) - taylor(0, 0))/k - al*(taylor(-h, 0) - 2*taylor(0, 0) + taylor(h, 0))/h**2
 print("tau =", sp.expand(tau.subs(sp.Symbol("u_t"), al*sp.Symbol("u_xx"))))
 ```
+
+## Step by step: von Neumann analysis from start to finish
+Test the explicit scheme for $u_t=\alpha u_{xx}$:
+$$U_j^{n+1}=U_j^n+r\,(U_{j-1}^n-2U_j^n+U_{j+1}^n),\qquad r=\frac{\alpha\Delta t}{\Delta x^2}.$$
+
+1. The scheme is linear with constant coefficients, so any error splits into waves that evolve separately. Take one wave, $U_j^n=G^ne^{ij\theta}$ with $\theta=k\Delta x\in[-\pi,\pi]$.
+2. Insert it and divide by $G^ne^{ij\theta}$:
+$$G=1+r(e^{-i\theta}-2+e^{i\theta})=1-2r(1-\cos\theta).$$
+
+3. Use $1-\cos\theta=2\sin^2\frac\theta2$:
+$$G=1-4r\sin^2\tfrac\theta2.$$
+
+4. The wave must not grow, so $-1\le G\le1$. The right side always holds. The left side is tightest at $\theta=\pi$, where $1-4r\ge-1$.
+5. The condition is $r\le\frac12$, or $\Delta t\le\dfrac{\Delta x^2}{2\alpha}$.
+
+The worst wave has $\theta=\pi$, a sawtooth that changes sign at every grid point. This is why an unstable run first shows point-to-point oscillation.
+
+**Check of accuracy.** The exact factor is $e^{-r\theta^2}$. For small $\theta$, $G\approx1-r\theta^2$, so long waves decay correctly.
+
+**Common mistake.** Treating the result as complete for a bounded domain. The analysis ignores boundaries, and a poor boundary formula can destabilise a scheme that passes this test.
 ===py
 import math
 import numpy as np

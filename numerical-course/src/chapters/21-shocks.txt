@@ -64,6 +64,25 @@ i = np.argmin(abs(x - .6)); j = np.argmin(abs(x - .75))
 print(f"between fan and contact: rho={r[i]:.4f} (exact 0.4263)  p={p[i]:.4f} (exact 0.3031)")
 print(f"behind the shock:        rho={r[j]:.4f} (exact 0.2656)  u={u[j]:.4f} (exact 0.9275)")
 ```
+
+## Step by step: the shock speed and why conservation form matters
+Start from the integral law for $u_t+f(u)_x=0$ on a fixed interval $[x_1,x_2]$ that contains a jump at $x=s(t)$:
+$$\frac{d}{dt}\int_{x_1}^{x_2}u\,dx=f(u(x_1,t))-f(u(x_2,t)).$$
+
+1. Split the integral at the jump: $\int_{x_1}^{s}u\,dx+\int_s^{x_2}u\,dx$.
+2. Differentiate with Leibniz's rule. The moving limit contributes $\dot s(u_L-u_R)$, where $u_L$ and $u_R$ are the values on each side. The rest is $\int u_t\,dx$ over the smooth parts.
+3. Shrink the interval onto the jump. The smooth integrals vanish, leaving
+$$\dot s\,(u_L-u_R)=f(u_L)-f(u_R).$$
+
+4. This is the **Rankine–Hugoniot condition**. For Burgers' equation, $f=\frac12u^2$ gives $\dot s=\frac12(u_L+u_R)$.
+5. Now multiply Burgers' equation by $2u$. For smooth solutions, $(u^2)_t+(\frac23u^3)_x=0$ is equivalent. Its shock speed is different:
+$$\dot s=\frac23\cdot\frac{u_L^2+u_Lu_R+u_R^2}{u_L+u_R}.$$
+
+6. With $u_L=1$ and $u_R=0$ the first form gives $\frac12$ and the second gives $\frac23$.
+
+Both forms agree while the solution is smooth and disagree at a shock. Only the form that expresses the physically conserved quantity is right. A non-conservative scheme converges neatly to a shock in the wrong place.
+
+**Common mistake.** Discretising $uu_x$ directly for a flow with shocks.
 ===py
 import math
 def god(l,r):

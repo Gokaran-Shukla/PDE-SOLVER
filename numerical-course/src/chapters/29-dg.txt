@@ -58,6 +58,25 @@ for p in (0, 1, 2, 3):
     e = [dg_advect(n, p) for n in (10, 20, 40)]
     print(f"p={p}: " + "  ".join(f"{v:.2e}" for v in e) + f"   order {np.log2(e[1]/e[2]):.2f}")
 ```
+
+## Step by step: the energy argument for DG stability
+Solve $u_t+au_x=0$ with $a>0$. On element $K=[x_l,x_r]$ the method asks, for every polynomial $v$,
+$$\int_Ku_tv\,dx-\int_Kau\,v_x\,dx+a\hat u_rv(x_r^-)-a\hat u_lv(x_l^+)=0.$$
+
+1. Choose the upwind value $\hat u=u^-$, the value from the left at each interface.
+2. Set $v=u$. The first term is $\dfrac12\dfrac d{dt}\int_Ku^2dx$.
+3. The second integrates exactly: $\int_Kau\,u_x\,dx=\frac a2\big[(u_r^-)^2-(u_l^+)^2\big]$.
+4. Sum over all elements of a periodic mesh. Each interface collects a term from the element on its left and one from the element on its right:
+$$-\tfrac a2(u^-)^2+a(u^-)^2+\tfrac a2(u^+)^2-au^-u^+.$$
+
+5. Combine them into a perfect square:
+$$\frac{d}{dt}\int u^2dx=-a\sum_{\text{faces}}(u^+-u^-)^2\le0.$$
+
+The energy can never grow, for any degree and any mesh. The loss is proportional to the squared jumps. In smooth regions the jumps are tiny, of order $h^{p+1}$, so there is almost no damping. Near a poorly resolved feature they are large, and the method damps exactly where it should.
+
+A central flux $\hat u=\frac12(u^-+u^+)$ gives zero loss. It conserves energy but leaves unresolved waves undamped.
+
+**Common mistake.** Forgetting that this proof is for exact time integration. An explicit step still needs $\Delta t\lesssim\dfrac{h}{a(2p+1)}$.
 ===py
 import math
 def r(u0,u1,l,h=.5,a=1.): R=u0+u1; return -a*(R-l)/h, 3/h*(2*a*u0-a*(R+l))

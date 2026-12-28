@@ -21,7 +21,8 @@
 "Catastrophic cancellation",
 "Conditioning belongs to the problem",
 "Stability belongs to the algorithm",
-"The step-size trade-off"
+"The step-size trade-off",
+"Step by step: the total error of a computed sum"
 ],
 "np": 4,
 "nq": 9,
@@ -38,7 +39,8 @@
 "Fixed-point iteration",
 "Newton's method",
 "The secant method",
-"Hybrid methods and stopping"
+"Hybrid methods and stopping",
+"Step by step: why the secant method has order 1.618"
 ],
 "np": 4,
 "nq": 9,
@@ -54,7 +56,8 @@
 "Gaussian elimination is a factorisation",
 "Pivoting",
 "Use the structure",
-"How accurate is the answer?"
+"How accurate is the answer?",
+"Step by step: why the solution error is bounded by the condition number"
 ],
 "np": 4,
 "nq": 9,
@@ -70,7 +73,8 @@
 "Splittings",
 "Convergence",
 "The model problem",
-"Smooth error is the hard part"
+"Smooth error is the hard part",
+"Step by step: the convergence rate of Jacobi on the model problem"
 ],
 "np": 3,
 "nq": 9,
@@ -85,7 +89,8 @@
 "Solving by minimising",
 "Conjugate gradients",
 "Matrices that are not SPD",
-"Preconditioning"
+"Preconditioning",
+"Step by step: where the conjugate gradient formulas come from"
 ],
 "np": 3,
 "nq": 9,
@@ -100,7 +105,8 @@
 "More equations than unknowns",
 "QR factorisation",
 "The singular value decomposition",
-"Regularisation"
+"Regularisation",
+"Step by step: the normal equations and why QR is safer"
 ],
 "np": 4,
 "nq": 8,
@@ -117,7 +123,8 @@
 "Inverse and Rayleigh quotient iteration",
 "The QR algorithm",
 "Large sparse problems",
-"Sensitivity"
+"Sensitivity",
+"Step by step: the convergence of power iteration and the Rayleigh quotient"
 ],
 "np": 3,
 "nq": 8,
@@ -132,7 +139,8 @@
 "Polynomial interpolation",
 "The error formula",
 "Runge's phenomenon",
-"Cubic splines"
+"Cubic splines",
+"Step by step: the interpolation error formula"
 ],
 "np": 3,
 "nq": 8,
@@ -148,7 +156,8 @@
 "How fast do coefficients decay?",
 "The discrete Fourier transform",
 "The FFT",
-"Fast algorithms built on the FFT"
+"Fast algorithms built on the FFT",
+"Step by step: how the FFT turns N² into N log N"
 ],
 "np": 3,
 "nq": 8,
@@ -163,7 +172,8 @@
 "Difference formulas from Taylor series",
 "Order of accuracy, measured",
 "Richardson extrapolation",
-"Differentiating without subtraction"
+"Differentiating without subtraction",
+"Step by step: building any difference formula"
 ],
 "np": 3,
 "nq": 8,
@@ -179,7 +189,8 @@
 "Romberg integration",
 "Gauss quadrature",
 "Adaptive integration",
-"Awkward integrals"
+"Awkward integrals",
+"Step by step: why Gauss points double the accuracy"
 ],
 "np": 3,
 "nq": 8,
@@ -195,7 +206,8 @@
 "Making it converge from far away",
 "Unconstrained optimisation",
 "Step length",
-"Constraints"
+"Constraints",
+"Step by step: the quadratic convergence of Newton for systems"
 ],
 "np": 3,
 "nq": 8,
@@ -211,7 +223,8 @@
 "Euler's method",
 "Runge–Kutta methods",
 "Choosing the step automatically",
-"Long simulations and conserved energy"
+"Long simulations and conserved energy",
+"Step by step: the order conditions of a two-stage Runge–Kutta method"
 ],
 "np": 3,
 "nq": 8,
@@ -227,7 +240,8 @@
 "The stability region",
 "Implicit methods",
 "Multistep methods",
-"Splitting stiff from non-stiff"
+"Splitting stiff from non-stiff",
+"Step by step: stability regions of Euler, backward Euler and the trapezium rule"
 ],
 "np": 3,
 "nq": 8,
@@ -244,7 +258,8 @@
 "Finite differences",
 "Why it converges",
 "Boundary conditions with derivatives",
-"Nonlinear problems"
+"Nonlinear problems",
+"Step by step: convergence of the finite difference method"
 ],
 "np": 4,
 "nq": 8,
@@ -261,7 +276,8 @@
 "Consistency",
 "Von Neumann stability",
 "The Lax equivalence theorem",
-"The modified equation"
+"The modified equation",
+"Step by step: von Neumann analysis from start to finish"
 ],
 "np": 3,
 "nq": 9,
@@ -277,7 +293,8 @@
 "The theta family",
 "The price of explicit steps",
 "Two and three dimensions",
-"Boundary conditions"
+"Boundary conditions",
+"Step by step: why Crank–Nicolson is stable for every step"
 ],
 "np": 3,
 "nq": 8,
@@ -293,7 +310,8 @@
 "The five-point formula",
 "Higher order",
 "Boundaries",
-"Which solver?"
+"Which solver?",
+"Step by step: the five-point formula and its maximum principle"
 ],
 "np": 3,
 "nq": 8,
@@ -309,7 +327,8 @@
 "The CFL condition",
 "The classic schemes",
 "Reading the errors",
-"The wave equation"
+"The wave equation",
+"Step by step: Lax–Wendroff from a Taylor series in time"
 ],
 "np": 3,
 "nq": 8,
@@ -325,7 +344,8 @@
 "Diffusion in one dimension",
 "Convection and the choice of face value",
 "Four rules for a sound scheme",
-"Unstructured meshes"
+"Unstructured meshes",
+"Step by step: why upwinding adds diffusion"
 ],
 "np": 3,
 "nq": 9,
@@ -342,7 +362,8 @@
 "Conservative schemes",
 "Godunov's method",
 "Second order without wiggles",
-"The Euler equations"
+"The Euler equations",
+"Step by step: the shock speed and why conservation form matters"
 ],
 "np": 4,
 "nq": 8,
@@ -358,7 +379,8 @@
 "Where to store the variables",
 "Projection methods for unsteady flow",
 "SIMPLE for steady flow",
-"A two-dimensional shortcut"
+"A two-dimensional shortcut",
+"Step by step: the pressure equation of the projection method"
 ],
 "np": 3,
 "nq": 8,
@@ -374,7 +396,8 @@
 "Reynolds averaging",
 "Two-equation models",
 "The wall",
-"Setting up a case"
+"Setting up a case",
+"Step by step: the law of the wall"
 ],
 "np": 3,
 "nq": 8,
@@ -390,7 +413,8 @@
 "Galerkin's method",
 "Assembly, element by element",
 "Why the answer is good",
-"Quadratic elements"
+"Quadratic elements",
+"Step by step: why linear elements are exact at the nodes"
 ],
 "np": 3,
 "nq": 9,
@@ -406,7 +430,8 @@
 "The linear triangle",
 "Isoparametric elements",
 "Numerical integration",
-"Which element?"
+"Which element?",
+"Step by step: the stiffness matrix of a triangle"
 ],
 "np": 3,
 "nq": 9,
@@ -423,7 +448,8 @@
 "Beams",
 "Plane stress and plane strain",
 "Locking",
-"Vibration"
+"Vibration",
+"Step by step: the beam element"
 ],
 "np": 3,
 "nq": 8,
@@ -439,7 +465,8 @@
 "Nonlinear problems",
 "Convection-dominated problems",
 "Mixed problems and the inf–sup condition",
-"Knowing the error and fixing it"
+"Knowing the error and fixing it",
+"Step by step: the best amount of upwinding"
 ],
 "np": 3,
 "nq": 8,
@@ -456,7 +483,8 @@
 "Nonperiodic problems: Chebyshev",
 "Three ways to impose the equation",
 "Aliasing",
-"Limits"
+"Limits",
+"Step by step: why spectral methods converge so fast"
 ],
 "np": 3,
 "nq": 8,
@@ -472,7 +500,8 @@
 "What it offers",
 "In matrix form",
 "Time stepping",
-"Diffusion"
+"Diffusion",
+"Step by step: the energy argument for DG stability"
 ],
 "np": 3,
 "nq": 8,
@@ -488,7 +517,8 @@
 "The fundamental solution",
 "The boundary integral equation",
 "Discretisation",
-"Costs and trade-offs"
+"Costs and trade-offs",
+"Step by step: the jump that creates the boundary equation"
 ],
 "np": 3,
 "nq": 8,
@@ -503,7 +533,8 @@
 "Why drop the mesh",
 "Radial basis functions",
 "Solving PDEs",
-"Smoothed particle hydrodynamics"
+"Smoothed particle hydrodynamics",
+"Step by step: the consistency of a particle average"
 ],
 "np": 3,
 "nq": 8,
@@ -518,7 +549,8 @@
 "Fluid as moving populations",
 "Two steps",
 "Walls",
-"Choosing parameters"
+"Choosing parameters",
+"Step by step: from the lattice Boltzmann equation to viscosity"
 ],
 "np": 3,
 "nq": 8,
@@ -534,7 +566,8 @@
 "Reducing the variance",
 "Sampling a complicated density",
 "Stochastic differential equations",
-"Random walks solve PDEs"
+"Random walks solve PDEs",
+"Step by step: the square-root law and what variance reduction buys"
 ],
 "np": 3,
 "nq": 8,
@@ -550,7 +583,8 @@
 "The two-grid correction",
 "Why it costs O(n)",
 "When it needs care",
-"Domain decomposition"
+"Domain decomposition",
+"Step by step: the smoothing factor of weighted Jacobi"
 ],
 "np": 3,
 "nq": 8,
@@ -567,7 +601,8 @@
 "Observed order and Richardson extrapolation",
 "The grid convergence index",
 "Validation",
-"Uncertain inputs"
+"Uncertain inputs",
+"Step by step: the observed order from three grids"
 ],
 "np": 3,
 "nq": 8,
@@ -583,7 +618,8 @@
 "Sparse storage",
 "Parallel speed-up",
 "Reduced-order models",
-"Physics-informed neural networks"
+"Physics-informed neural networks",
+"Step by step: Amdahl, Gustafson and the surface-to-volume rule"
 ],
 "np": 3,
 "nq": 8,

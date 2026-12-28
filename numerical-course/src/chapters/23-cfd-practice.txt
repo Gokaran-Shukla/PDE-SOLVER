@@ -61,6 +61,24 @@ for name, U, L, nu in (("car, air", 30, 4, 1.5e-5), ("wing, air", 70, 1.5, 1.5e-
     Re, ut, y, d, n = first_cell(U, L, nu)
     print(f"{name:18s} Re={Re:.1e}  first centre {y*1e6:6.1f} um  layer {d*1e3:5.1f} mm  {n} prism layers")
 ```
+
+## Step by step: the law of the wall
+Close to a smooth wall, a turbulent flow with no pressure gradient has nearly constant total shear stress $\tau_w$.
+
+1. Write the stress as viscous plus turbulent: $\rho\nu\dfrac{dU}{dy}-\rho\overline{u'v'}=\tau_w$.
+2. Define the friction velocity $u_\tau=\sqrt{\tau_w/\rho}$, and the scaled variables $u^+=\dfrac U{u_\tau}$, $y^+=\dfrac{yu_\tau}\nu$.
+3. **Very near the wall** the fluctuations vanish. Then $\nu\dfrac{dU}{dy}=u_\tau^2$, which integrates to $u^+=y^+$. It holds for $y^+<5$.
+4. **Further out** turbulence carries the stress. Prandtl's mixing length is $\ell=\kappa y$, so
+$$-\overline{u'v'}=\kappa^2y^2\Big(\frac{dU}{dy}\Big)^2=u_\tau^2\quad\Rightarrow\quad\frac{dU}{dy}=\frac{u_\tau}{\kappa y}.$$
+
+5. Integrate to get the log law, with constants from experiment:
+$$u^+=\frac1\kappa\ln y^++B,\qquad\kappa\approx0.41,\quad B\approx5.0.$$
+
+6. Between them, $5<y^+<30$, is the buffer layer, where neither law fits.
+
+**Use it to plan a mesh.** Estimate $C_f\approx0.058\,\mathrm{Re}_L^{-1/5}$, then $u_\tau=U\sqrt{C_f/2}$. The first cell centre goes at $y=\dfrac{y^+\nu}{u_\tau}$, with $y^+\approx1$ to resolve the wall or 30 to 300 for wall functions.
+
+**Common mistake.** Refining a wall-function mesh until $y^+$ falls in the buffer layer. The answer can then get worse with refinement.
 ===py
 def ulog(y): return math.log(y)/.41+5.0
 from scipy.optimize import brentq

@@ -58,6 +58,27 @@ for m in (4, 8, 16, 32):                       # unit disk, exact u = (1 - r^2)/
     r2 = (P**2).sum(1); u = solve(P, Delaunay(P).simplices, 1.0, np.where(r2 > 1 - 1e-9)[0])
     print(f"{len(P):5d} nodes: largest nodal error {abs(u - (1 - r2)/4).max():.2e}")
 ```
+
+## Step by step: the stiffness matrix of a triangle
+Take a triangle with corners $(x_i,y_i)$, $i=1,2,3$, in anticlockwise order.
+
+1. A linear function is $N_1=\alpha+\beta x+\gamma y$. Require $N_1=1$ at corner 1 and 0 at the others.
+2. Solve the three equations. With area $A$,
+$$N_i=\frac{a_i+b_ix+c_iy}{2A},\qquad b_1=y_2-y_3,\quad c_1=x_3-x_2,$$
+and the rest follow by cycling the indices $1\to2\to3$.
+
+3. The gradient is constant: $\nabla N_i=\dfrac1{2A}(b_i,c_i)$.
+4. Integrate over the triangle. The integrand is constant, so multiply by the area:
+$$K_{ij}=\int k\,\nabla N_i\cdot\nabla N_j\,dA=\frac k{4A}(b_ib_j+c_ic_j).$$
+
+5. **Example.** The corners $(0,0)$, $(1,0)$, $(0,1)$ give $b=(-1,1,0)$, $c=(-1,0,1)$ and $A=\frac12$. So
+$$K=\frac k2\begin{bmatrix}2&-1&-1\\-1&1&0\\-1&0&1\end{bmatrix}.$$
+
+6. **Check.** Each row sums to zero, because a constant field has no gradient. The matrix does not change if the triangle is enlarged, because the gradients shrink as the area grows.
+
+There is a neat geometric form: for $i\ne j$, $K_{ij}=-\frac k2\cot\theta$, where $\theta$ is the angle opposite edge $ij$. An obtuse angle makes the entry positive, which can break the maximum principle.
+
+**Common mistake.** Numbering a triangle clockwise. The area then comes out negative and the element subtracts stiffness.
 ===py
 import math
 X=np.array([[0.,0],[2,0],[0,1]])

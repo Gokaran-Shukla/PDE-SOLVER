@@ -58,6 +58,27 @@ for m in (4, 8, 16):                                          # unit square, u =
     _, U, Q, H = bem(P, side % 2 == 0, u, q)                  # u given on two sides, q on two
     print(f"{4*m:3d} elements: max error in u {abs(U - u).max():.4f}, row sums of H {abs(H.sum(1)).max():.0e}")
 ```
+
+## Step by step: the jump that creates the boundary equation
+Let $\nabla^2u=0$ in $\Omega$, and let $G=-\frac1{2\pi}\ln r$ satisfy $-\nabla^2G=\delta(\mathbf x-\boldsymbol\xi)$ in two dimensions.
+
+1. Green's second identity for $u$ and $G$ is
+$$\int_\Omega(u\nabla^2G-G\nabla^2u)\,d\Omega=\oint_\Gamma\Big(u\frac{\partial G}{\partial n}-G\frac{\partial u}{\partial n}\Big)d\Gamma.$$
+
+2. For $\boldsymbol\xi$ inside, the left side is $-u(\boldsymbol\xi)$. So the boundary data give the solution anywhere:
+$$u(\boldsymbol\xi)=\oint_\Gamma\Big(G\frac{\partial u}{\partial n}-u\frac{\partial G}{\partial n}\Big)d\Gamma.$$
+
+3. Now move $\boldsymbol\xi$ onto a smooth part of the boundary. Bulge the boundary outwards by a half circle of radius $\varepsilon$ so that $\boldsymbol\xi$ stays inside.
+4. On the half circle, $\dfrac{\partial G}{\partial n}=-\dfrac1{2\pi\varepsilon}$ and the length is $\pi\varepsilon$. So
+$$-\int u\frac{\partial G}{\partial n}\,d\Gamma\to\frac{u(\boldsymbol\xi)}2.$$
+
+5. The other term behaves like $\varepsilon\ln\varepsilon$ and vanishes.
+6. Move the half to the left side:
+$$\tfrac12u(\boldsymbol\xi)+\oint_\Gamma u\frac{\partial G}{\partial n}\,d\Gamma=\oint_\Gamma G\frac{\partial u}{\partial n}\,d\Gamma.$$
+
+This relates the values and fluxes on the boundary only. At a corner with interior angle $\alpha$, the $\frac12$ becomes $\frac\alpha{2\pi}$.
+
+**Common mistake.** Integrating the logarithm on an element's own panel with ordinary Gauss points. Use the exact formula, $\int_{-L/2}^{L/2}\ln|s|\,ds=L\big(\ln\frac L2-1\big)$.
 ===py
 import math
 Pq=np.array([[0.,0],[1,0],[1,1],[0,1]]);Mx=(Pq+np.roll(Pq,-1,0))/2

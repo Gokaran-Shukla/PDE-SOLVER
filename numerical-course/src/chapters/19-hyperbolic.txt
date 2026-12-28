@@ -51,6 +51,24 @@ for s in ("upwind", "Lax-Friedrichs", "Lax-Wendroff"):
     a, b = advect(s, 200), advect(s, 400)
     print(f"{s:15s} L1 error {a[0]:.4f} -> {b[0]:.4f}   peak kept {b[1]:.3f}")
 ```
+
+## Step by step: Lax–Wendroff from a Taylor series in time
+Solve $u_t+au_x=0$ with Courant number $c=\dfrac{a\Delta t}{\Delta x}$.
+
+1. Expand in time: $u^{n+1}=u+\Delta t\,u_t+\frac{\Delta t^2}2u_{tt}+O(\Delta t^3)$.
+2. Use the equation to replace time derivatives: $u_t=-au_x$, and $u_{tt}=-a(u_t)_x=a^2u_{xx}$.
+3. Put central differences in place of $u_x$ and $u_{xx}$:
+$$U_j^{n+1}=U_j-\tfrac c2(U_{j+1}-U_{j-1})+\tfrac{c^2}2(U_{j+1}-2U_j+U_{j-1}).$$
+
+4. **Stability.** For a wave $e^{ij\theta}$, $G=1-ic\sin\theta-c^2(1-\cos\theta)$. Taking the squared size and writing $s=\sin^2\frac\theta2$,
+$$|G|^2=1-4c^2(1-c^2)s^2.$$
+
+5. So $|G|\le1$ exactly when $|c|\le1$, which is the CFL condition.
+6. **Compare with upwind**, $U_j^{n+1}=U_j-c(U_j-U_{j-1})$ for $a>0$. There $|G|^2=1-4c(1-c)s$. For long waves the loss is proportional to $\theta^2$, while Lax–Wendroff loses only $\theta^4$.
+
+The small damping has a price. Short waves travel at the wrong speed and are not removed, so ripples trail behind a jump. Godunov's theorem says that no linear second-order scheme can avoid this, and limiters are the way round it.
+
+**Common mistake.** Forward time with central space, which drops the $c^2$ term. It has $|G|^2=1+c^2\sin^2\theta>1$, so it is unstable for every step.
 ===py
 import math
 def go(f,u,n):

@@ -53,6 +53,24 @@ w = 2 / (1 + np.sin(np.pi * h))
 print("Gauss-Seidel sweeps:", sor(A, b)[1])
 print(f"SOR sweeps, omega = {w:.3f}:", sor(A, b, w)[1])
 ```
+
+## Step by step: the convergence rate of Jacobi on the model problem
+Take $-u''=f$ on $n$ interior points with spacing $h=\frac1{n+1}$, so $A=\frac1{h^2}\,\mathrm{tridiag}(-1,2,-1)$.
+
+1. Jacobi has iteration matrix $G=I-D^{-1}A=\frac12\,\mathrm{tridiag}(1,0,1)$, because $D=\frac2{h^2}I$.
+2. Try the vector $v_j=\sin(k\pi jh)$. It vanishes at both ends, as the error must.
+3. Apply $G$ and use the identity for the sum of two sines:
+$$(Gv)_j=\tfrac12\big[\sin k\pi(j-1)h+\sin k\pi(j+1)h\big]=\cos(k\pi h)\,v_j.$$
+
+4. So the eigenvalues are $\mu_k=\cos(k\pi h)$ for $k=1,\dots,n$, and the spectral radius is
+$$\rho(G)=\cos(\pi h)\approx1-\tfrac12\pi^2h^2.$$
+
+5. To reduce the error by a factor $\varepsilon$ we need $\rho^m\le\varepsilon$, so
+$$m\ge\frac{\ln(1/\varepsilon)}{-\ln\rho}\approx\frac{2\ln(1/\varepsilon)}{\pi^2h^2}.$$
+
+Halving $h$ makes each sweep dearer and needs four times as many sweeps. Gauss–Seidel has $\rho=\cos^2(\pi h)$, which halves the count but does not change the $h^{-2}$ growth. SOR with the best $\omega=\frac2{1+\sin\pi h}$ has $\rho=\omega-1\approx1-2\pi h$, so its count grows only like $h^{-1}$.
+
+**Common mistake.** Stopping when successive iterates change little. With $\rho$ near 1 the remaining error is about $\frac{\rho}{1-\rho}$ times the last change.
 ===py
 import math
 A3=np.array([[10.,-1,2],[-1,11,-1],[2,-1,10]]); b3=np.array([6.,25,-11])

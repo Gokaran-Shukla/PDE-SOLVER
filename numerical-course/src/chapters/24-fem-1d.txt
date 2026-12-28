@@ -72,6 +72,23 @@ for p in (1, 2):
         e.append(np.sqrt(np.mean((uh - u(s))**2)))
     print(f"p={p}: L2 errors {e[0]:.2e} {e[1]:.2e} {e[2]:.2e}  order {np.log2(e[1]/e[2]):.2f}")
 ```
+
+## Step by step: why linear elements are exact at the nodes
+Take $-u''=f$ with $u(0)=u(1)=0$. Let $a(u,v)=\int_0^1u'v'\,dx$.
+
+1. The exact solution satisfies $a(u,v)=\int fv$ for every admissible $v$. The finite element solution satisfies $a(u_h,v_h)=\int fv_h$ for every $v_h$ in the element space.
+2. Subtract, using $v=v_h$: $a(u-u_h,v_h)=0$. This is **Galerkin orthogonality**.
+3. **Best approximation.** For any $v_h$, write $u-v_h=(u-u_h)+(u_h-v_h)$. The cross term vanishes by step 2, so
+$$a(u-v_h,u-v_h)=a(u-u_h,u-u_h)+a(u_h-v_h,u_h-v_h)\ge a(u-u_h,u-u_h).$$
+No function in the space is closer to $u$ in the energy norm.
+
+4. **Nodes.** Let $g$ solve $-g''=\delta(x-x_i)$ with $g=0$ at the ends. Then $a(e,g)=e(x_i)$ for any $e$ that vanishes at the ends.
+5. The function $g$ is a tent made of two straight lines with its peak at $x_i$. It lies in the element space when $x_i$ is a node.
+6. Put $v_h=g$ in step 2 with $e=u-u_h$: $e(x_i)=0$.
+
+The property is special to this one-dimensional equation with exactly integrated loads. The best approximation result in step 3 is general, and it carries over to two and three dimensions.
+
+**Common mistake.** Quoting nodal errors as evidence of convergence in 1D. Measure the error inside the elements or in the energy norm.
 ===py
 import math
 ===problem Three elements by hand

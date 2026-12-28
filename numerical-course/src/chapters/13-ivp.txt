@@ -50,6 +50,26 @@ print(f"after one period: {y.round(6)}, {s} steps, {r} rejected")
 For an oscillator, Euler's energy grows without limit and RK4's drifts slowly. **Symplectic** methods such as velocity Verlet,
 $$v_{n+\frac12}=v_n+\tfrac h2a(x_n),\quad x_{n+1}=x_n+hv_{n+\frac12},\quad v_{n+1}=v_{n+\frac12}+\tfrac h2a(x_{n+1}),$$
 keep the energy error bounded for very long times, although they are only second order. Planetary and molecular dynamics depend on this.
+
+## Step by step: the order conditions of a two-stage Runge–Kutta method
+Take $y'=f(t,y)$ and the general two-stage method
+$$k_1=f(t,y),\quad k_2=f(t+ch,\,y+ahk_1),\quad y_{n+1}=y+h(b_1k_1+b_2k_2).$$
+
+1. Expand the exact solution. Since $y''=f_t+f_yf$,
+$$y(t+h)=y+hf+\tfrac{h^2}2(f_t+f_yf)+O(h^3).$$
+
+2. Expand the second stage: $k_2=f+chf_t+ahf_yf+O(h^2)$.
+3. Insert it in the method:
+$$y_{n+1}=y+h(b_1+b_2)f+h^2(b_2c\,f_t+b_2a\,f_yf)+O(h^3).$$
+
+4. Match the terms:
+$$b_1+b_2=1,\qquad b_2c=\tfrac12,\qquad b_2a=\tfrac12.$$
+
+5. There are three equations for four unknowns, so there is a family of methods. $b_2=\frac12$ gives Heun's method with $a=c=1$. $b_2=1$ gives the midpoint method with $a=c=\frac12$.
+
+**From local to global.** Each step has error $O(h^3)$. There are $T/h$ steps, and stability keeps earlier errors bounded, so the global error is $O(h^2)$. A method of order $p$ always has local error $O(h^{p+1})$.
+
+**Common mistake.** Measuring order with a final time that is not a whole number of steps. The last partial step then hides the true rate.
 ===py
 import math
 f=lambda t,y:y-t*t+1; exf=lambda t:(t+1)**2-.5*math.exp(t)

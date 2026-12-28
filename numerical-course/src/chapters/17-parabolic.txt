@@ -50,6 +50,23 @@ for th, name in ((0, "FTCS"), (1, "BTCS"), (0.5, "Crank-Nicolson")):
     for n, dt in ((10, 0.005), (20, 0.005 if th else 0.00125)):
         print(f"{name:15s} n={n:3d} dt={dt:<8g} error {heat(th, n, dt):.2e}")
 ```
+
+## Step by step: why Crank–Nicolson is stable for every step
+Average the spatial difference between the old and the new level. With $\delta^2U_j=U_{j-1}-2U_j+U_{j+1}$ and $r=\alpha\Delta t/\Delta x^2$,
+$$U_j^{n+1}-U_j^n=\tfrac r2\big(\delta^2U_j^{n+1}+\delta^2U_j^n\big).$$
+
+1. Insert $U_j^n=G^ne^{ij\theta}$. Each $\delta^2$ becomes the factor $-4s$ with $s=\sin^2\frac\theta2$.
+2. Collect terms: $G(1+2rs)=1-2rs$, so
+$$G=\frac{1-2rs}{1+2rs}.$$
+
+3. Since $r>0$ and $0\le s\le1$, the numerator is never larger in size than the denominator. So $|G|\le1$ for every $\Delta t$.
+4. **Accuracy.** The scheme is centred at $t_{n+1/2}$. Expanding both sides about that point cancels the odd terms and leaves an error $O(\Delta t^2)+O(\Delta x^2)$.
+5. **Large steps.** As $r\to\infty$, $G\to-1$ for the shortest waves. They stay bounded, but they flip sign and hardly decay. Rough initial data therefore rings.
+6. **Cost.** Each step solves a tridiagonal system with diagonal $1+r$ and off-diagonals $-\frac r2$. The Thomas algorithm does this in about $8n$ operations.
+
+A common cure for the ringing is to start with a few backward Euler steps, whose factor $\frac1{1+4rs}$ tends to 0, and then to switch.
+
+**Common mistake.** Reading "unconditionally stable" as "accurate for any step". Stability bounds the error growth, and accuracy still needs a sensible $\Delta t$.
 ===py
 import math
 u=np.array([0,100,100,100,0.]);F=[(0,*u)]

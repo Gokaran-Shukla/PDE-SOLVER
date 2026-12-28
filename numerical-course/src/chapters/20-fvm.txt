@@ -62,6 +62,25 @@ for u in (0.1, 2.5):
     print(f"u={u}, Pe={u*0.2/0.1:g}\n  central", convdiff(5, u, 0.1, "central").round(4),
           "\n  upwind ", convdiff(5, u, 0.1, "upwind").round(4), "\n  exact  ", exact.round(4))
 ```
+
+## Step by step: why upwinding adds diffusion
+Take steady convection and diffusion in one dimension on a uniform grid with $u>0$ and mass flux $F=\rho u$ per unit area.
+
+1. The upwind convective balance over cell $P$ is $F(\phi_P-\phi_W)$.
+2. Split it into a central part and a remainder. This identity is exact:
+$$F(\phi_P-\phi_W)=\tfrac F2(\phi_E-\phi_W)-\tfrac F2(\phi_E-2\phi_P+\phi_W).$$
+
+3. The first part is the central scheme. The second has the same form as the diffusion term $\frac\Gamma{\delta x}(\phi_E-2\phi_P+\phi_W)$.
+4. Match the coefficients. The scheme acts like central differencing with a larger diffusivity:
+$$\Gamma_{\text{eff}}=\Gamma+\tfrac12\rho u\,\delta x=\Gamma\big(1+\tfrac12\mathrm{Pe}\big).$$
+
+5. The effective cell Peclet number is $\dfrac{\mathrm{Pe}}{1+\mathrm{Pe}/2}$. It is always below 2, so the solution never oscillates.
+
+At $\mathrm{Pe}=20$ the scheme solves a problem with 11 times the true diffusivity. The result looks smooth and plausible, and it is wrong wherever diffusion across the flow matters.
+
+**What to do.** Start with first-order upwind to get a stable field. Then switch to second-order upwind or a limited scheme before reading any result.
+
+**Common mistake.** Judging a scheme by how smooth its picture is. Compare two meshes instead.
 ===py
 import math
 n=5;k=1000.;Ar=.01;dx=.1;a=k*Ar/dx

@@ -47,6 +47,24 @@ for N in (6, 10, 14, 18, 22):
     e2 = abs(np.linalg.solve(T, np.exp(4*y[1:-1])) - exact(y[1:-1])).max()
     print(f"{N:3d}   {e1:12.2e}   {e2:14.2e}")
 ```
+
+## Step by step: why spectral methods converge so fast
+Let $u$ be smooth and periodic on $[0,2\pi]$ with Fourier coefficients $\hat u_k=\dfrac1{2\pi}\displaystyle\int_0^{2\pi}u\,e^{-ikx}dx$.
+
+1. Integrate by parts once. The boundary terms cancel because $u$ is periodic:
+$$\hat u_k=\frac1{ik}\cdot\frac1{2\pi}\int_0^{2\pi}u'e^{-ikx}dx.$$
+
+2. Repeat $m$ times: $|\hat u_k|\le\dfrac{\max|u^{(m)}|}{|k|^m}$.
+3. If $u$ has infinitely many derivatives, this holds for every $m$. The coefficients fall faster than any power of $1/k$.
+4. If $u$ is analytic in a strip of half-width $\sigma$ about the real axis, shift the path of integration by $\pm i\sigma$. The factor $e^{-ikx}$ then gives $|\hat u_k|\le Ce^{-\sigma|k|}$.
+5. Cutting the series at $|k|\le K$ leaves an error no larger than the sum of the dropped terms, about $e^{-\sigma K}$.
+6. Differentiation multiplies $\hat u_k$ by $ik$. The derivative converges at the same exponential rate, with one extra factor $K$.
+
+A second-order method needs 10 times the points for 2 more digits. Here each fixed number of extra modes adds one more digit.
+
+**What breaks it.** A jump in $u$ stops step 1 at once, so $\hat u_k\sim1/k$. A jump in the derivative $u^{(m)}$ gives $1/k^{m+1}$. A function that is smooth but not periodic has a jump at the ends, so use Chebyshev polynomials there.
+
+**Common mistake.** Adding modes to a solution with a shock and expecting faster convergence.
 ===py
 import math
 D2c,xc=cheb(2)

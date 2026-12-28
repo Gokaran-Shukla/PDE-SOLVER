@@ -59,6 +59,25 @@ for bug in (False, True):
     e = [fv(n, bug) for n in (20, 40, 80)]
     print("with bug" if bug else "correct ", [f"{v:.1e}" for v in e], "order", round(float(np.log2(e[1]/e[2])), 2))
 ```
+
+## Step by step: the observed order from three grids
+Suppose that a result on spacing $h$ behaves like $f(h)=f_0+Ch^p+\dots$, where $f_0$, $C$ and $p$ are all unknown.
+
+1. Run three grids with spacings $h$, $rh$ and $r^2h$, giving $f_1$ (fine), $f_2$ and $f_3$ (coarse).
+2. Subtract in pairs, which removes $f_0$:
+$$f_2-f_1=Ch^p(r^p-1),\qquad f_3-f_2=Ch^pr^p(r^p-1).$$
+
+3. Divide. Everything but $r^p$ cancels:
+$$\frac{f_3-f_2}{f_2-f_1}=r^p\quad\Rightarrow\quad p=\frac{\ln\big[(f_3-f_2)/(f_2-f_1)\big]}{\ln r}.$$
+
+4. From the first difference, $Ch^p=\dfrac{f_2-f_1}{r^p-1}$. This is the error of the fine grid.
+5. Remove it: $f_0\approx f_1-\dfrac{f_2-f_1}{r^p-1}$, the Richardson value.
+6. The grid convergence index is that error in relative form with a safety factor $F_s=1.25$:
+$$\mathrm{GCI}=F_s\,\frac{|(f_2-f_1)/f_1|}{r^p-1}.$$
+
+**When it fails.** If the ratio in step 3 is negative, the results oscillate and there is no real $p$. If $p$ is far from the order of the scheme, the grids are too coarse for the leading term to dominate, and the extrapolated value should not be quoted.
+
+**Common mistake.** Using solutions that are not iterated to convergence. Iteration error of the same size as $f_2-f_1$ makes the observed order meaningless.
 ===py
 import math
 f1,f2,f3=.9713,.9705,.9675

@@ -38,6 +38,22 @@ for j, l in enumerate(lam, 1):
 
 ## Sensitivity
 For symmetric matrices, perturbing $A$ by $E$ moves every eigenvalue by at most $\|E\|_2$ (Weyl). For nonsymmetric ones the movement can be larger by the condition number of the eigenvector matrix (Bauer–Fike). Never compute eigenvalues as roots of the characteristic polynomial: that map can be terribly ill-conditioned.
+
+## Step by step: the convergence of power iteration and the Rayleigh quotient
+Let $A$ have independent eigenvectors $v_i$ with $|\lambda_1|>|\lambda_2|\ge\dots\ge|\lambda_n|$.
+
+1. Write the start as $x_0=\sum c_iv_i$ with $c_1\ne0$.
+2. Apply $A$ repeatedly:
+$$A^kx_0=\lambda_1^k\Big(c_1v_1+\sum_{i\ge2}c_i\Big(\frac{\lambda_i}{\lambda_1}\Big)^kv_i\Big).$$
+
+3. Every ratio is below 1 in size, so the direction tends to $v_1$. The error shrinks by $|\lambda_2/\lambda_1|$ each step.
+4. For symmetric $A$, let $x=v_1+\varepsilon w$ with unit vectors and $w\perp v_1$. The Rayleigh quotient is
+$$\frac{x^TAx}{x^Tx}=\frac{\lambda_1+\varepsilon^2w^TAw}{1+\varepsilon^2}=\lambda_1+\varepsilon^2(w^TAw-\lambda_1)+O(\varepsilon^4).$$
+
+5. So a vector error $\varepsilon$ gives an eigenvalue error $\varepsilon^2$. The eigenvalue converges twice as fast as the vector.
+6. Shift and invert: $(A-\sigma I)^{-1}$ has eigenvalues $1/(\lambda_i-\sigma)$. A shift close to the wanted $\lambda$ makes its ratio tiny, so a few steps are enough.
+
+**Common mistake.** Computing eigenvalues from the characteristic polynomial. Its roots can be extremely sensitive to rounding in the coefficients.
 ===py
 import math
 A=np.array([[4.,1],[2,3]]);x=np.array([1.,0]);P=[]

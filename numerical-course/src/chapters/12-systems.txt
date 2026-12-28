@@ -52,6 +52,24 @@ print("solution:", newton_system(F, J, [1, -1]))
 To minimise $\phi(x)$ subject to $c(x)=0$, make the Lagrangian $L=\phi+\lambda^Tc$ stationary. For a quadratic $\phi$ with linear constraints this is one linear **saddle-point** system
 $$\begin{pmatrix}H&C^T\\C&0\end{pmatrix}\begin{pmatrix}x\\\lambda\end{pmatrix}=\begin{pmatrix}g\\d\end{pmatrix}.$$
 The same structure returns in incompressible flow, where the pressure is the Lagrange multiplier that enforces $\nabla\cdot u=0$.
+
+## Step by step: the quadratic convergence of Newton for systems
+Solve $\mathbf F(\mathbf x)=\mathbf0$ with Jacobian $J$. Let $\mathbf e_k=\mathbf x_k-\mathbf x^*$.
+
+1. Newton's step solves $J(\mathbf x_k)\mathbf s_k=-\mathbf F(\mathbf x_k)$, so $\mathbf e_{k+1}=\mathbf e_k-J_k^{-1}\mathbf F(\mathbf x_k)$.
+2. Write $\mathbf F(\mathbf x_k)-\mathbf F(\mathbf x^*)$ as an integral along the line between the points:
+$$\mathbf F(\mathbf x_k)=\int_0^1J(\mathbf x^*+t\mathbf e_k)\,\mathbf e_k\,dt.$$
+
+3. Factor out $J_k^{-1}$:
+$$\mathbf e_{k+1}=J_k^{-1}\int_0^1\big[J(\mathbf x_k)-J(\mathbf x^*+t\mathbf e_k)\big]\mathbf e_k\,dt.$$
+
+4. Suppose that $J$ is Lipschitz: $\|J(\mathbf x)-J(\mathbf y)\|\le L\|\mathbf x-\mathbf y\|$. The two points are $(1-t)\|\mathbf e_k\|$ apart.
+5. Integrate $(1-t)$ to get $\frac12$:
+$$\|\mathbf e_{k+1}\|\le\tfrac12\|J_k^{-1}\|\,L\,\|\mathbf e_k\|^2.$$
+
+The bound says when Newton works: the start must satisfy roughly $\frac12\|J^{-1}\|L\|\mathbf e_0\|<1$. A nearly singular Jacobian or strong curvature shrinks this region, and that is why line searches and trust regions exist.
+
+**Common mistake.** An error in one Jacobian entry. The iteration may still converge, but only linearly. Compare the Jacobian with finite differences, and check that the residual exponents double.
 ===py
 import math
 v=np.array([1.,1.]);F2=lambda v:np.array([v[0]**2+v[1]-3,v[0]+v[1]**2-5]);J2=lambda v:np.array([[2*v[0],1],[1,2*v[1]]]);R=[(0,*v,np.linalg.norm(F2(v)))]

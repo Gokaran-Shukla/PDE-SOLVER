@@ -49,6 +49,24 @@ for k in (64, 16, 4):
     for i in range(n//k): X *= 1 + .05*k/n + .4*d[:, i]
     print(f"dt = 1/{n//k:<3d} mean path error {abs(X - exact).mean():.4f}   error of the mean {abs(X.mean() - exact.mean()):.4f}")
 ```
+
+## Step by step: the square-root law and what variance reduction buys
+Estimate $I=\mathbb E[f(X)]$ by the mean $\hat I=\frac1N\sum f(X_i)$ of independent samples.
+
+1. The mean is right on average: $\mathbb E[\hat I]=I$.
+2. Variances of independent variables add, and a constant factor comes out squared:
+$$\operatorname{Var}\hat I=\frac1{N^2}\cdot N\sigma^2=\frac{\sigma^2}N,\qquad\sigma^2=\operatorname{Var}f(X).$$
+
+3. The standard error is $\sigma/\sqrt N$. By the central limit theorem, a 95% interval is $\hat I\pm1.96\,\sigma/\sqrt N$.
+4. The dimension of $X$ appears nowhere. A grid rule of order $p$ in $d$ dimensions has error $N^{-p/d}$, so random sampling wins once $d>2p$.
+5. **Control variate.** Suppose that $g$ has a known mean $\mu_g$. Use $f-c(g-\mu_g)$, which has the same mean. Its variance is
+$$\sigma_f^2-2c\operatorname{Cov}(f,g)+c^2\sigma_g^2.$$
+
+6. Minimise over $c$: $c=\operatorname{Cov}(f,g)/\sigma_g^2$, and the variance becomes $\sigma_f^2(1-\rho^2)$ with correlation $\rho$.
+
+With $\rho=0.99$ the variance falls by a factor of 50. The same gain from brute force needs 50 times as many samples.
+
+**Common mistake.** Quoting an estimate without its standard error. The samples already contain it, so report both.
 ===py
 import math
 uu=[.1,.4,.7,.9];ff=[math.sqrt(1-u*u) for u in uu];fm=sum(ff)/4;fs=math.sqrt(sum((x-fm)**2 for x in ff)/3)

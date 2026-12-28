@@ -67,6 +67,25 @@ uc, div = cavity()
 print(f"lowest u on the vertical centreline: {uc.min():.4f} (Ghia et al. 1982: -0.2109)")
 print(f"largest divergence: {div:.1e}")
 ```
+
+## Step by step: the pressure equation of the projection method
+The incompressible equations have no equation for pressure. Here is how to make one.
+
+1. **Predict.** Step the momentum equation without the pressure term:
+$$\frac{\mathbf u^*-\mathbf u^n}{\Delta t}=-(\mathbf u^n\cdot\nabla)\mathbf u^n+\nu\nabla^2\mathbf u^n.$$
+
+2. **Correct.** The missing part is $\dfrac{\mathbf u^{n+1}-\mathbf u^*}{\Delta t}=-\dfrac1\rho\nabla p$.
+3. **Demand continuity.** Take the divergence and set $\nabla\cdot\mathbf u^{n+1}=0$:
+$$\nabla^2p=\frac\rho{\Delta t}\nabla\cdot\mathbf u^*.$$
+
+4. **Boundary condition.** At a wall the normal velocity is known and is already in $\mathbf u^*$. Step 2 then gives $\dfrac{\partial p}{\partial n}=0$.
+5. **Finish.** Update $\mathbf u^{n+1}=\mathbf u^*-\dfrac{\Delta t}\rho\nabla p$.
+
+**Why it is called a projection.** By the Helmholtz decomposition, any field is the sum of a divergence-free field and a gradient, and the two are orthogonal when the normal velocity vanishes at the walls. Step 5 removes the gradient part.
+
+**A check on the data.** Integrate step 3 over the domain. With a zero normal gradient, the left side is zero, so the net flow of $\mathbf u^*$ through the boundary must be zero as well. If inflow and outflow do not balance, the pressure equation has no solution.
+
+**Common mistake.** Using a discrete Laplacian that is not the discrete divergence of the discrete gradient. The divergence then does not reach zero. A staggered grid gives matching operators.
 ===py
 import math
 ===problem Pressure correction by hand

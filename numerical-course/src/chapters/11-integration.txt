@@ -57,6 +57,22 @@ print(f"{val:.10f}  error {abs(val - exact):.1e}  with {n} evaluations")
 
 ## Awkward integrals
 For an endpoint singularity such as $\int_0^1x^{-1/2}g(x)\,dx$, substitute $x=t^2$. For an infinite range, map it to a finite one or use Gauss–Laguerre or Gauss–Hermite. In high dimension $d$, product rules cost $n^d$, and Monte Carlo (Chapter 33) takes over at around $d=5$ or more.
+
+## Step by step: why Gauss points double the accuracy
+We want nodes and weights so that $\int_{-1}^1f\,dx\approx\sum_{i=1}^nw_if(x_i)$ is exact for the highest possible degree.
+
+1. There are $2n$ free numbers, so we can hope for exactness up to degree $2n-1$.
+2. Let $P_n$ be the Legendre polynomial, which is orthogonal to every polynomial of lower degree. Take its $n$ zeros as nodes.
+3. Let $f$ have degree at most $2n-1$, and divide: $f=qP_n+r$, where $q$ and $r$ have degree at most $n-1$.
+4. Integrate: $\int f=\int qP_n+\int r=\int r$, by orthogonality.
+5. Apply the rule: $\sum w_if(x_i)=\sum w_ir(x_i)$, because $P_n(x_i)=0$.
+6. Choose the weights so that the rule is exact for degree $n-1$. Then the two results agree, so the rule is exact for $f$.
+
+**Two points by hand.** $P_2=\frac12(3x^2-1)$ has zeros $\pm\frac1{\sqrt3}$. Symmetry gives $w_1=w_2=1$. Check: $\int_{-1}^1x^2dx=\frac23$, and the rule gives $\frac13+\frac13$. The rule is exact for cubics with two function values, where Simpson needs three.
+
+For another interval, use $x=\frac{a+b}2+\frac{b-a}2t$ and multiply by $\frac{b-a}2$.
+
+**Common mistake.** Using a high-order rule across a kink or a jump. Split the interval there first.
 ===py
 import numpy as np
 from scipy.integrate import quad

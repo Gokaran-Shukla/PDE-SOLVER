@@ -63,6 +63,21 @@ $$\frac{\|x-\hat x\|}{\|x\|}\le\kappa(A)\frac{\|r\|}{\|b\|}.$$
 You lose about $\log_{10}\kappa$ digits. In the plane, a large $\kappa$ means that the two lines are nearly parallel, so a small shift in one moves the crossing point a long way.
 
 {{lab:condition}}
+
+## Step by step: why the solution error is bounded by the condition number
+Solve $Ax=b$, but suppose that the right-hand side carries an error $\delta b$. The computed solution satisfies $A(x+\delta x)=b+\delta b$.
+
+1. Subtract $Ax=b$ to get $A\,\delta x=\delta b$, so $\delta x=A^{-1}\delta b$.
+2. Take norms: $\|\delta x\|\le\|A^{-1}\|\,\|\delta b\|$.
+3. From $b=Ax$ we also have $\|b\|\le\|A\|\,\|x\|$, or $\frac1{\|x\|}\le\frac{\|A\|}{\|b\|}$.
+4. Multiply the two inequalities:
+$$\frac{\|\delta x\|}{\|x\|}\le\underbrace{\|A\|\,\|A^{-1}\|}_{\kappa(A)}\frac{\|\delta b\|}{\|b\|}.$$
+
+5. Use the residual $r=b-A\hat x$ of any computed solution in place of $\delta b$, since $A\hat x=b-r$. The same bound turns a residual into an error estimate.
+
+**What it means in digits.** Data good to 16 digits and $\kappa=10^6$ leave about 10 reliable digits. Elimination with partial pivoting almost always gives a residual at rounding level, so a poor answer usually comes from $\kappa$ and not from the solver.
+
+**Common mistake.** Judging conditioning by the determinant. The matrix $0.1I$ of size 100 has determinant $10^{-100}$ and a perfect condition number of 1.
 ===py
 import math
 A1=np.array([[2.,1,1],[4,-6,0],[-2,7,2]])

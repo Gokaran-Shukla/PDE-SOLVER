@@ -46,6 +46,24 @@ for n in (8, 16, 32):
          BarycentricInterpolator(xc, f(xc)), CubicSpline(xe, f(xe)))]
     print(f"{n:3d}  {e[0]:10.2e}  {e[1]:10.2e}  {e[2]:10.2e}")
 ```
+
+## Step by step: the interpolation error formula
+Let $p$ be the polynomial of degree $n$ that matches $f$ at $x_0,\dots,x_n$. Fix a point $x$ that is not a node.
+
+1. Let $w(t)=\prod_{i=0}^n(t-x_i)$, and define
+$$g(t)=f(t)-p(t)-K\,w(t),\qquad K=\frac{f(x)-p(x)}{w(x)}.$$
+
+2. $g$ is zero at all $n+1$ nodes, and by the choice of $K$ also at $x$. That is $n+2$ zeros.
+3. By Rolle's theorem $g'$ has at least $n+1$ zeros, $g''$ has $n$, and finally $g^{(n+1)}$ has at least one. Call it $\xi$.
+4. $p$ has degree $n$, so $p^{(n+1)}=0$. The leading term of $w$ gives $w^{(n+1)}=(n+1)!$. Hence
+$$0=f^{(n+1)}(\xi)-K(n+1)!.$$
+
+5. Solve for $K$ and substitute:
+$$f(x)-p(x)=\frac{f^{(n+1)}(\xi)}{(n+1)!}\prod_{i=0}^n(x-x_i).$$
+
+The formula separates two effects. The derivative depends on the function, and the product depends only on the nodes. Chebyshev nodes make the largest value of the product as small as possible, $2^{-n}$ on $[-1,1]$. Equal spacing leaves it far larger near the ends, which is Runge's phenomenon.
+
+**Common mistake.** Raising the degree to improve a poor fit on equally spaced data. Use Chebyshev points or a spline.
 ===py
 import math
 p3=1+2*1.5+1.5*.5*1+1.5*.5*(-.5)*(-1/3)

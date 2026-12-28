@@ -58,6 +58,22 @@ for N in (32, 64, 128, 256, 512):
     while (r := np.linalg.norm(residual(u, f, 1/N))) > 1e-8*r0: vcycle(u, f, 1/N); k += 1
     print(f"{N:4d} x {N:<4d} {k} V-cycles, average factor {(r/r0)**(1/k):.3f}")
 ```
+
+## Step by step: the smoothing factor of weighted Jacobi
+Apply weighted Jacobi to the 1D model problem, $u\leftarrow u+\omega D^{-1}(f-Au)$.
+
+1. From chapter 4, plain Jacobi multiplies the error mode $\sin(k\pi x)$ by $\cos\theta$ with $\theta=k\pi h$. The weighted form gives
+$$\mu(\theta)=1-\omega(1-\cos\theta)=1-2\omega\sin^2\tfrac\theta2.$$
+
+2. **Smooth modes.** For small $\theta$, $\mu\approx1-\frac\omega2\theta^2$, which is almost 1. No choice of $\omega$ helps, so leave these modes to the coarse grid.
+3. **Oscillating modes.** The coarse grid cannot represent $\frac\pi2\le\theta\le\pi$. There $\sin^2\frac\theta2$ runs from $\frac12$ to 1, so $\mu$ runs from $1-\omega$ to $1-2\omega$.
+4. Make the larger size as small as possible by balancing the ends: $1-\omega=-(1-2\omega)$, so $\omega=\frac23$.
+5. The smoothing factor is $|\mu|\le\frac13$, and it does **not depend on $h$**.
+6. Three sweeps in a V-cycle reduce these modes by $\frac1{27}$. The coarse grid handles the rest, so the number of cycles does not grow with the size of the problem.
+
+In two dimensions with the five-point formula the same balance gives $\omega=\frac45$ and a factor of $\frac35$. Gauss–Seidel reaches $\frac12$ and needs no weight.
+
+**Common mistake.** Smoothing with $\omega=1$. The mode at $\theta=\pi$ is then multiplied by nearly $-1$ and never decays, and multigrid fails.
 ===py
 import math
 ===problem A two-grid cycle by hand
