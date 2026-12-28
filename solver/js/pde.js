@@ -90,6 +90,8 @@
     // Divergence form: returns {S, G:[..dim]} meaning S + div(G)
     const zero = () => AX.slice(0, dim).map(() => num(0));
     const second = e => { for (const v of X.vars(e)) { const o = v.split('.')[1]; if (o && o.length === 2 && !o.includes('t')) return true; } return false; };
+    // a flux that holds no unknown is known data: move its divergence to the source side
+    const flux = G => G.some(g => [...X.vars(g)].some(v => fields.includes(v.split('.')[0]))) ? { S: num(0), G } : { S: G.reduce((s, g, i) => add(s, D(g, AX[i])), num(0)), G: zero() };
     function form(e) {
       if (e.k === 'v' && !fields.includes(e.s)) {
         if (defs.has(e.s) && !done.has('$' + e.s)) { // a definition may itself hold a divergence
@@ -106,10 +108,10 @@
         const f = e.f;
         if (f === '+' || f === '-') { const a = form(e.a[0]), b = form(e.a[1]), o = f === '+' ? add : sub; return { S: o(a.S, b.S), G: a.G.map((g, i) => o(g, b.G[i])) }; }
         if (f === 'neg') { const a = form(e.a[0]); return { S: neg(a.S), G: a.G.map(neg) }; }
-        if (f === 'div') return { S: num(0), G: vec(ev(e.a[0]), 'div') };
-        if (f === 'laplacian' || f === 'lap') { const v = scal(ev(e.a[0]), f); return { S: num(0), G: AX.slice(0, dim).map(i => D(v, i)) }; }
+        if (f === 'div') return flux(vec(ev(e.a[0]), 'div'));
+        if (f === 'laplacian' || f === 'lap') { const v = scal(ev(e.a[0]), f); return flux(AX.slice(0, dim).map(i => D(v, i))); }
         const i = ['dx', 'dy', 'dz'].indexOf(f);
-        if (i >= 0) { const G = zero(); if (i < dim) G[i] = scal(ev(e.a[0]), f); return { S: num(0), G }; }
+        if (i >= 0) { const G = zero(); if (i < dim) G[i] = scal(ev(e.a[0]), f); return flux(G); }
         if (f === '*' || f === '/') {
           const a = form(e.a[0]), b = form(e.a[1]), ha = a.G.some(g => !isN(g, 0)), hb = b.G.some(g => !isN(g, 0));
           if (ha && hb || f === '/' && hb) throw new Error('Second derivatives must enter the equation linearly. Add an extra unknown for one of them.');
