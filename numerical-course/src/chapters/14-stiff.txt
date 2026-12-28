@@ -1,0 +1,126 @@
+id: stiff
+title: Stiffness, multistep and implicit methods
+part: 3
+time: 55
+goals: Recognise a stiff problem | Draw and use stability regions | Apply backward Euler, trapezoid and BDF | Know what A-stable and L-stable mean
+books: hairer2 lambert butcher ascher-petzold iserles hundsdorfer hairer1
+===text
+## What stiffness is
+Take $y'=-1000(y-\cos t)$. After a transient lasting a few milliseconds the solution simply follows $\cos t$, which any method could track with $h=0.1$. Yet explicit Euler explodes unless $h<0.002$. A problem is **stiff** when stability, not accuracy, dictates the step. Chemical kinetics, circuits, control systems and every diffusion equation on a fine grid are stiff.
+
+## The stability region
+Test each method on $y'=\lambda y$ with $\operatorname{Re}\lambda<0$. One step multiplies $y$ by a **stability function** $R(z)$, $z=h\lambda$, and the numerical solution decays only where $|R(z)|<1$.
+
+| Method | $R(z)$ | Real stability limit |
+|---|---|---|
+| Explicit Euler | $1+z$ | $h\lvert\lambda\rvert<2$ |
+| Heun | $1+z+\frac{z^2}2$ | $h\lvert\lambda\rvert<2$ |
+| RK4 | $1+z+\frac{z^2}2+\frac{z^3}6+\frac{z^4}{24}$ | $h\lvert\lambda\rvert<2.785$ |
+| Backward Euler | $\frac1{1-z}$ | none |
+| Trapezoid (Crank–Nicolson) | $\frac{1+z/2}{1-z/2}$ | none |
+
+For a system, every eigenvalue of the Jacobian must satisfy the condition. The fastest one sets the limit even after its component has died away.
+
+{{lab:stability}}
+
+## Implicit methods
+**Backward Euler** evaluates the slope at the end of the step, $y_{n+1}=y_n+hf(t_{n+1},y_{n+1})$, so each step solves an equation, usually with Newton's method and matrix $I-hJ$. You pay more per step and may take steps thousands of times larger.
+
+A method is **A-stable** if its region contains the whole left half-plane. It is **L-stable** if also $R(z)\to0$ as $z\to-\infty$. The trapezoid rule is A-stable but not L-stable, since $R\to-1$: fast components are not damped, they ring. Backward Euler is L-stable but only first order.
+
+## Multistep methods
+Reuse earlier values instead of computing extra stages.
+
+**Adams–Bashforth 2** (explicit): $y_{n+1}=y_n+h\big(\frac32f_n-\frac12f_{n-1}\big)$. One evaluation per step, second order, small stability region.
+
+**BDF2** (implicit, for stiff problems): $\frac32y_{n+1}-2y_n+\frac12y_{n-1}=hf_{n+1}$. L-stable and second order. BDF methods up to order 6 are usable, though orders above 2 are not fully A-stable. **Dahlquist's second barrier** says that no A-stable linear multistep method can exceed order 2.
+
+A multistep method converges if and only if it is consistent and **zero-stable**, meaning that the roots of its characteristic polynomial satisfy $|r|\le1$ with simple roots on the unit circle.
+
+```python
+import numpy as np
+from scipy.integrate import solve_ivp
+def robertson(t, y):                      # a classic stiff reaction
+    a, b, c = 0.04*y[0], 1e4*y[1]*y[2], 3e7*y[1]**2
+    return [-a + b, a - b - c, c]
+for m in ("RK45", "Radau", "BDF"):
+    s = solve_ivp(robertson, (0, 40), [1, 0, 0], method=m, rtol=1e-5, atol=1e-9)
+    print(f"{m:6s} {len(s.t)-1:6d} steps {s.nfev:6d} evaluations  y1(40) = {s.y[0,-1]:.5f}")
+```
+
+## Splitting stiff from non-stiff
+In advection–diffusion–reaction problems only some terms are stiff. **IMEX** schemes treat those implicitly and the rest explicitly, for example $\frac{u^{n+1}-u^n}{h}=f_{adv}(u^n)+f_{diff}(u^{n+1})$. That keeps the linear systems symmetric and easy.
+===py
+import math
+def it(R,n): return [R**k for k in range(n+1)]
+eE,bE,cn=it(1-3,5),it(1/4,5),it((1-1.5)/(1+1.5),5)
+A=np.array([[-101,100],[1,-2.]]);ev=np.sort(np.linalg.eigvals(A))
+yb=1.
+for k in range(6): yb=yb-(yb+.5*yb**3-1)/(1+1.5*yb*yb)
+===problem Three methods outside the explicit limit
+Solve $y'=-30y$, $y(0)=1$ with $h=0.1$ by explicit Euler, backward Euler and the trapezoid rule for five steps.
+---
+Here $z=h\lambda=-3$, outside explicit Euler's limit of 2. The factors are
+$$R_{EE}=1-3=-2,\qquad R_{BE}=\frac1{1+3}=0.25,\qquad R_{TR}=\frac{1-1.5}{1+1.5}=-0.2.$$
+
+«tab(['$t$','Explicit Euler','Backward Euler','Trapezoid','Exact'],[(k*.1,eE[k],bE[k],cn[k],math.exp(-3*k)) for k in range(6)],['.1f','.0f','.6f','.6f','.2e'])»
+
+Explicit Euler blows up. Backward Euler decays smoothly. The trapezoid rule decays but changes sign each step, and with $h=1$ its factor would be $-0.875$, a slow ring.
+===problem Maximum stable step for a system
+Find the largest stable explicit Euler step for $y'=\begin{pmatrix}-101&100\\1&-2\end{pmatrix}y$ and the stiffness ratio.
+---
+The eigenvalues satisfy $\lambda^2+103\lambda+102=0$, so $\lambda=«ev[0]::.0f»$ and $\lambda=«ev[1]::.0f»$.
+
+Stability needs $h<2/102=«2/102::.5f»$ for explicit Euler and $h<2.785/102=«2.785/102::.5f»$ for RK4.
+
+The stiffness ratio is $102/1=102$. The slow mode $e^{-t}$ would be happy with $h\approx0.1$, so an explicit method takes about five times more steps than accuracy requires. With a ratio of $10^6$, the penalty is what makes implicit methods essential.
+===problem A nonlinear backward Euler step
+Take one backward Euler step of $h=0.5$ for $y'=-y^3$, $y(0)=1$, using Newton's method.
+---
+Solve $g(y)=y+0.5y^3-1=0$ with $g'(y)=1+1.5y^2$, starting from $y=1$.
+
+$y^{(1)}=1-\dfrac{0.5}{2.5}=0.8$
+
+$y^{(2)}=0.8-\dfrac{0.8+0.256-1}{1+0.96}=0.771429$
+
+$y^{(3)}=«yb::.6f»$ after convergence.
+
+The exact solution is $y=1/\sqrt{1+2t}=1/\sqrt2=0.707107$. The error of «yb-2**-.5::.3f» is what first order costs with such a large step, but the iteration is stable for any $h$.
+===quiz Concepts
+Q A problem is called stiff when
+- its solution grows quickly
+- it is nonlinear
++ stability forces a far smaller step than accuracy needs
+- it has discontinuities
+E Stiffness is about the gap between the two limits.
+Q The trapezoid rule on a very stiff component with a large step gives
+- blow-up
+- rapid decay
++ oscillation of slowly decaying size
+- the exact answer
+E $R(z)\to-1$ as $z\to-\infty$. It is A-stable but not L-stable.
+Q Which cannot exist?
+- An A-stable Runge–Kutta method of order 4
++ An A-stable linear multistep method of order 3
+- An explicit method of order 5
+- An L-stable method of order 2
+E Dahlquist's second barrier limits A-stable linear multistep methods to order 2.
+Q Refining a grid by 2 changes the explicit limit for the heat equation ($\lambda\sim-4/h_x^2$) by a factor of
+- 1/2
++ 1/4
+- 1/8
+- 2
+E The step must fall with $h_x^2$, which is why diffusion is stiff.
+===quiz Calculations
+Q Largest stable explicit Euler step for $y'=-250y$?
+= .008 ; .001 ; .3f
+E $h<2/250=0.008$.
+Q One backward Euler step for $y'=-5y+10,\ y(0)=0,\ h=0.2$?
+= 1 ; .001 ; .2f
+E $y_1=\frac{0+0.2\cdot10}{1+1}=1$. The steady state is 2.
+Q One Adams–Bashforth 2 step with $y_n=2,\ f_n=3,\ f_{n-1}=1,\ h=0.1$?
+= 2.4 ; .001 ; .2f
+E $2+0.1(4.5-0.5)=2.4$.
+Q One BDF2 step for $y'=-4y$ with $y_0=1,\ y_1=0.7,\ h=0.1$?
+= .9/1.9 ; .002 ; .4f
+E $1.5y_2-1.4+0.5=-0.4y_2$, so $y_2=0.9/1.9=0.4737$.

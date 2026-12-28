@@ -1,0 +1,144 @@
+{
+"id": "systems",
+"title": "Nonlinear systems and optimisation",
+"part": 2,
+"time": 50,
+"goals": [
+"Apply Newton's method to systems",
+"Globalise with a line search",
+"Compare gradient descent, Newton and BFGS",
+"Handle equality constraints with Lagrange multipliers"
+],
+"books": [
+"nocedal",
+"boyd",
+"dennis",
+"ortega",
+"kelley",
+"ascher-greif",
+"heath"
+],
+"text": [
+{
+"t": "Newton for systems",
+"h": "<p>For <span class=\"m\">F(x)=0</span> with <span class=\"m\">F:\\mathbb R^n\\to\\mathbb R^n</span>, linearise with the Jacobian <span class=\"m\">J_{ij}=\\partial F_i/\\partial x_j</span> and solve</p>\n<div class=\"eq\"><span class=\"m d\">J(x_k)\\,s_k=-F(x_k),\\qquad x_{k+1}=x_k+s_k.</span></div>\n<p>Convergence is quadratic near a solution where <span class=\"m\">J</span> is nonsingular. Each step costs a Jacobian and a linear solve. This is the loop at the centre of every implicit nonlinear PDE solver.</p>\n<p>To cut the cost, freeze <span class=\"m\">J</span> for several steps (modified Newton), update it with rank-one corrections (<strong>Broyden</strong>), or solve the linear system only roughly with GMRES (<strong>Newton–Krylov</strong>). The last needs only products <span class=\"m\">Jv\\approx\\dfrac{F(x+\\epsilon v)-F(x)}\\epsilon</span>, so <span class=\"m\">J</span> is never stored.</p>\n"
+},
+{
+"t": "Making it converge from far away",
+"h": "<p>A full Newton step can overshoot. <strong>Damping</strong> takes <span class=\"m\">x_{k+1}=x_k+\\alpha s_k</span> and halves <span class=\"m\">\\alpha</span> until <span class=\"m\">\\|F\\|</span> falls enough. <strong>Continuation</strong> solves an easy version of the problem first, such as a low Reynolds number, and uses each answer to start the next.</p>\n"
+},
+{
+"t": "Unconstrained optimisation",
+"h": "<p>At a minimum of <span class=\"m\">\\phi</span>, <span class=\"m\">\\nabla\\phi=0</span> and the Hessian <span class=\"m\">H</span> is positive semidefinite.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Method</th>\n<th>Direction</th>\n<th>Convergence</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Gradient descent</td>\n<td><span class=\"m\">-\\nabla\\phi</span></td>\n<td>Linear, factor <span class=\"m\">\\frac{\\kappa-1}{\\kappa+1}</span></td>\n</tr>\n<tr>\n<td>Newton</td>\n<td><span class=\"m\">-H^{-1}\\nabla\\phi</span></td>\n<td>Quadratic</td>\n</tr>\n<tr>\n<td>BFGS</td>\n<td><span class=\"m\">-B^{-1}\\nabla\\phi</span>, with <span class=\"m\">B</span> learned from gradients</td>\n<td>Superlinear</td>\n</tr>\n<tr>\n<td>Gauss–Newton</td>\n<td><span class=\"m\">-(J^TJ)^{-1}J^Tr</span></td>\n<td>For sums of squares, fast if residuals are small</td>\n</tr>\n</tbody>\n</table></div>\n<p><strong>Levenberg–Marquardt</strong> adds <span class=\"m\">\\lambda I</span> to <span class=\"m\">J^TJ</span>, moving between Gauss–Newton (small <span class=\"m\">\\lambda</span>) and gradient descent (large <span class=\"m\">\\lambda</span>).</p>\n<div class=\"lab\" data-lab=\"descent\"></div>\n"
+},
+{
+"t": "Step length",
+"h": "<p>A step must lower <span class=\"m\">\\phi</span> by a fair amount, not merely lower it. The <strong>Armijo condition</strong> asks for <span class=\"m\">\\phi(x+\\alpha p)\\le\\phi(x)+c\\,\\alpha\\nabla\\phi^Tp</span> with <span class=\"m\">c\\approx10^{-4}</span>. Start from <span class=\"m\">\\alpha=1</span> and halve until it holds.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\ndef newton_system(F, J, x, tol=1e-12, maxit=50):\n    x = np.array(x, float); f = F(x)\n    for k in range(1, maxit + 1):\n        s = np.linalg.solve(J(x), -f); a = 1.0\n        while np.linalg.norm(F(x + a*s)) &gt; (1 - 1e-4*a)*np.linalg.norm(f) and a &gt; 1e-10:\n            a /= 2                              # damping\n        x = x + a*s; f = F(x)\n        print(f&quot;{k}: step {a:&lt;6g} |F| = {np.linalg.norm(f):.2e}&quot;)\n        if np.linalg.norm(f) &lt; tol: return x\nF = lambda v: np.array([v[0]**2 + v[1]**2 - 4, np.exp(v[0]) + v[1] - 1])\nJ = lambda v: np.array([[2*v[0], 2*v[1]], [np.exp(v[0]), 1]])\nprint(&quot;solution:&quot;, newton_system(F, J, [1, -1]))</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">1: step 1      |F| = 8.60e-01\n2: step 1      |F| = 3.96e-02\n3: step 1      |F| = 1.02e-04\n4: step 1      |F| = 8.42e-10\n5: step 1      |F| = 0.00e+00\nsolution: [ 1.00416874 -1.72963729]</pre></figure>\n"
+},
+{
+"t": "Constraints",
+"h": "<p>To minimise <span class=\"m\">\\phi(x)</span> subject to <span class=\"m\">c(x)=0</span>, make the Lagrangian <span class=\"m\">L=\\phi+\\lambda^Tc</span> stationary. For a quadratic <span class=\"m\">\\phi</span> with linear constraints this is one linear <strong>saddle-point</strong> system</p>\n<div class=\"eq\"><span class=\"m d\">\\begin{pmatrix}H&amp;C^T\\\\C&amp;0\\end{pmatrix}\\begin{pmatrix}x\\\\\\lambda\\end{pmatrix}=\\begin{pmatrix}g\\\\d\\end{pmatrix}.</span></div>\n<p>The same structure returns in incompressible flow, where the pressure is the Lagrange multiplier that enforces <span class=\"m\">\\nabla\\cdot u=0</span>.</p>\n"
+}
+],
+"problems": [
+{
+"t": "Newton on a 2 by 2 system",
+"q": "<p>Solve <span class=\"m\">x^2+y=3</span>, <span class=\"m\">x+y^2=5</span> from <span class=\"m\">(1,1)</span>.</p>\n",
+"a": "<div class=\"eq\"><span class=\"m d\">F=\\begin{pmatrix}x^2+y-3\\\\x+y^2-5\\end{pmatrix},\\qquad J=\\begin{pmatrix}2x&amp;1\\\\1&amp;2y\\end{pmatrix}.</span></div>\n<p><strong>First step.</strong> <span class=\"m\">F(1,1)=(-1,-3)</span> and <span class=\"m\">J=\\begin{pmatrix}2&amp;1\\\\1&amp;2\\end{pmatrix}</span>. Solving <span class=\"m\">Js=(1,3)</span> gives <span class=\"m\">s=(-\\frac13,\\frac53)</span>, so <span class=\"m\">x_1=(0.66667,\\,2.66667)</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">k</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x</span></th>\n<th style=\"text-align:right\"><span class=\"m\">y</span></th>\n<th style=\"text-align:right\"><span class=\"m\">\\|F\\|</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">1.00000000</td>\n<td style=\"text-align:right\">1.00000000</td>\n<td style=\"text-align:right\">3.2e+00</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">0.66666667</td>\n<td style=\"text-align:right\">2.66666667</td>\n<td style=\"text-align:right\">2.8e+00</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">1.02424242</td>\n<td style=\"text-align:right\">2.07878788</td>\n<td style=\"text-align:right\">3.7e-01</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">0.99949923</td>\n<td style=\"text-align:right\">2.00161351</td>\n<td style=\"text-align:right\">6.0e-03</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">0.99999977</td>\n<td style=\"text-align:right\">2.00000071</td>\n<td style=\"text-align:right\">2.6e-06</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\">1.00000000</td>\n<td style=\"text-align:right\">2.00000000</td>\n<td style=\"text-align:right\">5.0e-13</td>\n</tr>\n</tbody>\n</table></div>\n<p>The solution is <span class=\"m\">(1,2)</span>. The norm of <span class=\"m\">F</span> is squared, roughly, at each of the last steps.</p>\n"
+},
+{
+"t": "Gradient descent on an ill-conditioned bowl",
+"q": "<p>Minimise <span class=\"m\">\\phi=\\frac12(x^2+10y^2)</span> from <span class=\"m\">(10,1)</span> with exact line search. Show the convergence factor.</p>\n",
+"a": "<p><span class=\"m\">\\nabla\\phi=(x,10y)</span> and <span class=\"m\">\\alpha=\\dfrac{g^Tg}{g^THg}</span>. At <span class=\"m\">(10,1)</span>: <span class=\"m\">g=(10,10)</span>, <span class=\"m\">\\alpha=\\dfrac{200}{100+1000}=\\frac2{11}</span>, so the next point is <span class=\"m\">(8.1818,-0.8182)</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">k</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x</span></th>\n<th style=\"text-align:right\"><span class=\"m\">y</span></th>\n<th style=\"text-align:right\"><span class=\"m\">\\phi</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">10.0000</td>\n<td style=\"text-align:right\">1.0000</td>\n<td style=\"text-align:right\">55.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">8.1818</td>\n<td style=\"text-align:right\">-0.8182</td>\n<td style=\"text-align:right\">36.8182</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">6.6942</td>\n<td style=\"text-align:right\">0.6694</td>\n<td style=\"text-align:right\">24.6469</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">5.4771</td>\n<td style=\"text-align:right\">-0.5477</td>\n<td style=\"text-align:right\">16.4992</td>\n</tr>\n</tbody>\n</table></div>\n<p>Each step multiplies the point by <span class=\"m\">\\frac{\\kappa-1}{\\kappa+1}=\\frac9{11}=0.8182</span> and flips the sign of <span class=\"m\">y</span>: the classic zigzag. Newton's method solves this quadratic in one step.</p>\n"
+},
+{
+"t": "Minimising on a constraint",
+"q": "<p>Minimise <span class=\"m\">x^2+2y^2</span> subject to <span class=\"m\">x+y=6</span>. Interpret the multiplier.</p>\n",
+"a": "<p><span class=\"m\">L=x^2+2y^2+\\lambda(x+y-6)</span>. Stationarity gives</p>\n<div class=\"eq\"><span class=\"m d\">2x+\\lambda=0,\\quad4y+\\lambda=0,\\quad x+y=6.</span></div>\n<p>So <span class=\"m\">x=2y</span>, which gives <span class=\"m\">y=2</span>, <span class=\"m\">x=4</span> and <span class=\"m\">\\lambda=-8</span>. The minimum is <span class=\"m\">16+8=24</span>.</p>\n<p><strong>Meaning of <span class=\"m\">\\lambda</span>.</strong> Relaxing the constraint to <span class=\"m\">x+y=6+\\epsilon</span> changes the minimum by about <span class=\"m\">-\\lambda\\epsilon=8\\epsilon</span>. Check: with 6.1, the minimum is <span class=\"m\">\\frac23(6.1)^2=24.8067</span>, a rise of 0.807, close to <span class=\"m\">0.8</span>.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Newton–Krylov methods avoid storing the Jacobian by",
+"o": [
+"setting it to the identity",
+"approximating <span class=\"m\">Jv</span> with a difference of residuals",
+"inverting it once",
+"using only its diagonal"
+],
+"c": 1,
+"e": "Krylov solvers need only matrix–vector products."
+},
+{
+"q": "Gradient descent zigzags when",
+"o": [
+"the function is convex",
+"the Hessian is ill-conditioned",
+"the step is exact",
+"the gradient is zero"
+],
+"c": 1,
+"e": "The factor <span class=\"m\">\\frac{\\kappa-1}{\\kappa+1}</span> tends to 1 as <span class=\"m\">\\kappa</span> grows."
+},
+{
+"q": "The purpose of a line search is to",
+"o": [
+"find the exact minimum along every direction",
+"guarantee enough decrease from any starting point",
+"compute the Hessian",
+"detect constraints"
+],
+"c": 1,
+"e": "A sufficient decrease at each step is what makes the method globally convergent."
+},
+{
+"q": "BFGS builds its Hessian approximation from",
+"o": [
+"second derivatives",
+"changes in the gradient between steps",
+"random directions",
+"the constraint matrix"
+],
+"c": 1,
+"e": "The secant condition <span class=\"m\">Bs=\\Delta g</span> feeds curvature in."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "One Newton step for minimising <span class=\"m\">\\phi=x^4-3x^2+x</span> from <span class=\"m\">x=1</span>. Give the new <span class=\"m\">x</span>.",
+"n": 1.1666667,
+"tol": 0.003,
+"show": "1.1667",
+"e": "<span class=\"m\">\\phi&#x27;=-1</span> and <span class=\"m\">\\phi&#x27;&#x27;=6</span>, so <span class=\"m\">x=1+\\frac16</span>."
+},
+{
+"q": "For <span class=\"m\">F=(x+y-3,\\ xy-2)</span> at <span class=\"m\">(0,1)</span>, what is the new <span class=\"m\">y</span> after one Newton step?",
+"n": 1.0,
+"tol": 0.001,
+"show": "1.000",
+"e": "<span class=\"m\">J=\\begin{pmatrix}1&amp;1\\\\1&amp;0\\end{pmatrix}</span> and <span class=\"m\">-F=(2,2)</span>, so <span class=\"m\">s=(2,0)</span> and <span class=\"m\">y=1</span>."
+},
+{
+"q": "Minimise <span class=\"m\">x^2+y^2</span> subject to <span class=\"m\">3x+4y=25</span>. What is the minimum value?",
+"n": 25.0,
+"tol": 0.001,
+"show": "25",
+"e": "The squared distance from the origin to the line is <span class=\"m\">(25/5)^2=25</span>."
+},
+{
+"q": "For <span class=\"m\">\\kappa=50</span>, how many gradient descent steps cut the error by <span class=\"m\">10^{-3}</span>? Round up.",
+"n": 173.0,
+"tol": 0.001,
+"show": "173",
+"e": "<span class=\"m\">\\ln10^{-3}/\\ln(49/51)=172.7</span>, so 173."
+}
+]
+}
+]
+}

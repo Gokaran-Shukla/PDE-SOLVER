@@ -1,0 +1,123 @@
+id: interpolation
+title: Interpolation and splines
+part: 2
+time: 50
+goals: Build Lagrange, Newton and barycentric interpolants | Bound the interpolation error | Explain Runge's phenomenon and cure it | Construct cubic splines
+books: deboor trefethen-atap powell davis-rab burden suli kincaid stoer
+===text
+## Polynomial interpolation
+Through $n+1$ points with distinct $x_i$ passes exactly one polynomial $p_n$ of degree at most $n$. The polynomial is unique; the ways of writing it are not, and they differ in cost and stability.
+
+**Lagrange form.** With $\ell_i(x)=\prod_{j\ne i}\frac{x-x_j}{x_i-x_j}$, which is 1 at $x_i$ and 0 at the other nodes,
+$$p_n(x)=\sum_{i=0}^ny_i\,\ell_i(x).$$
+**Newton form.** With divided differences $f[x_i,\dots,x_{j}]=\dfrac{f[x_{i+1},\dots,x_j]-f[x_i,\dots,x_{j-1}]}{x_j-x_i}$,
+$$p_n(x)=f[x_0]+f[x_0,x_1](x-x_0)+f[x_0,x_1,x_2](x-x_0)(x-x_1)+\cdots$$
+A new point adds one term and leaves the rest alone.
+
+**Barycentric form.** For computation, use $w_i=1/\prod_{j\ne i}(x_i-x_j)$ and
+$$p_n(x)=\sum_i\frac{w_i}{x-x_i}y_i\Big/\sum_i\frac{w_i}{x-x_i}.$$
+Each evaluation costs $O(n)$ and is stable for good node sets.
+
+## The error formula
+If $f$ has $n+1$ continuous derivatives, then for some $\xi$ in the interval
+$$f(x)-p_n(x)=\frac{f^{(n+1)}(\xi)}{(n+1)!}\prod_{i=0}^n(x-x_i).$$
+*Idea of the proof:* fix $x$, choose $K$ so that $g(t)=f(t)-p_n(t)-K\prod(t-x_i)$ also vanishes at $t=x$. Then $g$ has $n+2$ zeros, so by Rolle's theorem $g^{(n+1)}$ has one, which fixes $K$.
+
+## Runge's phenomenon
+With equally spaced nodes, the product $\prod(x-x_i)$ is huge near the ends. For $f(x)=1/(1+25x^2)$ the interpolant diverges as $n$ grows. **Chebyshev nodes** $x_i=\cos\frac{(2i+1)\pi}{2n+2}$ crowd towards the ends and make the product as small as possible, $\max|\prod(x-x_i)|=2^{-n}$. Every smooth function then converges, and analytic ones converge geometrically.
+
+{{lab:runge}}
+
+## Cubic splines
+Instead of one high-degree polynomial, join cubics so that value, slope and curvature are continuous. With $M_i=S''(x_i)$ and spacing $h_i=x_{i+1}-x_i$, matching slopes gives a tridiagonal system
+$$h_{i-1}M_{i-1}+2(h_{i-1}+h_i)M_i+h_iM_{i+1}=6\left(\frac{y_{i+1}-y_i}{h_i}-\frac{y_i-y_{i-1}}{h_{i-1}}\right).$$
+Two end conditions close it: natural ($M_0=M_n=0$), clamped (given slopes) or not-a-knot. The error is $O(h^4)$ with clamped or not-a-knot ends; natural ends reduce it to $O(h^2)$ near the boundary unless $f''$ vanishes there. Among all smooth interpolants, the natural spline has the least $\int(S'')^2dx$, so it does not oscillate wildly.
+
+```python
+import numpy as np
+from scipy.interpolate import BarycentricInterpolator, CubicSpline
+f = lambda x: 1 / (1 + 25*x*x)
+t = np.linspace(-1, 1, 2001)
+print("  n   equispaced   Chebyshev    cubic spline")
+for n in (8, 16, 32):
+    xe = np.linspace(-1, 1, n + 1)
+    xc = np.cos((2*np.arange(n + 1) + 1) * np.pi / (2*n + 2))
+    e = [abs(p(t) - f(t)).max() for p in (BarycentricInterpolator(xe, f(xe)),
+         BarycentricInterpolator(xc, f(xc)), CubicSpline(xe, f(xe)))]
+    print(f"{n:3d}  {e[0]:10.2e}  {e[1]:10.2e}  {e[2]:10.2e}")
+```
+===py
+import math
+p3=1+2*1.5+1.5*.5*1+1.5*.5*(-.5)*(-1/3)
+sx=np.array([0,1,2,3.]);sy=np.array([0,1,0,1.])
+from scipy.interpolate import CubicSpline
+sp3=CubicSpline(sx,sy,bc_type='natural')
+===problem Newton's divided differences
+Find the cubic through $(0,1),(1,3),(2,7),(3,11)$ and evaluate it at $x=1.5$.
+---
+| $x$ | $f$ | 1st | 2nd | 3rd |
+|---:|---:|---:|---:|---:|
+| 0 | 1 | | | |
+| 1 | 3 | 2 | | |
+| 2 | 7 | 4 | 1 | |
+| 3 | 11 | 4 | 0 | $-1/3$ |
+
+Read the coefficients off the top edge of the triangle:
+$$p(x)=1+2x+x(x-1)-\tfrac13x(x-1)(x-2).$$
+At $x=1.5$: $1+3+0.75-\tfrac13(1.5)(0.5)(-0.5)=1+3+0.75+0.125=«p3::.3f»$.
+===problem How fine must a table be?
+A table of $\sin x$ with spacing $h$ is used with linear interpolation. What $h$ keeps the error below $5\times10^{-5}$?
+---
+For two nodes, the error formula gives $|e|\le\dfrac{\max|f''|}{2}\,|(x-x_0)(x-x_1)|$. The product is largest at the midpoint, $h^2/4$, so
+$$|e|\le\frac{h^2}8\max|f''|=\frac{h^2}8.$$
+Requiring $h^2/8\le5\times10^{-5}$ gives $h\le\sqrt{4\times10^{-4}}=0.02$.
+
+With quadratic interpolation the bound is $\dfrac{h^3}{9\sqrt3}$, which allows $h\le«(5e-5*9*3**.5)**(1/3)::.4f»$, a table about «(5e-5*9*3**.5)**(1/3)/.02::.1f» times shorter.
+===problem A natural cubic spline
+Find the natural spline through $(0,0),(1,1),(2,0),(3,1)$ and evaluate it at $x=0.5$.
+---
+With $h=1$ and $M_0=M_3=0$, the interior equations are
+$$4M_1+M_2=6(0-2\cdot1+0)=-12,\qquad M_1+4M_2=6(1-0+1)=12.$$
+Adding and subtracting gives $M_1=-4$, $M_2=4$.
+
+On $[0,1]$,
+$$S(x)=\frac{M_1x^3}{6}+\Big(y_1-\frac{M_1}6\Big)x=-\tfrac23x^3+\tfrac53x.$$
+So $S(0.5)=-0.08333+0.83333=«float(sp3(.5))::.4f»$.
+===quiz Concepts
+Q Two different formulas for the polynomial of degree at most $n$ through $n+1$ points give
+- different polynomials
++ the same polynomial
+- polynomials that agree only at the nodes
+- polynomials of different degree
+E The interpolating polynomial is unique. Only its representation changes.
+Q Raising the degree on equispaced nodes for $1/(1+25x^2)$
+- always lowers the error
+- has no effect
++ makes the error near the ends grow without limit
+- makes the error in the middle grow
+E That is Runge's phenomenon.
+Q A cubic spline is continuous in
+- value only
+- value and slope
++ value, slope and curvature
+- all derivatives
+E $S\in C^2$. The third derivative jumps at the knots.
+Q Finding a cubic spline through $n$ points costs
++ $O(n)$
+- $O(n^2)$
+- $O(n^3)$
+- $O(n\log n)$
+E The system for the curvatures is tridiagonal.
+===quiz Calculations
+Q The parabola through $(0,0),(1,1),(3,9)$: its value at $x=2$?
+= 4 ; .001 ; .0f
+E The points lie on $y=x^2$ and the interpolant is unique.
+Q $f(1)=2,\ f(3)=8$. What is $f[1,3]$?
+= 3 ; .001 ; .0f
+E $(8-2)/(3-1)=3$.
+Q Linear interpolation of $e^x$ on $[0,1]$ with $h=0.1$: bound the error, in units of $10^{-3}$.
+= math.e*.01/8*1000 ; .01 ; .3f
+E $\frac{h^2}8\max e^x=0.00125\,e=3.40\times10^{-3}$.
+Q What is the largest Chebyshev node for $n=4$ (five nodes)?
+= math.cos(math.pi/10) ; .002 ; .5f
+E $\cos(\pi/10)=0.95106$.

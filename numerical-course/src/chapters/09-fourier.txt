@@ -1,0 +1,125 @@
+id: fourier
+title: Approximation, Fourier series and the FFT
+part: 2
+time: 50
+goals: Project a function onto an orthogonal basis | Compute a discrete Fourier transform and read its spectrum | Explain why the FFT costs N log N | Recognise aliasing and the Gibbs effect
+books: briggs-dft trefethen-atap powell strang-cse press boyd-spec gautschi
+===text
+## Best approximation by projection
+Interpolation matches a function at points. Approximation keeps it close everywhere. In the inner product $(f,g)=\int w\,fg\,dx$, the closest element of $\mathrm{span}\{\phi_0,\dots,\phi_n\}$ is the orthogonal projection. When the basis is orthogonal, the coefficients decouple:
+$$c_k=\frac{(f,\phi_k)}{(\phi_k,\phi_k)}.$$
+
+| Family | Interval | Weight | Used for |
+|---|---|---|---|
+| Legendre | $[-1,1]$ | 1 | Gauss quadrature, finite elements |
+| Chebyshev | $[-1,1]$ | $1/\sqrt{1-x^2}$ | Near-best uniform approximation |
+| Fourier | periodic | 1 | Periodic problems, signals |
+
+Chebyshev polynomials satisfy $T_n(\cos\theta)=\cos n\theta$ and $T_{n+1}=2xT_n-T_{n-1}$, so a Chebyshev series is a cosine series in disguise.
+
+## How fast do coefficients decay?
+Integrating by parts $p$ times shows that if $f^{(p-1)}$ is continuous and periodic and $f^{(p)}$ is of bounded variation, then $|c_k|=O(k^{-p-1})$. A jump gives $1/k$, a corner gives $1/k^2$, and an analytic function gives geometric decay. Smoothness and rapid convergence are the same thing. At a jump the partial sums overshoot by about 9% of the jump however many terms you take: the **Gibbs phenomenon**.
+
+{{lab:gibbs}}
+
+## The discrete Fourier transform
+From $N$ samples $u_j$ at $x_j=2\pi j/N$,
+$$\hat u_k=\sum_{j=0}^{N-1}u_je^{-2\pi ijk/N},\qquad u_j=\frac1N\sum_{k}\hat u_ke^{2\pi ijk/N}.$$
+Wavenumbers $k$ and $k+N$ are identical on the grid, so any content above the **Nyquist** limit $N/2$ appears as a lower frequency. This **aliasing** cannot be undone after sampling; filter first, or sample faster.
+
+## The FFT
+Split the sum into even and odd samples, with $\omega=e^{-2\pi i/N}$:
+$$\hat u_k=E_k+\omega^kO_k,\qquad\hat u_{k+N/2}=E_k-\omega^kO_k.$$
+Two half-size transforms and $N/2$ multiplications give the whole answer. So $T(N)=2T(N/2)+O(N)$ and $T(N)=O(N\log_2N)$. For $N=10^6$ that is about 50 000 times less work than the $N^2$ sum.
+
+```python
+import numpy as np
+def fft(u):
+    N = len(u)
+    if N == 1: return u.astype(complex)
+    E, O = fft(u[::2]), fft(u[1::2])
+    w = np.exp(-2j*np.pi*np.arange(N//2)/N) * O
+    return np.concatenate([E + w, E - w])
+
+fs, N = 256, 256                       # one second of signal
+t = np.arange(N) / fs
+u = 1.5*np.sin(2*np.pi*20*t) + 0.5*np.sin(2*np.pi*300*t)
+U = fft(u); print("matches numpy:", np.allclose(U, np.fft.fft(u)))
+amp = 2*abs(U[:N//2]) / N
+print("peaks (Hz):", [(k, round(float(amp[k]), 3)) for k in range(N//2) if amp[k] > 0.1])
+```
+The 300 Hz component shows up at $300-256=44$ Hz: aliasing in action.
+
+## Fast algorithms built on the FFT
+Convolution becomes multiplication, $\widehat{u*v}=\hat u\hat v$, and differentiation becomes multiplication by $ik$. Those two facts power fast Poisson solvers, filtering and the spectral methods of Chapter 28.
+===py
+import math
+from scipy.integrate import quad
+a0=(math.e-1/math.e)/2; a1=3/math.e
+l2=math.sqrt(quad(lambda x:(math.exp(x)-a0-a1*x)**2,-1,1)[0])
+===problem Best straight line for the exponential
+Find the best least-squares linear approximation to $e^x$ on $[-1,1]$.
+---
+Use Legendre polynomials $P_0=1$, $P_1=x$, with $(P_0,P_0)=2$ and $(P_1,P_1)=\frac23$.
+$$c_0=\frac12\int_{-1}^1e^xdx=\frac{e-e^{-1}}2=«a0::.5f»,\qquad c_1=\frac32\int_{-1}^1xe^xdx=\frac32\cdot\frac2e=«a1::.5f».$$
+So $e^x\approx«a0::.4f»+«a1::.4f»\,x$, with $L^2$ error «l2::.4f».
+
+The Taylor line $1+x$ has $L^2$ error «math.sqrt(quad(lambda x:(math.exp(x)-1-x)**2,-1,1)[0])::.4f», since it is accurate only near 0.
+===problem A four-point DFT by hand
+Compute the DFT of $u=(1,2,0,-1)$ with the even–odd split.
+---
+Even samples $(1,0)$: $E_0=1$, $E_1=1$. Odd samples $(2,-1)$: $O_0=1$, $O_1=3$.
+
+With $\omega=e^{-2\pi i/4}=-i$:
+
+$\hat u_0=E_0+O_0=2$, $\ \hat u_2=E_0-O_0=0$,
+
+$\hat u_1=E_1-iO_1=1-3i$, $\ \hat u_3=E_1+iO_1=1+3i$.
+
+**Checks.** $\hat u_0=\sum u_j=2$. For real data $\hat u_3=\overline{\hat u_1}$. Parseval: $\sum|u_j|^2=6$ and $\frac14(4+10+0+10)=6$.
+===problem Fourier series of a square wave
+Expand $f(x)=\operatorname{sign}(x)$ on $(-\pi,\pi)$ and find how many terms bring the error at $x=\pi/2$ below 0.01.
+---
+$f$ is odd, so only sines appear:
+$$b_k=\frac2\pi\int_0^\pi\sin kx\,dx=\frac{2(1-\cos k\pi)}{k\pi}=\begin{cases}\frac4{k\pi}&k\text{ odd}\\0&k\text{ even.}\end{cases}$$
+At $x=\pi/2$ the series is $\frac4\pi\left(1-\frac13+\frac15-\cdots\right)=1$. It is alternating, so after $m$ terms the error is below the first omitted term, $\dfrac4{\pi(2m+1)}$. Requiring $\le0.01$ gives $2m+1\ge127.3$, so **$m=64$** terms are enough. (The actual error is about half that bound, so 32 terms already do it.)
+
+The $1/k$ decay is the signature of a jump.
+===quiz Concepts
+Q A function's Fourier coefficients decay like $1/k^2$. The function most likely has
+- a jump
++ a corner
+- a pole on the real axis
+- no singularities at all
+E A continuous function with a jump in slope gives $O(k^{-2})$.
+Q A 70 Hz tone sampled at 100 Hz appears as
+- 70 Hz
+- 50 Hz
++ 30 Hz
+- 170 Hz
+E The Nyquist limit is 50 Hz, and 70 aliases to $100-70=30$ Hz.
+Q Adding more terms to the Fourier series of a square wave makes the overshoot at the jump
+- vanish
+- grow
++ narrower but not lower
+- lower but wider
+E Gibbs: the height stays near 9% of the jump.
+Q Doubling $N$ multiplies the time of an FFT by roughly
+- 1.4
++ 2
+- 4
+- 8
+E $N\log N$ gives a little more than 2.
+===quiz Calculations
+Q What is $T_3(0.5)$?
+= -1 ; .001 ; .0f
+E $T_3=4x^3-3x=0.5-1.5=-1$. Also $\cos(3\cdot60°)=-1$.
+Q What is $\hat u_2$ for $u=(3,1,4,1)$?
+= 5 ; .001 ; .0f
+E $3-1+4-1=5$.
+Q For $N=2^{20}$, what is the ratio $N^2/(N\log_2N)$?
+= 2**20/20 ; .01 ; .0f
+E $2^{20}/20=52\,429$.
+Q You need to resolve 8 kHz content. What is the lowest sampling rate in kHz?
+= 16 ; .001 ; .0f
+E The sampling rate must exceed twice the highest frequency, so 16 kHz is the limit.

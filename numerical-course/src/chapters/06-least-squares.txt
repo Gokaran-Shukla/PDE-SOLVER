@@ -1,0 +1,119 @@
+id: least-squares
+title: Least squares, QR and the SVD
+part: 1
+time: 50
+goals: Derive the normal equations | Solve least squares stably with QR | Use the SVD for rank, compression and ill-posed problems | Fit nonlinear models by linearising
+books: bjorck trefethen-bau golub demmel strang-cse watkins nocedal
+===text
+## More equations than unknowns
+Fitting a model with $n$ parameters to $m>n$ measurements gives $Ax\approx b$ with no exact solution. Least squares picks the $x$ that minimises $\|b-Ax\|_2$. Geometrically, $Ax$ is the point of the column space closest to $b$, so the residual is orthogonal to every column:
+$$A^T(b-Ax)=0\quad\Longrightarrow\quad A^TA\,x=A^Tb.$$
+These are the **normal equations**. They are quick to form and solve by Cholesky, but $\kappa_2(A^TA)=\kappa_2(A)^2$, so half the digits can vanish before the solve starts.
+
+{{lab:fit}}
+
+## QR factorisation
+Write $A=QR$, with orthonormal columns in $Q$ and upper triangular $R$. Orthogonal matrices preserve length, so
+$$\|b-Ax\|^2=\|Q^Tb-Rx\|^2+\text{const}\quad\Longrightarrow\quad Rx=Q^Tb.$$
+There are three ways to get it. Gram–Schmidt orthogonalises column by column; the classical form loses orthogonality, and the modified form is better. **Householder reflections** $H=I-2vv^T/v^Tv$ zero a column below the diagonal in one stroke and are the standard choice, at $2mn^2-\frac23n^3$ operations. **Givens rotations** zero one entry at a time and suit sparse or updated problems.
+
+## The singular value decomposition
+Every matrix factors as
+$$A=U\Sigma V^T=\sum_{i=1}^{r}\sigma_iu_iv_i^T,\qquad\sigma_1\ge\sigma_2\ge\dots\ge0.$$
+It answers nearly every question about a matrix. The numerical rank is the number of $\sigma_i$ above a tolerance. The condition number is $\kappa_2=\sigma_1/\sigma_n$. The best rank-$k$ approximation keeps the first $k$ terms, with error exactly $\sigma_{k+1}$ in the 2-norm (Eckart–Young). The minimum-norm least-squares solution is $x=\sum\frac{u_i^Tb}{\sigma_i}v_i$.
+
+## Regularisation
+Dividing by a tiny $\sigma_i$ amplifies noise. **Truncated SVD** drops those terms. **Tikhonov regularisation** minimises $\|Ax-b\|^2+\lambda^2\|x\|^2$, which replaces $1/\sigma_i$ by $\sigma_i/(\sigma_i^2+\lambda^2)$ and damps them smoothly.
+
+```python
+import numpy as np
+m, n = 100, 15
+t = np.linspace(0, 1, m); A = np.vander(t, n, increasing=True)
+x_true = np.ones(n); b = A @ x_true
+normal = np.linalg.solve(A.T @ A, A.T @ b)
+Q, R = np.linalg.qr(A); qr = np.linalg.solve(R, Q.T @ b)
+print(f"cond(A) = {np.linalg.cond(A):.1e}")
+print(f"error, normal equations: {np.linalg.norm(normal - x_true):.1e}")
+print(f"error, QR:               {np.linalg.norm(qr - x_true):.1e}")
+```
+===py
+import math
+X=np.array([0,1,2,3.]);Y=np.array([1,2.2,2.8,4.1])
+c=np.polyfit(X,Y,1);res=Y-np.polyval(c,X)
+AA=np.array([[1.,1],[1,2],[1,3]]);bv=np.array([1.,2,2]);xq=np.linalg.lstsq(AA,bv)[0]
+tt=np.array([0,1,2,3.]);yy=np.array([2.0,1.2,.75,.44]);ce=np.polyfit(tt,np.log(yy),1)
+S=np.array([[3.,0],[4,5]])
+===problem Fitting a line
+Fit $y=c_0+c_1x$ to $(0,1),(1,2.2),(2,2.8),(3,4.1)$ and report the residual norm.
+---
+The sums are $m=4$, $\sum x=6$, $\sum x^2=14$, $\sum y=10.1$, $\sum xy=20.1$. The normal equations are
+$$\begin{pmatrix}4&6\\6&14\end{pmatrix}\begin{pmatrix}c_0\\c_1\end{pmatrix}=\begin{pmatrix}10.1\\20.1\end{pmatrix}.$$
+The determinant is $56-36=20$, so
+$$c_0=\frac{10.1\cdot14-6\cdot20.1}{20}=«c[1]::.3f»,\qquad c_1=\frac{4\cdot20.1-6\cdot10.1}{20}=«c[0]::.3f».$$
+The residuals are $(«res[0]::.2f»,\ «res[1]::.2f»,\ «res[2]::.2f»,\ «res[3]::.2f»)$. They sum to zero, as they must when the model has a constant term. $\|r\|=«np.linalg.norm(res)::.4f»$.
+===problem Least squares by QR
+Solve $\begin{pmatrix}1&1\\1&2\\1&3\end{pmatrix}x\approx\begin{pmatrix}1\\2\\2\end{pmatrix}$ by Gram–Schmidt QR.
+---
+**Column 1.** $r_{11}=\sqrt3$ and $q_1=\frac1{\sqrt3}(1,1,1)$.
+
+**Column 2.** $r_{12}=q_1^Ta_2=6/\sqrt3=2\sqrt3$. Subtract: $a_2-2(1,1,1)=(-1,0,1)$. So $r_{22}=\sqrt2$ and $q_2=\frac1{\sqrt2}(-1,0,1)$.
+
+**Right-hand side.** $q_1^Tb=5/\sqrt3$ and $q_2^Tb=1/\sqrt2$.
+
+**Back substitution.** $x_2=\dfrac{1/\sqrt2}{\sqrt2}=«xq[1]::.4f»$ and $x_1=\dfrac{5/\sqrt3-2\sqrt3\cdot0.5}{\sqrt3}=«xq[0]::.4f»$.
+
+The best line is $y=\frac23+\frac12t$.
+===problem Singular values by hand
+Find the singular values, 2-norm and condition number of $A=\begin{pmatrix}3&0\\4&5\end{pmatrix}$.
+---
+$A^TA=\begin{pmatrix}25&20\\20&25\end{pmatrix}$ has eigenvalues $25\pm20=45,\,5$. So
+$$\sigma_1=\sqrt{45}=«45**.5::.4f»,\quad\sigma_2=\sqrt5=«5**.5::.4f»,\quad\|A\|_2=«45**.5::.4f»,\quad\kappa_2=\sqrt{45/5}=3.$$
+Check: $\sigma_1\sigma_2=15=|\det A|$. The best rank-1 approximation has error $\sigma_2=2.2361$.
+===problem Fitting an exponential decay
+Fit $y=ae^{-kt}$ to $(0,2.0),(1,1.2),(2,0.75),(3,0.44)$.
+---
+Take logs: $\ln y=\ln a-kt$, which is linear in $\ln a$ and $k$.
+
+«tab(['$t$','$y$','$\\ln y$','fit'],[(a,b,math.log(b),math.exp(np.polyval(ce,a))) for a,b in zip(tt,yy)],['.0f','.2f','.4f','.3f'])»
+
+With $\sum t=6$, $\sum t^2=14$, the slope is $«ce[0]::.4f»$ and the intercept $«ce[1]::.4f»$. So
+$$k=«-ce[0]::.4f»,\qquad a=e^{«ce[1]::.4f»}=«math.exp(ce[1])::.4f».$$
+Taking logs weights small $y$ values more heavily than a direct fit does. Use this answer as the starting point for Gauss–Newton when that matters.
+===quiz Concepts
+Q Why avoid the normal equations when $\kappa(A)=10^7$?
+- $A^TA$ is not symmetric
++ $\kappa(A^TA)=10^{14}$, which leaves about 2 digits
+- $A^TA$ is singular
+- They need more memory
+E Squaring the condition number loses about 14 of 16 digits.
+Q At the least-squares solution the residual is orthogonal to
+- $b$
+- $x$
++ every column of $A$
+- every row of $A$
+E That is the meaning of $A^Tr=0$.
+Q A matrix has singular values 9, 4, 0.01. The error of its best rank-2 approximation in the 2-norm is
+- 4
+- 9
++ 0.01
+- 0
+E Eckart–Young: the error is the first singular value left out.
+Q Increasing $\lambda$ in Tikhonov regularisation
+- lowers the residual and raises $\|x\|$
++ raises the residual and lowers $\|x\|$
+- lowers both
+- raises both
+E It gives up some fit in return for a smaller, more stable solution.
+===quiz Calculations
+Q Fit $y=cx$ (no constant) to $(1,2),(2,3),(3,7)$. What is $c$?
+= 29/14 ; .003 ; .4f
+E $c=\frac{\sum xy}{\sum x^2}=\frac{2+6+21}{14}$.
+Q $\sigma=2$ and $\lambda=1$. What filter factor $\sigma/(\sigma^2+\lambda^2)$ replaces $1/\sigma$?
+= .4 ; .005 ; .2f
+E $2/(4+1)=0.4$ in place of 0.5.
+Q What is $r_{11}$ in the QR factorisation of a matrix whose first column is $(2,-1,2)$?
+= 3 ; .001 ; .0f
+E $r_{11}$ is the length of the first column: $\sqrt{4+1+4}$.
+Q What is $\kappa_2$ of $\begin{pmatrix}1&1\\0&1\end{pmatrix}$?
+= np.linalg.cond(np.array([[1,1],[0,1]])) ; .005 ; .4f
+E $A^TA$ has eigenvalues $\frac{3\pm\sqrt5}2$, and the square root of their ratio is 2.618, the golden ratio squared.

@@ -1,0 +1,135 @@
+id: hyperbolic
+title: Finite differences for advection and waves
+part: 4
+time: 55
+goals: Apply the CFL condition | Compare upwind, Lax–Friedrichs, Lax–Wendroff and leapfrog | Predict smearing and rippling | Solve the wave equation and impose open boundaries
+books: richtmyer strikwerda thomas gustafsson leveque-fdm morton anderson
+===text
+## Transport at finite speed
+$u_t+au_x=0$ has the exact solution $u(x,t)=u_0(x-at)$: the profile moves along the **characteristics** $x-at=$ const without changing shape. Any change in shape on the computer is numerical error, which makes this the sharpest test of a scheme.
+
+## The CFL condition
+The exact value at $(x_j,t_{n+1})$ comes from the point $x_j-a\Delta t$. A scheme whose stencil does not reach that point cannot converge. For a three-point stencil this requires
+$$|\nu|=\left|\frac{a\,\Delta t}{\Delta x}\right|\le1.$$
+The **Courant number** $\nu$ is how many cells the wave crosses in a step. The condition is necessary, not sufficient: the centred scheme of Chapter 16 satisfies it and still blows up.
+
+## The classic schemes
+| Scheme | $U_j^{n+1}=$ | Order | Leading error |
+|---|---|---|---|
+| Upwind ($a>0$) | $U_j-\nu(U_j-U_{j-1})$ | 1 | Diffusion |
+| Lax–Friedrichs | $\frac12(U_{j+1}+U_{j-1})-\frac\nu2(U_{j+1}-U_{j-1})$ | 1 | Strong diffusion |
+| Lax–Wendroff | $U_j-\frac\nu2(U_{j+1}-U_{j-1})+\frac{\nu^2}2(U_{j+1}-2U_j+U_{j-1})$ | 2 | Dispersion |
+| Leapfrog | $U_j^{n-1}-\nu(U_{j+1}-U_{j-1})$ | 2 | Dispersion, no damping |
+
+**Upwind** looks in the direction the information comes from. For $a<0$ it must use $U_{j+1}-U_j$ instead.
+
+**Lax–Wendroff** starts from $u(t+\Delta t)=u+\Delta t\,u_t+\frac{\Delta t^2}2u_{tt}$ and replaces $u_t=-au_x$, $u_{tt}=a^2u_{xx}$.
+
+{{lab:advect}}
+
+## Reading the errors
+For a mode $e^{i\xi x}$, $|g|$ measures amplitude error per step and the phase of $g$ measures speed error. Upwind damps short waves heavily. Lax–Wendroff makes them lag, so ripples trail behind a front. **Godunov's theorem** states the dilemma: a linear scheme that creates no new extremes is at most first order. Chapter 21 escapes it with nonlinear limiters.
+
+## The wave equation
+For $u_{tt}=c^2u_{xx}$ the centred scheme is
+$$U_j^{n+1}=2U_j^n-U_j^{n-1}+\nu^2\big(U_{j-1}^n-2U_j^n+U_{j+1}^n\big),\qquad\nu=\frac{c\Delta t}{\Delta x}\le1.$$
+Start it with $U_j^1=U_j^0+\Delta t\,g_j+\frac{\nu^2}2\delta^2U_j^0$ for initial velocity $g$. At $\nu=1$ in 1D it is **exact**. In $d$ dimensions the limit is $\nu\le1/\sqrt d$.
+
+**Open boundaries.** Reflecting walls are easy. To let waves leave, impose the one-way equation $u_t+cu_x=0$ at the right edge, or add an absorbing layer (PML) for waves at an angle.
+
+```python
+import numpy as np
+def advect(scheme, N, nu=0.8, T=1.0):
+    x = np.arange(N)/N; u = np.exp(-200*(x - 0.5)**2); steps = round(T*N/nu)
+    for _ in range(steps):
+        L, R = np.roll(u, 1), np.roll(u, -1)
+        u = {"upwind": u - nu*(u - L),
+             "Lax-Friedrichs": (L + R)/2 - nu/2*(R - L),
+             "Lax-Wendroff": u - nu/2*(R - L) + nu**2/2*(R - 2*u + L)}[scheme]
+    return abs(u - np.exp(-200*(x - 0.5)**2)).sum()/N, u.max()
+for s in ("upwind", "Lax-Friedrichs", "Lax-Wendroff"):
+    a, b = advect(s, 200), advect(s, 400)
+    print(f"{s:15s} L1 error {a[0]:.4f} -> {b[0]:.4f}   peak kept {b[1]:.3f}")
+```
+===py
+import math
+def go(f,u,n):
+    r=[(0,*u)]
+    for i in range(1,n+1): u=f(u); r.append((i,*u))
+    return r
+u0=np.array([1.,1,1,0,0,0,0]);nu=.5
+def up(u): v=u.copy();v[1:]=u[1:]-nu*(u[1:]-u[:-1]);return v
+def lw(u): v=u.copy();v[1:-1]=u[1:-1]-nu/2*(u[2:]-u[:-2])+nu*nu/2*(u[2:]-2*u[1:-1]+u[:-2]);return v
+Uu,Ul=go(up,u0,3),go(lw,u0,3)
+w0=np.array([0,0,1.,0,0]);w1=w0.copy();w1[1:-1]=w0[1:-1]+.5*(w0[:-2]-2*w0[1:-1]+w0[2:]);w2=np.zeros(5);w2[1:-1]=2*w1[1:-1]-w0[1:-1]+(w1[:-2]-2*w1[1:-1]+w1[2:])
+th=math.pi/4;gu=1-.5*(1-np.exp(-1j*th));gl=1-.5j*math.sin(th)-.25*(1-math.cos(th))
+===problem Moving a step with two schemes
+Advect the step $(1,1,1,0,0,0,0)$ with $\nu=0.5$ for three steps, by upwind and by Lax–Wendroff.
+---
+**Upwind:** $U_j^{new}=0.5U_j+0.5U_{j-1}$.
+
+«tab(['$n$']+[f'$x_{i}$' for i in range(7)],Uu,['d']+['.3f']*7)»
+
+**Lax–Wendroff:** $U_j^{new}=0.375U_{j-1}+0.75U_j-0.125U_{j+1}$.
+
+«tab(['$n$']+[f'$x_{i}$' for i in range(7)],Ul,['d']+['.3f']*7)»
+
+The front should have moved $3\times0.5=1.5$ cells. Upwind stays between 0 and 1 but spreads over four cells. Lax–Wendroff is steeper but overshoots to «max(Ul[3][1:])::.3f» behind the front, a value that no physical transport could create.
+===problem Damping and phase error of one wave
+A wave is resolved with 8 points per wavelength. For $\nu=0.5$, find the amplitude left after 100 steps and the relative wave speed for both schemes.
+---
+$\theta=2\pi/8=\pi/4$. The exact factor per step is $e^{-i\nu\theta}$.
+
+**Upwind:** $g=1-0.5(1-e^{-i\theta})$. $|g|=«abs(gu)::.5f»$, so after 100 steps $|g|^{100}=«abs(gu)**100::.1e»$.
+
+**Lax–Wendroff:** $g=1-0.5i\sin\theta-0.25(1-\cos\theta)$. $|g|=«abs(gl)::.5f»$, so $|g|^{100}=«abs(gl)**100::.3f»$.
+
+Relative speeds, $-\arg g/(\nu\theta)$: upwind «-np.angle(gu)/(.5*th)::.3f», Lax–Wendroff «-np.angle(gl)/(.5*th)::.3f».
+
+Upwind has erased the wave. Lax–Wendroff keeps «100*abs(gl)**100::.0f»% of it but it runs about 7% slow, so after 100 steps (6.25 wavelengths) it is almost half a wavelength behind. Use 20 or more points per wavelength for wave problems.
+===problem A plucked string at the magic step
+Solve $u_{tt}=u_{xx}$ with $\nu=1$, a unit displacement at the middle of five nodes, zero initial velocity and fixed ends. Take two steps.
+---
+**First step:** $U^1=U^0+\frac12\delta^2U^0$. In the middle $1+\frac12(-2)=0$; next to it $\frac12$. So $U^1=(«', '.join(f'{v:g}' for v in w1)»)$.
+
+**Second step:** with $\nu=1$, $U_j^2=U_{j-1}^1+U_{j+1}^1-U_j^0$. In the middle $0.5+0.5-1=0$; next to it $0+0-0=0$. So $U^2=(«', '.join(f'{abs(v):g}' for v in w2)»)$.
+
+The pulse has split into two halves moving at speed 1, exactly as d'Alembert's solution $\frac12[f(x-t)+f(x+t)]$ says. At step 2 both halves meet the fixed ends, where the displacement must be zero, and they return inverted.
+===quiz Concepts
+Q The CFL condition says that
+- $\Delta t$ must be less than $\Delta x^2$
++ the stencil must reach the point the exact solution comes from
+- the scheme must be implicit
+- the wave must be resolved by 8 points
+E The numerical domain of dependence must contain the physical one.
+Q For $a<0$, the stable upwind difference uses
+- $U_j-U_{j-1}$
++ $U_{j+1}-U_j$
+- $U_{j+1}-U_{j-1}$
+- $U_{j-1}-U_{j+1}$
+E Information arrives from the right, so look right.
+Q Godunov's theorem says a linear monotone scheme is at most
++ first order
+- second order
+- third order
+- exact
+E To get higher order without new extremes, the scheme must be nonlinear.
+Q Ripples behind a front in a Lax–Wendroff solution come from
+- instability
+- rounding
++ short waves travelling too slowly
+- the boundary condition
+E Dispersion error separates the wavelengths in the front.
+===quiz Calculations
+Q Sound at 340 m/s on a 1 cm grid. What is the largest $\Delta t$ for $\nu=1$, in microseconds?
+= .01/340*1e6 ; .005 ; .2f
+E $\Delta t=0.01/340=29.4$ µs.
+Q Upwind, $\nu=0.4$, $U_j=2,\ U_{j-1}=5$. What is the new $U_j$?
+= 3.2 ; .001 ; .2f
+E $2-0.4(2-5)=3.2$.
+Q Lax–Friedrichs, $\nu=0.5$, $U_{j-1}=4,\ U_{j+1}=0$. What is the new $U_j$?
+= 3 ; .001 ; .2f
+E $\frac12(4)-0.25(0-4)=3$.
+Q In a 2D wave code with $c=2$ and $h=0.1$, what is the largest stable $\Delta t$?
+= .05/2**.5 ; .005 ; .5f
+E $\Delta t\le\frac h{c\sqrt2}=0.03536$.

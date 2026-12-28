@@ -1,0 +1,144 @@
+{
+"id": "elliptic",
+"title": "Finite differences for Poisson and Laplace",
+"part": 4,
+"time": 50,
+"goals": [
+"Assemble the five-point system",
+"Use the discrete maximum principle",
+"Treat Neumann edges and curved boundaries",
+"Choose an efficient solver"
+],
+"books": [
+"smith",
+"morton",
+"leveque-fdm",
+"strikwerda",
+"varga",
+"elman",
+"johnson"
+],
+"text": [
+{
+"t": "Steady states and potentials",
+"h": "<p><span class=\"m\">-\\nabla^2u=f</span> describes steady heat flow, electrostatics, gravity, groundwater, membrane deflection, and the pressure in every incompressible flow code. There is no time and no direction of travel: all unknowns are coupled and must be solved together.</p>\n"
+},
+{
+"t": "The five-point formula",
+"h": "<p>On a square grid of spacing <span class=\"m\">h</span>,</p>\n<div class=\"eq\"><span class=\"m d\">\\frac{4U_{i,j}-U_{i-1,j}-U_{i+1,j}-U_{i,j-1}-U_{i,j+1}}{h^2}=f_{i,j}.</span></div>\n<p>When <span class=\"m\">f=0</span>, each value is the <strong>average of its four neighbours</strong>. Numbering the unknowns row by row gives a block tridiagonal matrix <span class=\"m\">A=T\\otimes I+I\\otimes T</span>, symmetric positive definite with at most five nonzeros in a row.</p>\n<p>The truncation error is <span class=\"m\">-\\frac{h^2}{12}(u_{xxxx}+u_{yyyy})</span>. The <strong>discrete maximum principle</strong> (if <span class=\"m\">f\\le0</span> the maximum lies on the boundary) gives <span class=\"m\">\\|A^{-1}\\|_\\infty\\le\\frac18</span> on the unit square, so <span class=\"m\">\\|e\\|_\\infty\\le\\frac{h^2}{96}\\big(\\|u_{xxxx}\\|_\\infty+\\|u_{yyyy}\\|_\\infty\\big)</span>: second-order convergence, provided that <span class=\"m\">u</span> is smooth enough.</p>\n<div class=\"lab\" data-lab=\"laplace\"></div>\n"
+},
+{
+"t": "Higher order",
+"h": "<p>The nine-point formula with weights <span class=\"m\">\\frac1{6h^2}\\begin{pmatrix}1&amp;4&amp;1\\\\4&amp;-20&amp;4\\\\1&amp;4&amp;1\\end{pmatrix}</span> has error <span class=\"m\">\\frac{h^2}{12}\\nabla^4u+O(h^4)</span>. Since <span class=\"m\">\\nabla^4u=-\\nabla^2f</span> is known, adding <span class=\"m\">\\frac{h^2}{12}\\nabla^2f</span> to the right-hand side gives fourth order on the same small stencil.</p>\n"
+},
+{
+"t": "Boundaries",
+"h": "<p><strong>Neumann edges.</strong> Reflect: a ghost value <span class=\"m\">U_{-1,j}=U_{1,j}</span> for zero flux. If every edge is Neumann, the solution is fixed only up to a constant, and one exists only if the sources balance the boundary flux.</p>\n<p><strong>Curved boundaries.</strong> Where a grid line meets the boundary at distance <span class=\"m\">\\theta h</span> from a node, with <span class=\"m\">0&lt;\\theta&lt;1</span>, use the uneven (Shortley–Weller) formula</p>\n<div class=\"eq\"><span class=\"m d\">u_{xx}\\approx\\frac2{h^2}\\left[\\frac{u_B}{\\theta(1+\\theta)}+\\frac{u_W}{1+\\theta}-\\frac{u_P}\\theta\\right].</span></div>\n<p><strong>Corners.</strong> At a re-entrant corner of angle <span class=\"m\">\\omega&gt;\\pi</span> the gradient is infinite, with <span class=\"m\">u\\sim r^{\\pi/\\omega}</span>. On an L-shaped region the order falls to about <span class=\"m\">\\frac43</span> on a uniform grid. Refine near the corner.</p>\n"
+},
+{
+"t": "Which solver?",
+"h": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Method for <span class=\"m\">N^2</span> unknowns</th>\n<th>Work</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Banded Cholesky</td>\n<td><span class=\"m\">O(N^4)</span></td>\n</tr>\n<tr>\n<td>Jacobi, Gauss–Seidel</td>\n<td><span class=\"m\">O(N^4)</span></td>\n</tr>\n<tr>\n<td>Optimal SOR, plain CG</td>\n<td><span class=\"m\">O(N^3)</span></td>\n</tr>\n<tr>\n<td>Sparse Cholesky, nested dissection</td>\n<td><span class=\"m\">O(N^3)</span></td>\n</tr>\n<tr>\n<td>Fast Fourier solver</td>\n<td><span class=\"m\">O(N^2\\log N)</span></td>\n</tr>\n<tr>\n<td>Multigrid</td>\n<td><span class=\"m\">O(N^2)</span></td>\n</tr>\n</tbody>\n</table></div>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np, scipy.sparse as sp\nfrom scipy.sparse.linalg import spsolve\ndef poisson(N):\n    h = 1/N; x = np.linspace(0, 1, N + 1)[1:-1]; X, Y = np.meshgrid(x, x)\n    T = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(N-1, N-1))/h**2\n    A = sp.csc_matrix(sp.kronsum(T, T))\n    exact = np.sin(np.pi*X)*np.exp(Y)*Y*(1 - Y)\n    f = np.sin(np.pi*X)*np.exp(Y)*(np.pi**2*Y*(1 - Y) + 3*Y + Y**2)\n    return abs(spsolve(A, f.ravel()) - exact.ravel()).max()\nold = None\nfor N in (8, 16, 32, 64, 128):\n    e = poisson(N); print(f&quot;N={N:4d}  max error {e:.3e}&quot;, &quot;&quot; if old is None else f&quot; order {np.log2(old/e):.2f}&quot;); old = e</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">N=   8  max error 1.161e-03 \nN=  16  max error 2.865e-04  order 2.02\nN=  32  max error 7.138e-05  order 2.00\nN=  64  max error 1.784e-05  order 2.00\nN= 128  max error 4.460e-06  order 2.00</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "A heated plate on a coarse grid",
+"q": "<p>A square plate has its top edge at 100 and the other edges at 0. Use a grid with 2 by 2 interior nodes to find the temperatures.</p>\n",
+"a": "<p>Name the nodes: top row <span class=\"m\">u_1,u_2</span> and bottom row <span class=\"m\">u_3,u_4</span>. Averages of four neighbours give</p>\n<div class=\"eq\"><span class=\"m d\">\\begin{aligned}4u_1-u_2-u_3&amp;=100\\\\4u_2-u_1-u_4&amp;=100\\\\4u_3-u_1-u_4&amp;=0\\\\4u_4-u_2-u_3&amp;=0\\end{aligned}</span></div>\n<p>By symmetry <span class=\"m\">u_1=u_2</span> and <span class=\"m\">u_3=u_4</span>, so <span class=\"m\">3u_1-u_3=100</span> and <span class=\"m\">3u_3=u_1</span>. Hence</p>\n<div class=\"eq\"><span class=\"m d\">u_1=u_2=37.5,\\qquad u_3=u_4=12.5.</span></div>\n<p><strong>Check.</strong> Rotating the hot edge through all four sides and adding the solutions must give 100 everywhere. Node 1 receives <span class=\"m\">37.5+37.5+12.5+12.5=100</span>.</p>\n"
+},
+{
+"t": "Torsion of a square bar",
+"q": "<p>Solve <span class=\"m\">-\\nabla^2u=1</span> on the unit square with <span class=\"m\">u=0</span> on the boundary, using <span class=\"m\">h=\\frac12</span> and <span class=\"m\">h=\\frac14</span>. Extrapolate the central value.</p>\n",
+"a": "<p><strong><span class=\"m\">h=\\frac12</span>:</strong> one unknown. <span class=\"m\">\\dfrac{4u}{0.25}=1</span> gives <span class=\"m\">u=0.0625</span>.</p>\n<p><strong><span class=\"m\">h=\\frac14</span>:</strong> nine unknowns, three distinct by symmetry: corner <span class=\"m\">a</span>, edge <span class=\"m\">b</span>, centre <span class=\"m\">c</span>. With <span class=\"m\">h^2=0.0625</span>,</p>\n<div class=\"eq\"><span class=\"m d\">4a-2b=0.0625,\\quad4b-2a-c=0.0625,\\quad4c-4b=0.0625.</span></div>\n<p>From the first and third, <span class=\"m\">a=\\frac{0.0625+2b}4</span> and <span class=\"m\">c=b+0.015625</span>. Substituting into the second gives <span class=\"m\">2b=0.109375</span>, so <span class=\"m\">b=0.054688</span>, <span class=\"m\">c=0.070313</span> and <span class=\"m\">a=0.042969</span>.</p>\n<p><strong>Richardson:</strong> <span class=\"m\">c^*=0.070313+\\dfrac{0.070313-0.0625}3=0.072917</span>.</p>\n<p>The exact value is <span class=\"m\">0.073671</span>. The errors are 15 %, 4.6 % and 1.0 %.</p>\n"
+},
+{
+"t": "A curved boundary",
+"q": "<p>At node <span class=\"m\">P</span>, the east neighbour lies on the boundary at distance <span class=\"m\">0.6h</span> with <span class=\"m\">u_B=50</span>. The other neighbours are <span class=\"m\">u_W=20</span>, <span class=\"m\">u_N=30</span>, <span class=\"m\">u_S=26</span>. Find <span class=\"m\">u_P</span> for Laplace's equation.</p>\n",
+"a": "<p>In <span class=\"m\">x</span>, use the uneven formula with <span class=\"m\">\\theta=0.6</span>:</p>\n<div class=\"eq\"><span class=\"m d\">h^2u_{xx}\\approx2\\left[\\frac{50}{0.6\\cdot1.6}+\\frac{20}{1.6}-\\frac{u_P}{0.6}\\right]=2[52.0833+12.5]-3.3333u_P=129.1667-3.3333u_P.</span></div>\n<p>In <span class=\"m\">y</span>: <span class=\"m\">h^2u_{yy}\\approx30+26-2u_P</span>.</p>\n<p>Setting the sum to zero gives <span class=\"m\">185.1667=5.3333u_P</span>, so <span class=\"m\">u_P=34.719</span>. Treating the boundary as if it were a full <span class=\"m\">h</span> away would give <span class=\"m\">31.5</span>, an error of about 9%.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "For Laplace's equation, the largest interior value of a five-point solution is",
+"o": [
+"always at the centre",
+"never larger than the largest boundary value",
+"unlimited",
+"equal to the average of the corners"
+],
+"c": 1,
+"e": "That is the discrete maximum principle."
+},
+{
+"q": "With zero-flux conditions on every edge, the discrete Poisson matrix is",
+"o": [
+"positive definite",
+"singular",
+"diagonal",
+"unsymmetric"
+],
+"c": 1,
+"e": "Adding a constant changes nothing. Fix one value or the mean."
+},
+{
+"q": "The fastest solver for large grids, in order of work, is",
+"o": [
+"Gauss–Seidel",
+"banded Cholesky",
+"conjugate gradients",
+"multigrid"
+],
+"c": 3,
+"e": "Multigrid does <span class=\"m\">O(1)</span> work per unknown."
+},
+{
+"q": "On an L-shaped domain a uniform-grid code converges with order about 1.3 where 2 was expected. The cause is most likely",
+"o": [
+"a coding error",
+"the singularity at the re-entrant corner",
+"rounding error",
+"the direct solver"
+],
+"c": 1,
+"e": "<span class=\"m\">u\\sim r^{2/3}</span> there, so the fourth derivatives in the error formula do not exist."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "Four neighbours are 10, 20, 30, 60 and <span class=\"m\">f=0</span>. What is the centre value?",
+"n": 30.0,
+"tol": 0.001,
+"show": "30",
+"e": "The average: <span class=\"m\">120/4</span>."
+},
+{
+"q": "<span class=\"m\">-\\nabla^2u=16</span>, <span class=\"m\">h=0.5</span>, one interior node, <span class=\"m\">u=0</span> on the boundary. What is <span class=\"m\">u</span>?",
+"n": 1.0,
+"tol": 0.001,
+"show": "1.00",
+"e": "<span class=\"m\">4u/0.25=16</span> gives <span class=\"m\">u=1</span>."
+},
+{
+"q": "How many nonzeros has the five-point matrix for a <span class=\"m\">10\\times10</span> interior grid?",
+"n": 460.0,
+"tol": 0.001,
+"show": "460",
+"e": "<span class=\"m\">5n^2-4n=500-40=460</span>, since boundary-adjacent nodes lose a neighbour."
+},
+{
+"q": "A grid with <span class=\"m\">h=0.02</span> has error <span class=\"m\">4\\times10^{-4}</span>. What <span class=\"m\">h</span> gives <span class=\"m\">10^{-6}</span> with second order?",
+"n": 0.001,
+"tol": 0.01,
+"show": "0.0010",
+"e": "The error must fall by 400, so <span class=\"m\">h</span> falls by 20."
+}
+]
+}
+]
+}

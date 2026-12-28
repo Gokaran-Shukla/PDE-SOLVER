@@ -1,0 +1,145 @@
+{
+"id": "least-squares",
+"title": "Least squares, QR and the SVD",
+"part": 1,
+"time": 50,
+"goals": [
+"Derive the normal equations",
+"Solve least squares stably with QR",
+"Use the SVD for rank, compression and ill-posed problems",
+"Fit nonlinear models by linearising"
+],
+"books": [
+"bjorck",
+"trefethen-bau",
+"golub",
+"demmel",
+"strang-cse",
+"watkins",
+"nocedal"
+],
+"text": [
+{
+"t": "More equations than unknowns",
+"h": "<p>Fitting a model with <span class=\"m\">n</span> parameters to <span class=\"m\">m&gt;n</span> measurements gives <span class=\"m\">Ax\\approx b</span> with no exact solution. Least squares picks the <span class=\"m\">x</span> that minimises <span class=\"m\">\\|b-Ax\\|_2</span>. Geometrically, <span class=\"m\">Ax</span> is the point of the column space closest to <span class=\"m\">b</span>, so the residual is orthogonal to every column:</p>\n<div class=\"eq\"><span class=\"m d\">A^T(b-Ax)=0\\quad\\Longrightarrow\\quad A^TA\\,x=A^Tb.</span></div>\n<p>These are the <strong>normal equations</strong>. They are quick to form and solve by Cholesky, but <span class=\"m\">\\kappa_2(A^TA)=\\kappa_2(A)^2</span>, so half the digits can vanish before the solve starts.</p>\n<div class=\"lab\" data-lab=\"fit\"></div>\n"
+},
+{
+"t": "QR factorisation",
+"h": "<p>Write <span class=\"m\">A=QR</span>, with orthonormal columns in <span class=\"m\">Q</span> and upper triangular <span class=\"m\">R</span>. Orthogonal matrices preserve length, so</p>\n<div class=\"eq\"><span class=\"m d\">\\|b-Ax\\|^2=\\|Q^Tb-Rx\\|^2+\\text{const}\\quad\\Longrightarrow\\quad Rx=Q^Tb.</span></div>\n<p>There are three ways to get it. Gram–Schmidt orthogonalises column by column; the classical form loses orthogonality, and the modified form is better. <strong>Householder reflections</strong> <span class=\"m\">H=I-2vv^T/v^Tv</span> zero a column below the diagonal in one stroke and are the standard choice, at <span class=\"m\">2mn^2-\\frac23n^3</span> operations. <strong>Givens rotations</strong> zero one entry at a time and suit sparse or updated problems.</p>\n"
+},
+{
+"t": "The singular value decomposition",
+"h": "<p>Every matrix factors as</p>\n<div class=\"eq\"><span class=\"m d\">A=U\\Sigma V^T=\\sum_{i=1}^{r}\\sigma_iu_iv_i^T,\\qquad\\sigma_1\\ge\\sigma_2\\ge\\dots\\ge0.</span></div>\n<p>It answers nearly every question about a matrix. The numerical rank is the number of <span class=\"m\">\\sigma_i</span> above a tolerance. The condition number is <span class=\"m\">\\kappa_2=\\sigma_1/\\sigma_n</span>. The best rank-<span class=\"m\">k</span> approximation keeps the first <span class=\"m\">k</span> terms, with error exactly <span class=\"m\">\\sigma_{k+1}</span> in the 2-norm (Eckart–Young). The minimum-norm least-squares solution is <span class=\"m\">x=\\sum\\frac{u_i^Tb}{\\sigma_i}v_i</span>.</p>\n"
+},
+{
+"t": "Regularisation",
+"h": "<p>Dividing by a tiny <span class=\"m\">\\sigma_i</span> amplifies noise. <strong>Truncated SVD</strong> drops those terms. <strong>Tikhonov regularisation</strong> minimises <span class=\"m\">\\|Ax-b\\|^2+\\lambda^2\\|x\\|^2</span>, which replaces <span class=\"m\">1/\\sigma_i</span> by <span class=\"m\">\\sigma_i/(\\sigma_i^2+\\lambda^2)</span> and damps them smoothly.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nm, n = 100, 15\nt = np.linspace(0, 1, m); A = np.vander(t, n, increasing=True)\nx_true = np.ones(n); b = A @ x_true\nnormal = np.linalg.solve(A.T @ A, A.T @ b)\nQ, R = np.linalg.qr(A); qr = np.linalg.solve(R, Q.T @ b)\nprint(f&quot;cond(A) = {np.linalg.cond(A):.1e}&quot;)\nprint(f&quot;error, normal equations: {np.linalg.norm(normal - x_true):.1e}&quot;)\nprint(f&quot;error, QR:               {np.linalg.norm(qr - x_true):.1e}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">cond(A) = 2.3e+10\nerror, normal equations: 6.9e+00\nerror, QR:               2.2e-06</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Fitting a line",
+"q": "<p>Fit <span class=\"m\">y=c_0+c_1x</span> to <span class=\"m\">(0,1),(1,2.2),(2,2.8),(3,4.1)</span> and report the residual norm.</p>\n",
+"a": "<p>The sums are <span class=\"m\">m=4</span>, <span class=\"m\">\\sum x=6</span>, <span class=\"m\">\\sum x^2=14</span>, <span class=\"m\">\\sum y=10.1</span>, <span class=\"m\">\\sum xy=20.1</span>. The normal equations are</p>\n<div class=\"eq\"><span class=\"m d\">\\begin{pmatrix}4&amp;6\\\\6&amp;14\\end{pmatrix}\\begin{pmatrix}c_0\\\\c_1\\end{pmatrix}=\\begin{pmatrix}10.1\\\\20.1\\end{pmatrix}.</span></div>\n<p>The determinant is <span class=\"m\">56-36=20</span>, so</p>\n<div class=\"eq\"><span class=\"m d\">c_0=\\frac{10.1\\cdot14-6\\cdot20.1}{20}=1.040,\\qquad c_1=\\frac{4\\cdot20.1-6\\cdot10.1}{20}=0.990.</span></div>\n<p>The residuals are <span class=\"m\">(-0.04,\\ 0.17,\\ -0.22,\\ 0.09)</span>. They sum to zero, as they must when the model has a constant term. <span class=\"m\">\\|r\\|=0.2950</span>.</p>\n"
+},
+{
+"t": "Least squares by QR",
+"q": "<p>Solve <span class=\"m\">\\begin{pmatrix}1&amp;1\\\\1&amp;2\\\\1&amp;3\\end{pmatrix}x\\approx\\begin{pmatrix}1\\\\2\\\\2\\end{pmatrix}</span> by Gram–Schmidt QR.</p>\n",
+"a": "<p><strong>Column 1.</strong> <span class=\"m\">r_{11}=\\sqrt3</span> and <span class=\"m\">q_1=\\frac1{\\sqrt3}(1,1,1)</span>.</p>\n<p><strong>Column 2.</strong> <span class=\"m\">r_{12}=q_1^Ta_2=6/\\sqrt3=2\\sqrt3</span>. Subtract: <span class=\"m\">a_2-2(1,1,1)=(-1,0,1)</span>. So <span class=\"m\">r_{22}=\\sqrt2</span> and <span class=\"m\">q_2=\\frac1{\\sqrt2}(-1,0,1)</span>.</p>\n<p><strong>Right-hand side.</strong> <span class=\"m\">q_1^Tb=5/\\sqrt3</span> and <span class=\"m\">q_2^Tb=1/\\sqrt2</span>.</p>\n<p><strong>Back substitution.</strong> <span class=\"m\">x_2=\\dfrac{1/\\sqrt2}{\\sqrt2}=0.5000</span> and <span class=\"m\">x_1=\\dfrac{5/\\sqrt3-2\\sqrt3\\cdot0.5}{\\sqrt3}=0.6667</span>.</p>\n<p>The best line is <span class=\"m\">y=\\frac23+\\frac12t</span>.</p>\n"
+},
+{
+"t": "Singular values by hand",
+"q": "<p>Find the singular values, 2-norm and condition number of <span class=\"m\">A=\\begin{pmatrix}3&amp;0\\\\4&amp;5\\end{pmatrix}</span>.</p>\n",
+"a": "<p><span class=\"m\">A^TA=\\begin{pmatrix}25&amp;20\\\\20&amp;25\\end{pmatrix}</span> has eigenvalues <span class=\"m\">25\\pm20=45,\\,5</span>. So</p>\n<div class=\"eq\"><span class=\"m d\">\\sigma_1=\\sqrt{45}=6.7082,\\quad\\sigma_2=\\sqrt5=2.2361,\\quad\\|A\\|_2=6.7082,\\quad\\kappa_2=\\sqrt{45/5}=3.</span></div>\n<p>Check: <span class=\"m\">\\sigma_1\\sigma_2=15=|\\det A|</span>. The best rank-1 approximation has error <span class=\"m\">\\sigma_2=2.2361</span>.</p>\n"
+},
+{
+"t": "Fitting an exponential decay",
+"q": "<p>Fit <span class=\"m\">y=ae^{-kt}</span> to <span class=\"m\">(0,2.0),(1,1.2),(2,0.75),(3,0.44)</span>.</p>\n",
+"a": "<p>Take logs: <span class=\"m\">\\ln y=\\ln a-kt</span>, which is linear in <span class=\"m\">\\ln a</span> and <span class=\"m\">k</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">t</span></th>\n<th style=\"text-align:right\"><span class=\"m\">y</span></th>\n<th style=\"text-align:right\"><span class=\"m\">\\ln y</span></th>\n<th style=\"text-align:right\">fit</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">2.00</td>\n<td style=\"text-align:right\">0.6931</td>\n<td style=\"text-align:right\">2.001</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">1.20</td>\n<td style=\"text-align:right\">0.1823</td>\n<td style=\"text-align:right\">1.212</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">0.75</td>\n<td style=\"text-align:right\">-0.2877</td>\n<td style=\"text-align:right\">0.734</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">0.44</td>\n<td style=\"text-align:right\">-0.8210</td>\n<td style=\"text-align:right\">0.445</td>\n</tr>\n</tbody>\n</table></div>\n<p>With <span class=\"m\">\\sum t=6</span>, <span class=\"m\">\\sum t^2=14</span>, the slope is <span class=\"m\">-0.5012</span> and the intercept <span class=\"m\">0.6936</span>. So</p>\n<div class=\"eq\"><span class=\"m d\">k=0.5012,\\qquad a=e^{0.6936}=2.0008.</span></div>\n<p>Taking logs weights small <span class=\"m\">y</span> values more heavily than a direct fit does. Use this answer as the starting point for Gauss–Newton when that matters.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Why avoid the normal equations when <span class=\"m\">\\kappa(A)=10^7</span>?",
+"o": [
+"<span class=\"m\">A^TA</span> is not symmetric",
+"<span class=\"m\">\\kappa(A^TA)=10^{14}</span>, which leaves about 2 digits",
+"<span class=\"m\">A^TA</span> is singular",
+"They need more memory"
+],
+"c": 1,
+"e": "Squaring the condition number loses about 14 of 16 digits."
+},
+{
+"q": "At the least-squares solution the residual is orthogonal to",
+"o": [
+"<span class=\"m\">b</span>",
+"<span class=\"m\">x</span>",
+"every column of <span class=\"m\">A</span>",
+"every row of <span class=\"m\">A</span>"
+],
+"c": 2,
+"e": "That is the meaning of <span class=\"m\">A^Tr=0</span>."
+},
+{
+"q": "A matrix has singular values 9, 4, 0.01. The error of its best rank-2 approximation in the 2-norm is",
+"o": [
+"4",
+"9",
+"0.01",
+"0"
+],
+"c": 2,
+"e": "Eckart–Young: the error is the first singular value left out."
+},
+{
+"q": "Increasing <span class=\"m\">\\lambda</span> in Tikhonov regularisation",
+"o": [
+"lowers the residual and raises <span class=\"m\">\\|x\\|</span>",
+"raises the residual and lowers <span class=\"m\">\\|x\\|</span>",
+"lowers both",
+"raises both"
+],
+"c": 1,
+"e": "It gives up some fit in return for a smaller, more stable solution."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "Fit <span class=\"m\">y=cx</span> (no constant) to <span class=\"m\">(1,2),(2,3),(3,7)</span>. What is <span class=\"m\">c</span>?",
+"n": 2.0714286,
+"tol": 0.003,
+"show": "2.0714",
+"e": "<span class=\"m\">c=\\frac{\\sum xy}{\\sum x^2}=\\frac{2+6+21}{14}</span>."
+},
+{
+"q": "<span class=\"m\">\\sigma=2</span> and <span class=\"m\">\\lambda=1</span>. What filter factor <span class=\"m\">\\sigma/(\\sigma^2+\\lambda^2)</span> replaces <span class=\"m\">1/\\sigma</span>?",
+"n": 0.4,
+"tol": 0.005,
+"show": "0.40",
+"e": "<span class=\"m\">2/(4+1)=0.4</span> in place of 0.5."
+},
+{
+"q": "What is <span class=\"m\">r_{11}</span> in the QR factorisation of a matrix whose first column is <span class=\"m\">(2,-1,2)</span>?",
+"n": 3.0,
+"tol": 0.001,
+"show": "3",
+"e": "<span class=\"m\">r_{11}</span> is the length of the first column: <span class=\"m\">\\sqrt{4+1+4}</span>."
+},
+{
+"q": "What is <span class=\"m\">\\kappa_2</span> of <span class=\"m\">\\begin{pmatrix}1&amp;1\\\\0&amp;1\\end{pmatrix}</span>?",
+"n": 2.618034,
+"tol": 0.005,
+"show": "2.6180",
+"e": "<span class=\"m\">A^TA</span> has eigenvalues <span class=\"m\">\\frac{3\\pm\\sqrt5}2</span>, and the square root of their ratio is 2.618, the golden ratio squared."
+}
+]
+}
+]
+}

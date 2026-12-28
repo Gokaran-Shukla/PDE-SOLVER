@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Numerical computation course</title>
+<meta name="claude:search" content="A full university course in numerical computation that runs in the browser. Students read chapters with typeset mathematics, drag sliders in interactive labs, work through solved numerical problems and take quizzes that keep their score. Covers floating point, linear algebra, ODEs, finite differences, finite volumes, CFD, finite elements and spectral methods. White pages with plum and coral contour plots. Also: numerical analysis textbook, scientific computing course.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <button id="menu" aria-expanded="false" aria-controls="side">Chapters</button>
+  <a href="#home" class="brand">Numerical computation</a>
+  <nav><a href="#practice">Mixed practice</a><a href="#books">100 books</a></nav>
+</header>
+<aside id="side" aria-label="Chapters"><label class="find"><span>Search the course</span><input id="find" type="search" autocomplete="off" placeholder="stability, SIMPLE, splines"></label><div id="toc"></div></aside>
+<main id="main" tabindex="-1"><p class="wait">Loading the course…</p></main>
+<div id="tip" role="status" hidden></div>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="labs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

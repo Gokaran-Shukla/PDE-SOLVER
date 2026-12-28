@@ -1,0 +1,144 @@
+{
+"id": "hyperbolic",
+"title": "Finite differences for advection and waves",
+"part": 4,
+"time": 55,
+"goals": [
+"Apply the CFL condition",
+"Compare upwind, Lax–Friedrichs, Lax–Wendroff and leapfrog",
+"Predict smearing and rippling",
+"Solve the wave equation and impose open boundaries"
+],
+"books": [
+"richtmyer",
+"strikwerda",
+"thomas",
+"gustafsson",
+"leveque-fdm",
+"morton",
+"anderson"
+],
+"text": [
+{
+"t": "Transport at finite speed",
+"h": "<p><span class=\"m\">u_t+au_x=0</span> has the exact solution <span class=\"m\">u(x,t)=u_0(x-at)</span>: the profile moves along the <strong>characteristics</strong> <span class=\"m\">x-at=</span> const without changing shape. Any change in shape on the computer is numerical error, which makes this the sharpest test of a scheme.</p>\n"
+},
+{
+"t": "The CFL condition",
+"h": "<p>The exact value at <span class=\"m\">(x_j,t_{n+1})</span> comes from the point <span class=\"m\">x_j-a\\Delta t</span>. A scheme whose stencil does not reach that point cannot converge. For a three-point stencil this requires</p>\n<div class=\"eq\"><span class=\"m d\">|\\nu|=\\left|\\frac{a\\,\\Delta t}{\\Delta x}\\right|\\le1.</span></div>\n<p>The <strong>Courant number</strong> <span class=\"m\">\\nu</span> is how many cells the wave crosses in a step. The condition is necessary, not sufficient: the centred scheme of Chapter 16 satisfies it and still blows up.</p>\n"
+},
+{
+"t": "The classic schemes",
+"h": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Scheme</th>\n<th><span class=\"m\">U_j^{n+1}=</span></th>\n<th>Order</th>\n<th>Leading error</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Upwind (<span class=\"m\">a&gt;0</span>)</td>\n<td><span class=\"m\">U_j-\\nu(U_j-U_{j-1})</span></td>\n<td>1</td>\n<td>Diffusion</td>\n</tr>\n<tr>\n<td>Lax–Friedrichs</td>\n<td><span class=\"m\">\\frac12(U_{j+1}+U_{j-1})-\\frac\\nu2(U_{j+1}-U_{j-1})</span></td>\n<td>1</td>\n<td>Strong diffusion</td>\n</tr>\n<tr>\n<td>Lax–Wendroff</td>\n<td><span class=\"m\">U_j-\\frac\\nu2(U_{j+1}-U_{j-1})+\\frac{\\nu^2}2(U_{j+1}-2U_j+U_{j-1})</span></td>\n<td>2</td>\n<td>Dispersion</td>\n</tr>\n<tr>\n<td>Leapfrog</td>\n<td><span class=\"m\">U_j^{n-1}-\\nu(U_{j+1}-U_{j-1})</span></td>\n<td>2</td>\n<td>Dispersion, no damping</td>\n</tr>\n</tbody>\n</table></div>\n<p><strong>Upwind</strong> looks in the direction the information comes from. For <span class=\"m\">a&lt;0</span> it must use <span class=\"m\">U_{j+1}-U_j</span> instead.</p>\n<p><strong>Lax–Wendroff</strong> starts from <span class=\"m\">u(t+\\Delta t)=u+\\Delta t\\,u_t+\\frac{\\Delta t^2}2u_{tt}</span> and replaces <span class=\"m\">u_t=-au_x</span>, <span class=\"m\">u_{tt}=a^2u_{xx}</span>.</p>\n<div class=\"lab\" data-lab=\"advect\"></div>\n"
+},
+{
+"t": "Reading the errors",
+"h": "<p>For a mode <span class=\"m\">e^{i\\xi x}</span>, <span class=\"m\">|g|</span> measures amplitude error per step and the phase of <span class=\"m\">g</span> measures speed error. Upwind damps short waves heavily. Lax–Wendroff makes them lag, so ripples trail behind a front. <strong>Godunov's theorem</strong> states the dilemma: a linear scheme that creates no new extremes is at most first order. Chapter 21 escapes it with nonlinear limiters.</p>\n"
+},
+{
+"t": "The wave equation",
+"h": "<p>For <span class=\"m\">u_{tt}=c^2u_{xx}</span> the centred scheme is</p>\n<div class=\"eq\"><span class=\"m d\">U_j^{n+1}=2U_j^n-U_j^{n-1}+\\nu^2\\big(U_{j-1}^n-2U_j^n+U_{j+1}^n\\big),\\qquad\\nu=\\frac{c\\Delta t}{\\Delta x}\\le1.</span></div>\n<p>Start it with <span class=\"m\">U_j^1=U_j^0+\\Delta t\\,g_j+\\frac{\\nu^2}2\\delta^2U_j^0</span> for initial velocity <span class=\"m\">g</span>. At <span class=\"m\">\\nu=1</span> in 1D it is <strong>exact</strong>. In <span class=\"m\">d</span> dimensions the limit is <span class=\"m\">\\nu\\le1/\\sqrt d</span>.</p>\n<p><strong>Open boundaries.</strong> Reflecting walls are easy. To let waves leave, impose the one-way equation <span class=\"m\">u_t+cu_x=0</span> at the right edge, or add an absorbing layer (PML) for waves at an angle.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\ndef advect(scheme, N, nu=0.8, T=1.0):\n    x = np.arange(N)/N; u = np.exp(-200*(x - 0.5)**2); steps = round(T*N/nu)\n    for _ in range(steps):\n        L, R = np.roll(u, 1), np.roll(u, -1)\n        u = {&quot;upwind&quot;: u - nu*(u - L),\n             &quot;Lax-Friedrichs&quot;: (L + R)/2 - nu/2*(R - L),\n             &quot;Lax-Wendroff&quot;: u - nu/2*(R - L) + nu**2/2*(R - 2*u + L)}[scheme]\n    return abs(u - np.exp(-200*(x - 0.5)**2)).sum()/N, u.max()\nfor s in (&quot;upwind&quot;, &quot;Lax-Friedrichs&quot;, &quot;Lax-Wendroff&quot;):\n    a, b = advect(s, 200), advect(s, 400)\n    print(f&quot;{s:15s} L1 error {a[0]:.4f} -&gt; {b[0]:.4f}   peak kept {b[1]:.3f}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">upwind          L1 error 0.0204 -&gt; 0.0111   peak kept 0.913\nLax-Friedrichs  L1 error 0.0386 -&gt; 0.0225   peak kept 0.830\nLax-Wendroff    L1 error 0.0023 -&gt; 0.0006   peak kept 1.000</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Moving a step with two schemes",
+"q": "<p>Advect the step <span class=\"m\">(1,1,1,0,0,0,0)</span> with <span class=\"m\">\\nu=0.5</span> for three steps, by upwind and by Lax–Wendroff.</p>\n",
+"a": "<p><strong>Upwind:</strong> <span class=\"m\">U_j^{new}=0.5U_j+0.5U_{j-1}</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">n</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_0</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_1</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_2</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_3</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_4</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_5</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_6</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">0.500</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">0.750</td>\n<td style=\"text-align:right\">0.250</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">0.875</td>\n<td style=\"text-align:right\">0.500</td>\n<td style=\"text-align:right\">0.125</td>\n<td style=\"text-align:right\">0.000</td>\n</tr>\n</tbody>\n</table></div>\n<p><strong>Lax–Wendroff:</strong> <span class=\"m\">U_j^{new}=0.375U_{j-1}+0.75U_j-0.125U_{j+1}</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">n</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_0</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_1</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_2</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_3</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_4</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_5</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_6</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">1.125</td>\n<td style=\"text-align:right\">0.375</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">0.984</td>\n<td style=\"text-align:right\">1.172</td>\n<td style=\"text-align:right\">0.703</td>\n<td style=\"text-align:right\">0.141</td>\n<td style=\"text-align:right\">0.000</td>\n<td style=\"text-align:right\">0.000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">1.000</td>\n<td style=\"text-align:right\">0.967</td>\n<td style=\"text-align:right\">1.160</td>\n<td style=\"text-align:right\">0.949</td>\n<td style=\"text-align:right\">0.369</td>\n<td style=\"text-align:right\">0.053</td>\n<td style=\"text-align:right\">0.000</td>\n</tr>\n</tbody>\n</table></div>\n<p>The front should have moved <span class=\"m\">3\\times0.5=1.5</span> cells. Upwind stays between 0 and 1 but spreads over four cells. Lax–Wendroff is steeper but overshoots to 1.160 behind the front, a value that no physical transport could create.</p>\n"
+},
+{
+"t": "Damping and phase error of one wave",
+"q": "<p>A wave is resolved with 8 points per wavelength. For <span class=\"m\">\\nu=0.5</span>, find the amplitude left after 100 steps and the relative wave speed for both schemes.</p>\n",
+"a": "<p><span class=\"m\">\\theta=2\\pi/8=\\pi/4</span>. The exact factor per step is <span class=\"m\">e^{-i\\nu\\theta}</span>.</p>\n<p><strong>Upwind:</strong> <span class=\"m\">g=1-0.5(1-e^{-i\\theta})</span>. <span class=\"m\">|g|=0.92388</span>, so after 100 steps <span class=\"m\">|g|^{100}=3.6e-04</span>.</p>\n<p><strong>Lax–Wendroff:</strong> <span class=\"m\">g=1-0.5i\\sin\\theta-0.25(1-\\cos\\theta)</span>. <span class=\"m\">|g|=0.99192</span>, so <span class=\"m\">|g|^{100}=0.445</span>.</p>\n<p>Relative speeds, <span class=\"m\">-\\arg g/(\\nu\\theta)</span>: upwind 1.000, Lax–Wendroff 0.928.</p>\n<p>Upwind has erased the wave. Lax–Wendroff keeps 44% of it but it runs about 7% slow, so after 100 steps (6.25 wavelengths) it is almost half a wavelength behind. Use 20 or more points per wavelength for wave problems.</p>\n"
+},
+{
+"t": "A plucked string at the magic step",
+"q": "<p>Solve <span class=\"m\">u_{tt}=u_{xx}</span> with <span class=\"m\">\\nu=1</span>, a unit displacement at the middle of five nodes, zero initial velocity and fixed ends. Take two steps.</p>\n",
+"a": "<p><strong>First step:</strong> <span class=\"m\">U^1=U^0+\\frac12\\delta^2U^0</span>. In the middle <span class=\"m\">1+\\frac12(-2)=0</span>; next to it <span class=\"m\">\\frac12</span>. So <span class=\"m\">U^1=(0, 0.5, 0, 0.5, 0)</span>.</p>\n<p><strong>Second step:</strong> with <span class=\"m\">\\nu=1</span>, <span class=\"m\">U_j^2=U_{j-1}^1+U_{j+1}^1-U_j^0</span>. In the middle <span class=\"m\">0.5+0.5-1=0</span>; next to it <span class=\"m\">0+0-0=0</span>. So <span class=\"m\">U^2=(0, 0, 0, 0, 0)</span>.</p>\n<p>The pulse has split into two halves moving at speed 1, exactly as d'Alembert's solution <span class=\"m\">\\frac12[f(x-t)+f(x+t)]</span> says. At step 2 both halves meet the fixed ends, where the displacement must be zero, and they return inverted.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "The CFL condition says that",
+"o": [
+"<span class=\"m\">\\Delta t</span> must be less than <span class=\"m\">\\Delta x^2</span>",
+"the stencil must reach the point the exact solution comes from",
+"the scheme must be implicit",
+"the wave must be resolved by 8 points"
+],
+"c": 1,
+"e": "The numerical domain of dependence must contain the physical one."
+},
+{
+"q": "For <span class=\"m\">a&lt;0</span>, the stable upwind difference uses",
+"o": [
+"<span class=\"m\">U_j-U_{j-1}</span>",
+"<span class=\"m\">U_{j+1}-U_j</span>",
+"<span class=\"m\">U_{j+1}-U_{j-1}</span>",
+"<span class=\"m\">U_{j-1}-U_{j+1}</span>"
+],
+"c": 1,
+"e": "Information arrives from the right, so look right."
+},
+{
+"q": "Godunov's theorem says a linear monotone scheme is at most",
+"o": [
+"first order",
+"second order",
+"third order",
+"exact"
+],
+"c": 0,
+"e": "To get higher order without new extremes, the scheme must be nonlinear."
+},
+{
+"q": "Ripples behind a front in a Lax–Wendroff solution come from",
+"o": [
+"instability",
+"rounding",
+"short waves travelling too slowly",
+"the boundary condition"
+],
+"c": 2,
+"e": "Dispersion error separates the wavelengths in the front."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "Sound at 340 m/s on a 1 cm grid. What is the largest <span class=\"m\">\\Delta t</span> for <span class=\"m\">\\nu=1</span>, in microseconds?",
+"n": 29.411765,
+"tol": 0.005,
+"show": "29.41",
+"e": "<span class=\"m\">\\Delta t=0.01/340=29.4</span> µs."
+},
+{
+"q": "Upwind, <span class=\"m\">\\nu=0.4</span>, <span class=\"m\">U_j=2,\\ U_{j-1}=5</span>. What is the new <span class=\"m\">U_j</span>?",
+"n": 3.2,
+"tol": 0.001,
+"show": "3.20",
+"e": "<span class=\"m\">2-0.4(2-5)=3.2</span>."
+},
+{
+"q": "Lax–Friedrichs, <span class=\"m\">\\nu=0.5</span>, <span class=\"m\">U_{j-1}=4,\\ U_{j+1}=0</span>. What is the new <span class=\"m\">U_j</span>?",
+"n": 3.0,
+"tol": 0.001,
+"show": "3.00",
+"e": "<span class=\"m\">\\frac12(4)-0.25(0-4)=3</span>."
+},
+{
+"q": "In a 2D wave code with <span class=\"m\">c=2</span> and <span class=\"m\">h=0.1</span>, what is the largest stable <span class=\"m\">\\Delta t</span>?",
+"n": 0.035355339,
+"tol": 0.005,
+"show": "0.03536",
+"e": "<span class=\"m\">\\Delta t\\le\\frac h{c\\sqrt2}=0.03536</span>."
+}
+]
+}
+]
+}

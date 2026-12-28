@@ -1,0 +1,153 @@
+{
+"id": "bvp",
+"title": "Boundary value problems",
+"part": 3,
+"time": 45,
+"goals": [
+"Solve a BVP by shooting",
+"Set up a finite difference system",
+"Prove convergence from consistency and stability",
+"Handle Neumann and nonlinear boundary problems"
+],
+"books": [
+"ascher-bvp",
+"leveque-fdm",
+"stoer",
+"burden",
+"iserles",
+"ascher-petzold",
+"kincaid"
+],
+"text": [
+{
+"t": "Conditions at both ends",
+"h": "<div class=\"eq\"><span class=\"m d\">y&#x27;&#x27;=f(x,y,y&#x27;),\\qquad y(a)=\\alpha,\\quad y(b)=\\beta.</span></div>\n<p>Steady heat conduction, beam deflection and diffusion with reaction look like this. Unlike initial value problems, a BVP may have no solution, one, or many. For example, <span class=\"m\">y&#x27;&#x27;=-y</span> with <span class=\"m\">y(0)=0</span>, <span class=\"m\">y(\\pi)=0</span> has infinitely many.</p>\n"
+},
+{
+"t": "Shooting",
+"h": "<p>Guess the missing slope <span class=\"m\">s=y&#x27;(a)</span>, integrate to <span class=\"m\">x=b</span>, and adjust <span class=\"m\">s</span> until the target is hit. That is a scalar root-finding problem <span class=\"m\">\\phi(s)=y(b;s)-\\beta=0</span>, solved by the secant method. For a linear equation <span class=\"m\">\\phi</span> is linear in <span class=\"m\">s</span>, so two shots and one interpolation finish the job.</p>\n<p>Shooting fails when the initial value problem is unstable. For <span class=\"m\">y&#x27;&#x27;=100y</span> any error in <span class=\"m\">s</span> grows like <span class=\"m\">e^{10x}</span>. <strong>Multiple shooting</strong> splits the interval and matches the pieces.</p>\n<div class=\"lab\" data-lab=\"shoot\"></div>\n"
+},
+{
+"t": "Finite differences",
+"h": "<p>Lay a grid <span class=\"m\">x_i=a+ih</span> and replace derivatives by differences. For <span class=\"m\">-y&#x27;&#x27;+q(x)y=g(x)</span>:</p>\n<div class=\"eq\"><span class=\"m d\">\\frac{-y_{i-1}+2y_i-y_{i+1}}{h^2}+q_iy_i=g_i,\\qquad i=1,\\dots,n-1.</span></div>\n<p>Every unknown is solved at once from a tridiagonal system in <span class=\"m\">O(n)</span> operations. No growth of errors along <span class=\"m\">x</span> can occur, because nothing is marched.</p>\n"
+},
+{
+"t": "Why it converges",
+"h": "<p>Insert the exact solution into the scheme. What is left over is the <strong>truncation error</strong>, <span class=\"m\">\\tau_i=-\\frac{h^2}{12}y^{(4)}+O(h^4)</span>. The error <span class=\"m\">e</span> satisfies <span class=\"m\">A_he=\\tau</span> (up to sign), so</p>\n<div class=\"eq\"><span class=\"m d\">\\|e\\|\\le\\|A_h^{-1}\\|\\,\\|\\tau\\|.</span></div>\n<p><strong>Stability</strong> means that <span class=\"m\">\\|A_h^{-1}\\|</span> stays bounded as <span class=\"m\">h\\to0</span>. For <span class=\"m\">q\\ge0</span> on <span class=\"m\">[0,1]</span> the bound is <span class=\"m\">\\frac18</span> in the maximum norm. So consistency plus stability gives convergence, here <span class=\"m\">O(h^2)</span>. This argument is the template for the whole theory of finite differences.</p>\n"
+},
+{
+"t": "Boundary conditions with derivatives",
+"h": "<p>For <span class=\"m\">y&#x27;(a)=\\gamma</span>, a first-order one-sided difference spoils the accuracy everywhere. Use a <strong>ghost point</strong> instead: write <span class=\"m\">\\frac{y_1-y_{-1}}{2h}=\\gamma</span>, eliminate <span class=\"m\">y_{-1}</span> with the difference equation at <span class=\"m\">x_0</span>, and second order survives.</p>\n"
+},
+{
+"t": "Nonlinear problems",
+"h": "<p>The difference equations become a nonlinear system. Newton's method gives a tridiagonal linear solve at each step.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nfrom scipy.linalg import solve_banded\ndef bratu(lam, n=200):                       # y&#x27;&#x27; + lam*exp(y) = 0, y(0)=y(1)=0\n    h = 1/n; y = np.zeros(n + 1)\n    for k in range(20):\n        F = (y[:-2] - 2*y[1:-1] + y[2:])/h**2 + lam*np.exp(y[1:-1])\n        ab = np.ones((3, n - 1))/h**2\n        ab[1] = -2/h**2 + lam*np.exp(y[1:-1])\n        d = solve_banded((1, 1), ab, -F); y[1:-1] += d\n        if abs(d).max() &lt; 1e-12: return y, k + 1\nfor n in (50, 100, 200):\n    y, k = bratu(1.0, n); print(f&quot;n = {n}: y(0.5) = {y[n//2]:.8f} in {k} Newton steps&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">n = 50: y(0.5) = 0.14054491 in 4 Newton steps\nn = 100: y(0.5) = 0.14054064 in 4 Newton steps\nn = 200: y(0.5) = 0.14053957 in 4 Newton steps</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Linear shooting in two shots",
+"q": "<p>Solve <span class=\"m\">y&#x27;&#x27;=y</span>, <span class=\"m\">y(0)=0</span>, <span class=\"m\">y(1)=2</span> by shooting with trial slopes <span class=\"m\">s=1</span> and <span class=\"m\">s=2</span>.</p>\n",
+"a": "<p>The solution with slope <span class=\"m\">s</span> is <span class=\"m\">y=s\\sinh x</span>, so the two shots land at <span class=\"m\">y(1)=\\sinh1=1.17520</span> and 2.35040.</p>\n<p><span class=\"m\">\\phi(s)=y(1;s)-2</span> is linear. Interpolate to zero:</p>\n<div class=\"eq\"><span class=\"m d\">s=1+(2-1)\\frac{2-1.17520}{2.35040-1.17520}=1.70184.</span></div>\n<p>Solution: <span class=\"m\">y=1.70184\\sinh x</span>, and <span class=\"m\">y(0.5)=0.88682</span>.</p>\n"
+},
+{
+"t": "Nonlinear shooting",
+"q": "<p>Solve <span class=\"m\">y&#x27;&#x27;=\\frac32y^2</span>, <span class=\"m\">y(0)=4</span>, <span class=\"m\">y(1)=1</span>, starting the secant method from <span class=\"m\">s=-5</span> and <span class=\"m\">s=-10</span>. One exact solution is <span class=\"m\">y=4/(1+x)^2</span>.</p>\n",
+"a": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\">Shot</th>\n<th style=\"text-align:right\"><span class=\"m\">s</span></th>\n<th style=\"text-align:right\"><span class=\"m\">y(1;s)-1</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">-5.000000</td>\n<td style=\"text-align:right\">1.11e+01</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">-10.000000</td>\n<td style=\"text-align:right\">-3.40e+00</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">-8.823925</td>\n<td style=\"text-align:right\">-1.65e+00</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">-7.709186</td>\n<td style=\"text-align:right\">6.89e-01</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">-8.036914</td>\n<td style=\"text-align:right\">-8.33e-02</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\">-8.001589</td>\n<td style=\"text-align:right\">-3.60e-03</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">6</td>\n<td style=\"text-align:right\">-7.999991</td>\n<td style=\"text-align:right\">2.00e-05</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">7</td>\n<td style=\"text-align:right\">-8.000000</td>\n<td style=\"text-align:right\">-4.77e-09</td>\n</tr>\n</tbody>\n</table></div>\n<p>The iteration converges to <span class=\"m\">s=-8</span>, which matches the exact solution, since <span class=\"m\">y&#x27;(0)=-8</span>. This problem has a second solution with <span class=\"m\">s\\approx-35.86</span>. Which one you find depends on the starting guesses, a typical feature of nonlinear BVPs.</p>\n"
+},
+{
+"t": "Finite differences by hand",
+"q": "<p>Solve <span class=\"m\">-y&#x27;&#x27;+y=x</span>, <span class=\"m\">y(0)=y(1)=0</span> with <span class=\"m\">h=\\frac14</span>, then check the order.</p>\n",
+"a": "<p>With <span class=\"m\">1/h^2=16</span>, each equation reads <span class=\"m\">-16y_{i-1}+33y_i-16y_{i+1}=x_i</span>:</p>\n<div class=\"eq\"><span class=\"m d\">\\begin{pmatrix}33&amp;-16&amp;0\\\\-16&amp;33&amp;-16\\\\0&amp;-16&amp;33\\end{pmatrix}\\begin{pmatrix}y_1\\\\y_2\\\\y_3\\end{pmatrix}=\\begin{pmatrix}0.25\\\\0.50\\\\0.75\\end{pmatrix}.</span></div>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">x</span></th>\n<th style=\"text-align:right\">Computed</th>\n<th style=\"text-align:right\">Exact <span class=\"m\">x-\\frac{\\sinh x}{\\sinh1}</span></th>\n<th style=\"text-align:right\">Error</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0.25</td>\n<td style=\"text-align:right\">0.034885</td>\n<td style=\"text-align:right\">0.035048</td>\n<td style=\"text-align:right\">1.6e-04</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.50</td>\n<td style=\"text-align:right\">0.056326</td>\n<td style=\"text-align:right\">0.056591</td>\n<td style=\"text-align:right\">2.6e-04</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.75</td>\n<td style=\"text-align:right\">0.050037</td>\n<td style=\"text-align:right\">0.050276</td>\n<td style=\"text-align:right\">2.4e-04</td>\n</tr>\n</tbody>\n</table></div>\n<p>Refining:</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">n</span></th>\n<th style=\"text-align:right\">Max error</th>\n<th style=\"text-align:right\">Ratio</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">2.65e-04</td>\n<td style=\"text-align:right\"></td>\n</tr>\n<tr>\n<td style=\"text-align:right\">8</td>\n<td style=\"text-align:right\">6.86e-05</td>\n<td style=\"text-align:right\">3.86</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">16</td>\n<td style=\"text-align:right\">1.72e-05</td>\n<td style=\"text-align:right\">3.99</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">32</td>\n<td style=\"text-align:right\">4.32e-06</td>\n<td style=\"text-align:right\">3.98</td>\n</tr>\n</tbody>\n</table></div>\n<p>The ratios near 4 confirm second order.</p>\n"
+},
+{
+"t": "A flux boundary condition",
+"q": "<p>Solve <span class=\"m\">y&#x27;&#x27;=-2</span> with <span class=\"m\">y&#x27;(0)=0</span>, <span class=\"m\">y(1)=0</span> on a grid with <span class=\"m\">h=\\frac12</span>, using a ghost point.</p>\n",
+"a": "<p>At <span class=\"m\">x_0</span>: <span class=\"m\">\\dfrac{y_{-1}-2y_0+y_1}{h^2}=-2</span>, and the ghost condition gives <span class=\"m\">y_{-1}=y_1</span>. So</p>\n<div class=\"eq\"><span class=\"m d\">2y_1-2y_0=-2h^2=-0.5\\ \\Rightarrow\\ y_0=y_1+0.25.</span></div>\n<p>At <span class=\"m\">x_1</span>: <span class=\"m\">y_0-2y_1+0=-0.5</span>. Substituting, <span class=\"m\">-y_1+0.25=-0.5</span>, so <span class=\"m\">y_1=0.75</span> and <span class=\"m\">y_0=1</span>.</p>\n<p>The exact solution is <span class=\"m\">y=1-x^2</span>, with <span class=\"m\">y(0)=1</span> and <span class=\"m\">y(0.5)=0.75</span>. The scheme is exact here, because second differences are exact for quadratics.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "For a linear BVP, shooting needs",
+"o": [
+"one shot",
+"two shots and an interpolation",
+"a full Newton iteration",
+"infinitely many shots"
+],
+"c": 1,
+"e": "The end value depends linearly on the unknown slope."
+},
+{
+"q": "Consistency plus stability gives",
+"o": [
+"symmetry",
+"conservation",
+"convergence",
+"efficiency"
+],
+"c": 2,
+"e": "<span class=\"m\">e=A_h^{-1}\\tau</span>, so bounded inverses and vanishing truncation error force <span class=\"m\">e\\to0</span>."
+},
+{
+"q": "Simple shooting on <span class=\"m\">y&#x27;&#x27;=400y</span> over <span class=\"m\">[0,1]</span> is unreliable because",
+"o": [
+"the problem has no solution",
+"slope errors are amplified by about <span class=\"m\">e^{20}</span>",
+"the equation is nonlinear",
+"the secant method cannot be used"
+],
+"c": 1,
+"e": "<span class=\"m\">e^{20}\\approx5\\times10^8</span>, so most of the digits are lost. Finite differences have no such trouble."
+},
+{
+"q": "A first-order difference for <span class=\"m\">y&#x27;(a)</span> combined with a second-order interior scheme gives overall",
+"o": [
+"second order",
+"first order",
+"order 1.5",
+"no convergence"
+],
+"c": 1,
+"e": "The boundary error spreads through the whole solution."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "Solve <span class=\"m\">-y&#x27;&#x27;=8,\\ y(0)=y(1)=0</span> with <span class=\"m\">h=\\frac12</span>. What is <span class=\"m\">y(0.5)</span>?",
+"n": 1.0,
+"tol": 0.001,
+"show": "1.00",
+"e": "<span class=\"m\">2y_1/h^2=8</span>, so <span class=\"m\">8y_1=8</span>. Exact, since the solution <span class=\"m\">4x(1-x)</span> is quadratic."
+},
+{
+"q": "Trial slopes 1 and 3 give end values 2 and 8. Which slope gives an end value of 5 in a linear problem?",
+"n": 2.0,
+"tol": 0.001,
+"show": "2.0",
+"e": "Linear interpolation: <span class=\"m\">1+2\\cdot\\frac{5-2}{8-2}=2</span>."
+},
+{
+"q": "Max errors are 0.0080 at <span class=\"m\">n=10</span> and 0.0020 at <span class=\"m\">n=20</span>. Predict the error at <span class=\"m\">n=80</span>, in units of <span class=\"m\">10^{-3}</span>.",
+"n": 0.125,
+"tol": 0.01,
+"show": "0.125",
+"e": "Second order: two more halvings divide 0.0020 by 16."
+},
+{
+"q": "A rod has <span class=\"m\">T(0)=100</span>, <span class=\"m\">T(1)=20</span> and no source. With <span class=\"m\">h=0.25</span>, what is <span class=\"m\">T</span> at <span class=\"m\">x=0.75</span>?",
+"n": 40.0,
+"tol": 0.001,
+"show": "40",
+"e": "The discrete solution of <span class=\"m\">T&#x27;&#x27;=0</span> is the straight line."
+}
+]
+}
+]
+}

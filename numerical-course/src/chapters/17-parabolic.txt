@@ -1,0 +1,128 @@
+id: parabolic
+title: Finite differences for heat and diffusion
+part: 4
+time: 60
+goals: Solve the heat equation by FTCS, BTCS and Crank–Nicolson | Respect the diffusion limit | Split 2D problems with ADI | Impose flux and convection boundaries
+books: smith morton strikwerda leveque-fdm tannehill hundsdorfer chapra
+===text
+## The heat equation
+$$u_t=\alpha u_{xx}+q,\qquad 0<x<L.$$
+Here $\alpha=k/(\rho c)$ is the thermal diffusivity. The time for heat to cross a length $L$ is about $L^2/\alpha$. That square governs both the physics and the numerical cost.
+
+## The theta family
+Weight the space difference between old and new time levels:
+$$U_j^{n+1}-U_j^n=r\big[(1-\theta)\,\delta^2U_j^n+\theta\,\delta^2U_j^{n+1}\big],\quad r=\frac{\alpha\Delta t}{\Delta x^2},\quad\delta^2U_j=U_{j-1}-2U_j+U_{j+1}.$$
+
+| $\theta$ | Name | Error | Stability | Work per step |
+|---|---|---|---|---|
+| 0 | FTCS (explicit) | $O(\Delta t+\Delta x^2)$ | $r\le\frac12$ | One formula per point |
+| 1 | BTCS (implicit) | $O(\Delta t+\Delta x^2)$ | always, damps ripples | Tridiagonal solve |
+| $\frac12$ | Crank–Nicolson | $O(\Delta t^2+\Delta x^2)$ | always, may ripple | Tridiagonal solve |
+
+For FTCS, write $U_j^{n+1}=rU_{j-1}+(1-2r)U_j+rU_{j+1}$. When $r\le\frac12$ this is a weighted average with positive weights, so the solution can never exceed its initial and boundary extremes. That discrete **maximum principle** is what the exact equation obeys too.
+
+{{lab:heat}}
+
+## The price of explicit steps
+Halving $\Delta x$ forces $\Delta t$ down by 4. In 3D with $N$ points a side, the total explicit work grows like $N^5$. Implicit methods allow $\Delta t\sim\Delta x$, so the total grows like $N^4$ if each solve costs $O(N^3)$, as multigrid achieves.
+
+## Two and three dimensions
+Explicit 2D needs $\alpha\Delta t\left(\frac1{\Delta x^2}+\frac1{\Delta y^2}\right)\le\frac12$. Fully implicit 2D needs a large sparse solve. **ADI** (Peaceman–Rachford) replaces it with tridiagonal solves along rows, then along columns:
+$$\big(1-\tfrac{r}2\delta_x^2\big)U^*=\big(1+\tfrac r2\delta_y^2\big)U^n,\qquad\big(1-\tfrac r2\delta_y^2\big)U^{n+1}=\big(1+\tfrac r2\delta_x^2\big)U^*.$$
+It is unconditionally stable and second order in 2D, at $O(1)$ work per point.
+
+## Boundary conditions
+- **Fixed temperature (Dirichlet):** set the value.
+- **Fixed flux (Neumann):** $-k\,u_x=q''$. Use a ghost point, which gives $U_0^{n+1}=U_0+2r(U_1-U_0)+2r\,\Delta x\,q''/k$ in the explicit scheme.
+- **Convection (Robin):** $-k\,u_x=h(u_\infty-u)$. The same formula applies with $q''=h(u_\infty-U_0)$, and stability tightens to $r(1+\mathrm{Bi})\le\frac12$, with $\mathrm{Bi}=h\Delta x/k$.
+
+```python
+import numpy as np
+from scipy.linalg import solve_banded
+def heat(theta, n, dt, T=0.1):
+    x = np.linspace(0, 1, n + 1); u = np.sin(np.pi*x); r = dt*n*n
+    ab = np.zeros((3, n - 1)); ab[0] = ab[2] = -theta*r; ab[1] = 1 + 2*theta*r
+    for _ in range(round(T/dt)):
+        rhs = u[1:-1] + (1 - theta)*r*(u[:-2] - 2*u[1:-1] + u[2:])
+        u[1:-1] = solve_banded((1, 1), ab, rhs)
+    return abs(u - np.exp(-np.pi**2*T)*np.sin(np.pi*x)).max()
+for th, name in ((0, "FTCS"), (1, "BTCS"), (0.5, "Crank-Nicolson")):
+    for n, dt in ((10, 0.005), (20, 0.005 if th else 0.00125)):
+        print(f"{name:15s} n={n:3d} dt={dt:<8g} error {heat(th, n, dt):.2e}")
+```
+===py
+import math
+u=np.array([0,100,100,100,0.]);F=[(0,*u)]
+u=np.array([0.,100,100,100,0]);r=.4
+for i in range(1,5): u[1:-1]=u[1:-1]+r*(u[:-2]-2*u[1:-1]+u[2:]);F.append((i*10,*u))
+s=np.array([0,0,1.,0,0]);W=[(0,*s)]
+for i in range(1,5): s=s.copy();s[1:-1]=s[1:-1]+.75*(s[:-2]-2*s[1:-1]+s[2:]);W.append((i,*s))
+A=np.diag([4.]*3)+np.diag([-1.]*2,1)+np.diag([-1.]*2,-1)
+u1=np.array([1.,2.,1.]);B1=np.array([2.,2.,2.])
+c0=np.array([math.sin(math.pi*.25*j) for j in(1,2,3)]);rhs=np.array([c0[1],c0[0]+c0[2],c0[1]]);c1=np.linalg.solve(A,rhs)
+===problem Explicit steps by hand
+A 4 cm rod at 100 °C has both ends suddenly held at 0 °C. Take $\Delta x=1$ cm, $\alpha=0.04$ cm²/s and $\Delta t=10$ s. March 40 s with FTCS.
+---
+$r=\dfrac{\alpha\Delta t}{\Delta x^2}=\dfrac{0.04\times10}{1}=0.4\le0.5$, so the scheme is stable.
+
+The update is $U_j^{new}=0.4U_{j-1}+0.2U_j+0.4U_{j+1}$. At $t=10$ s: $U_1=0.4(0)+0.2(100)+0.4(100)=60$ and $U_2=100$.
+
+«tab(['$t$ (s)','$x=0$','1 cm','2 cm','3 cm','4 cm'],F,['d']+['.2f']*5)»
+
+Symmetry about the middle is kept, and no value leaves the range 0 to 100, as the maximum principle requires.
+===problem What instability looks like
+Repeat with $r=0.75$ from a single unit spike in the middle.
+---
+Now $U_j^{new}=0.75U_{j-1}-0.5U_j+0.75U_{j+1}$. The middle weight is negative.
+
+«tab(['Step','$x_0$','$x_1$','$x_2$','$x_3$','$x_4$'],W,['d']+['.4f']*5)»
+
+Values turn negative and alternate in sign: negative temperatures out of positive data. On this grid the highest mode is multiplied each step by $1-4r\sin^2\frac{3\pi}8=«1-3*math.sin(3*math.pi/8)**2::.4f»$, so it grows by 56% a step. Taking $\Delta t$ smaller by a third cures it completely.
+===problem One Crank–Nicolson step
+Solve $u_t=u_{xx}$, $u(0)=u(1)=0$, $u(x,0)=\sin\pi x$ with $\Delta x=0.25$ and $\Delta t=0.0625$. Take one step and compare with the exact solution.
+---
+$r=0.0625/0.0625=1$. With $r=1$ the scheme becomes
+$$-U_{j-1}^{n+1}+4U_j^{n+1}-U_{j+1}^{n+1}=U_{j-1}^n+U_{j+1}^n.$$
+Initial values are $(«c0[0]::.5f»,\,1,\,«c0[2]::.5f»)$, so the right-hand side is $(1,\,«rhs[1]::.5f»,\,1)$.
+
+By symmetry $U_1=U_3$: $4U_1-U_2=1$ and $-2U_1+4U_2=1.41421$. Solving, $U_1=«c1[0]::.5f»$ and $U_2=«c1[1]::.5f»$.
+
+The exact middle value is $e^{-\pi^2(0.0625)}=«math.exp(-math.pi**2*.0625)::.5f»$, so the error is «100*(c1[1]/math.exp(-math.pi**2*.0625)-1)::.1f» %. An explicit step this large would be unstable, since $r=1>\frac12$.
+===quiz Concepts
+Q You halve $\Delta x$ in a 1D FTCS code running at its stability limit. Total work rises by
+- 2
+- 4
++ 8
+- 16
+E Twice as many points and four times as many steps.
+Q After a sudden change in boundary temperature, Crank–Nicolson with large $r$ often shows
+- blow-up
++ decaying ripples near the boundary
+- too much smoothing
+- the exact solution
+E Its factor tends to $-1$ for the highest modes. A few initial backward Euler steps cure it.
+Q ADI is popular because
+- it is explicit
++ it turns a 2D implicit step into tridiagonal solves
+- it has no time error
+- it works only on triangles
+E Rows, then columns, each at $O(1)$ cost per point.
+Q BTCS with a very large time step gives
+- a solution that oscillates
+- an accurate transient
++ a smooth solution close to the steady state
+- a singular matrix
+E Backward Euler is L-stable, so the step jumps towards steady state. The transient is not accurate.
+===quiz Calculations
+Q $\alpha=10^{-5}$ m²/s, $\Delta x=2$ mm. What is the largest stable FTCS step in seconds?
+= .2 ; .001 ; .2f
+E $\Delta t=\frac{\Delta x^2}{2\alpha}=\frac{4\times10^{-6}}{2\times10^{-5}}=0.2$ s.
+Q With $r=0.25$ and neighbours 20, 60, 40, what is the new middle value?
+= 45 ; .001 ; .1f
+E $0.25(20)+0.5(60)+0.25(40)=45$.
+Q In 3D with equal spacing $h=1$ cm and $\alpha=1$ cm²/s, what is the largest FTCS step in seconds?
+= 1/6 ; .005 ; .4f
+E $\alpha\Delta t\cdot\frac3{h^2}\le\frac12$ gives $\Delta t=\frac16$.
+Q One BTCS step with a single interior node, $u=50$, both ends at 0, $r=2$. What is the new value?
+= 10 ; .001 ; .1f
+E $(1+2r)U=50$, so $U=50/5=10$.

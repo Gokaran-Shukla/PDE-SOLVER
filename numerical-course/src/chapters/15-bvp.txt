@@ -1,0 +1,132 @@
+id: bvp
+title: Boundary value problems
+part: 3
+time: 45
+goals: Solve a BVP by shooting | Set up a finite difference system | Prove convergence from consistency and stability | Handle Neumann and nonlinear boundary problems
+books: ascher-bvp leveque-fdm stoer burden iserles ascher-petzold kincaid
+===text
+## Conditions at both ends
+$$y''=f(x,y,y'),\qquad y(a)=\alpha,\quad y(b)=\beta.$$
+Steady heat conduction, beam deflection and diffusion with reaction look like this. Unlike initial value problems, a BVP may have no solution, one, or many. For example, $y''=-y$ with $y(0)=0$, $y(\pi)=0$ has infinitely many.
+
+## Shooting
+Guess the missing slope $s=y'(a)$, integrate to $x=b$, and adjust $s$ until the target is hit. That is a scalar root-finding problem $\phi(s)=y(b;s)-\beta=0$, solved by the secant method. For a linear equation $\phi$ is linear in $s$, so two shots and one interpolation finish the job.
+
+Shooting fails when the initial value problem is unstable. For $y''=100y$ any error in $s$ grows like $e^{10x}$. **Multiple shooting** splits the interval and matches the pieces.
+
+{{lab:shoot}}
+
+## Finite differences
+Lay a grid $x_i=a+ih$ and replace derivatives by differences. For $-y''+q(x)y=g(x)$:
+$$\frac{-y_{i-1}+2y_i-y_{i+1}}{h^2}+q_iy_i=g_i,\qquad i=1,\dots,n-1.$$
+Every unknown is solved at once from a tridiagonal system in $O(n)$ operations. No growth of errors along $x$ can occur, because nothing is marched.
+
+## Why it converges
+Insert the exact solution into the scheme. What is left over is the **truncation error**, $\tau_i=-\frac{h^2}{12}y^{(4)}+O(h^4)$. The error $e$ satisfies $A_he=\tau$ (up to sign), so
+$$\|e\|\le\|A_h^{-1}\|\,\|\tau\|.$$
+**Stability** means that $\|A_h^{-1}\|$ stays bounded as $h\to0$. For $q\ge0$ on $[0,1]$ the bound is $\frac18$ in the maximum norm. So consistency plus stability gives convergence, here $O(h^2)$. This argument is the template for the whole theory of finite differences.
+
+## Boundary conditions with derivatives
+For $y'(a)=\gamma$, a first-order one-sided difference spoils the accuracy everywhere. Use a **ghost point** instead: write $\frac{y_1-y_{-1}}{2h}=\gamma$, eliminate $y_{-1}$ with the difference equation at $x_0$, and second order survives.
+
+## Nonlinear problems
+The difference equations become a nonlinear system. Newton's method gives a tridiagonal linear solve at each step.
+
+```python
+import numpy as np
+from scipy.linalg import solve_banded
+def bratu(lam, n=200):                       # y'' + lam*exp(y) = 0, y(0)=y(1)=0
+    h = 1/n; y = np.zeros(n + 1)
+    for k in range(20):
+        F = (y[:-2] - 2*y[1:-1] + y[2:])/h**2 + lam*np.exp(y[1:-1])
+        ab = np.ones((3, n - 1))/h**2
+        ab[1] = -2/h**2 + lam*np.exp(y[1:-1])
+        d = solve_banded((1, 1), ab, -F); y[1:-1] += d
+        if abs(d).max() < 1e-12: return y, k + 1
+for n in (50, 100, 200):
+    y, k = bratu(1.0, n); print(f"n = {n}: y(0.5) = {y[n//2]:.8f} in {k} Newton steps")
+```
+===py
+import math
+def fd(n):
+    h=1/n;x=np.linspace(0,1,n+1);A=(np.diag([2/h**2+1]*(n-1))-np.diag([1/h**2]*(n-2),1)-np.diag([1/h**2]*(n-2),-1))
+    y=np.zeros(n+1);y[1:-1]=np.linalg.solve(A,x[1:-1]);return x,y
+exb=lambda x:x-np.sinh(x)/math.sinh(1)
+X,Yb=fd(4);err=[(n,abs(fd(n)[1]-exb(fd(n)[0])).max()) for n in(4,8,16,32)]
+from scipy.integrate import solve_ivp
+sh=lambda s:float(solve_ivp(lambda x,y:[y[1],1.5*y[0]**2],(0,1),[4,s],rtol=1e-11,atol=1e-12).y[0,-1])-1
+S=[-5.,-10.]
+for _ in range(6): S.append(S[-1]-sh(S[-1])*(S[-1]-S[-2])/(sh(S[-1])-sh(S[-2])))
+===problem Linear shooting in two shots
+Solve $y''=y$, $y(0)=0$, $y(1)=2$ by shooting with trial slopes $s=1$ and $s=2$.
+---
+The solution with slope $s$ is $y=s\sinh x$, so the two shots land at $y(1)=\sinh1=«math.sinh(1)::.5f»$ and «2*math.sinh(1)::.5f».
+
+$\phi(s)=y(1;s)-2$ is linear. Interpolate to zero:
+$$s=1+(2-1)\frac{2-«math.sinh(1)::.5f»}{«2*math.sinh(1)::.5f»-«math.sinh(1)::.5f»}=«2/math.sinh(1)::.5f».$$
+Solution: $y=«2/math.sinh(1)::.5f»\sinh x$, and $y(0.5)=«2/math.sinh(1)*math.sinh(.5)::.5f»$.
+===problem Nonlinear shooting
+Solve $y''=\frac32y^2$, $y(0)=4$, $y(1)=1$, starting the secant method from $s=-5$ and $s=-10$. One exact solution is $y=4/(1+x)^2$.
+---
+«tab(['Shot','$s$','$y(1;s)-1$'],[(i,s,sh(s)) for i,s in enumerate(S)],['d','.6f','.2e'])»
+
+The iteration converges to $s=-8$, which matches the exact solution, since $y'(0)=-8$. This problem has a second solution with $s\approx-35.86$. Which one you find depends on the starting guesses, a typical feature of nonlinear BVPs.
+===problem Finite differences by hand
+Solve $-y''+y=x$, $y(0)=y(1)=0$ with $h=\frac14$, then check the order.
+---
+With $1/h^2=16$, each equation reads $-16y_{i-1}+33y_i-16y_{i+1}=x_i$:
+$$\begin{pmatrix}33&-16&0\\-16&33&-16\\0&-16&33\end{pmatrix}\begin{pmatrix}y_1\\y_2\\y_3\end{pmatrix}=\begin{pmatrix}0.25\\0.50\\0.75\end{pmatrix}.$$
+
+«tab(['$x$','Computed','Exact $x-\\frac{\\sinh x}{\\sinh1}$','Error'],[(X[i],Yb[i],exb(X[i]),abs(Yb[i]-exb(X[i]))) for i in(1,2,3)],['.2f','.6f','.6f','.1e'])»
+
+Refining:
+
+«tab(['$n$','Max error','Ratio'],[(n,e,'' if i==0 else format(err[i-1][1]/e,'.2f')) for i,(n,e) in enumerate(err)],['d','.2e',''])»
+
+The ratios near 4 confirm second order.
+===problem A flux boundary condition
+Solve $y''=-2$ with $y'(0)=0$, $y(1)=0$ on a grid with $h=\frac12$, using a ghost point.
+---
+At $x_0$: $\dfrac{y_{-1}-2y_0+y_1}{h^2}=-2$, and the ghost condition gives $y_{-1}=y_1$. So
+$$2y_1-2y_0=-2h^2=-0.5\ \Rightarrow\ y_0=y_1+0.25.$$
+At $x_1$: $y_0-2y_1+0=-0.5$. Substituting, $-y_1+0.25=-0.5$, so $y_1=0.75$ and $y_0=1$.
+
+The exact solution is $y=1-x^2$, with $y(0)=1$ and $y(0.5)=0.75$. The scheme is exact here, because second differences are exact for quadratics.
+===quiz Concepts
+Q For a linear BVP, shooting needs
+- one shot
++ two shots and an interpolation
+- a full Newton iteration
+- infinitely many shots
+E The end value depends linearly on the unknown slope.
+Q Consistency plus stability gives
+- symmetry
+- conservation
++ convergence
+- efficiency
+E $e=A_h^{-1}\tau$, so bounded inverses and vanishing truncation error force $e\to0$.
+Q Simple shooting on $y''=400y$ over $[0,1]$ is unreliable because
+- the problem has no solution
++ slope errors are amplified by about $e^{20}$
+- the equation is nonlinear
+- the secant method cannot be used
+E $e^{20}\approx5\times10^8$, so most of the digits are lost. Finite differences have no such trouble.
+Q A first-order difference for $y'(a)$ combined with a second-order interior scheme gives overall
+- second order
++ first order
+- order 1.5
+- no convergence
+E The boundary error spreads through the whole solution.
+===quiz Calculations
+Q Solve $-y''=8,\ y(0)=y(1)=0$ with $h=\frac12$. What is $y(0.5)$?
+= 1 ; .001 ; .2f
+E $2y_1/h^2=8$, so $8y_1=8$. Exact, since the solution $4x(1-x)$ is quadratic.
+Q Trial slopes 1 and 3 give end values 2 and 8. Which slope gives an end value of 5 in a linear problem?
+= 2 ; .001 ; .1f
+E Linear interpolation: $1+2\cdot\frac{5-2}{8-2}=2$.
+Q Max errors are 0.0080 at $n=10$ and 0.0020 at $n=20$. Predict the error at $n=80$, in units of $10^{-3}$.
+= .125 ; .01 ; .3f
+E Second order: two more halvings divide 0.0020 by 16.
+Q A rod has $T(0)=100$, $T(1)=20$ and no source. With $h=0.25$, what is $T$ at $x=0.75$?
+= 40 ; .001 ; .0f
+E The discrete solution of $T''=0$ is the straight line.

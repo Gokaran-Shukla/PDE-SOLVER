@@ -1,0 +1,144 @@
+{
+"id": "integration",
+"title": "Numerical integration",
+"part": 2,
+"time": 45,
+"goals": [
+"Derive the trapezoid and Simpson rules with their errors",
+"Use Gauss quadrature and know why it is optimal",
+"Integrate adaptively",
+"Handle singular and infinite integrals"
+],
+"books": [
+"davis-rab",
+"burden",
+"gautschi",
+"trefethen-atap",
+"press",
+"hildebrand",
+"atkinson"
+],
+"text": [
+{
+"t": "Newton–Cotes rules",
+"h": "<p>Interpolate <span class=\"m\">f</span> on equally spaced points and integrate the polynomial. With <span class=\"m\">n</span> panels of width <span class=\"m\">h=(b-a)/n</span>:</p>\n<div class=\"eq\"><span class=\"m d\">T_n=h\\Big[\\tfrac12f_0+f_1+\\dots+f_{n-1}+\\tfrac12f_n\\Big],\\qquad E_T=-\\frac{b-a}{12}h^2f&#x27;&#x27;(\\xi),</span></div>\n<div class=\"eq\"><span class=\"m d\">S_n=\\frac h3\\big[f_0+4f_1+2f_2+\\dots+4f_{n-1}+f_n\\big],\\qquad E_S=-\\frac{b-a}{180}h^4f^{(4)}(\\xi).</span></div>\n<p>Simpson needs even <span class=\"m\">n</span> and gains an extra order for free: by symmetry it integrates cubics exactly although it interpolates with parabolas.</p>\n<div class=\"lab\" data-lab=\"quad\"></div>\n"
+},
+{
+"t": "Romberg integration",
+"h": "<p>The trapezoid error expands in even powers of <span class=\"m\">h</span> (Euler–Maclaurin), so Richardson extrapolation applies again and again:</p>\n<div class=\"eq\"><span class=\"m d\">R_{k,j}=R_{k,j-1}+\\frac{R_{k,j-1}-R_{k-1,j-1}}{4^j-1}.</span></div>\n<p>The first extrapolation reproduces Simpson's rule.</p>\n<p>The same expansion has a striking result. If <span class=\"m\">f</span> is smooth and <strong>periodic</strong>, all its terms vanish, and the plain trapezoid rule converges faster than any power of <span class=\"m\">h</span>.</p>\n"
+},
+{
+"t": "Gauss quadrature",
+"h": "<p>Choose the nodes as well as the weights. Then <span class=\"m\">n</span> points give <span class=\"m\">2n</span> free parameters, enough to integrate every polynomial of degree <span class=\"m\">2n-1</span> exactly. The nodes are the zeros of the Legendre polynomial <span class=\"m\">P_n</span>.</p>\n<p><em>Why:</em> divide <span class=\"m\">f=qP_n+r</span> with <span class=\"m\">q</span>, <span class=\"m\">r</span> of degree below <span class=\"m\">n</span>. Then <span class=\"m\">\\int qP_n=0</span> by orthogonality, and at the nodes <span class=\"m\">P_n=0</span>, so the rule sees only <span class=\"m\">r</span>, which it integrates exactly.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th><span class=\"m\">n</span></th>\n<th>Nodes on <span class=\"m\">[-1,1]</span></th>\n<th>Weights</th>\n<th>Exact to degree</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td><span class=\"m\">0</span></td>\n<td><span class=\"m\">2</span></td>\n<td>1</td>\n</tr>\n<tr>\n<td>2</td>\n<td><span class=\"m\">\\pm1/\\sqrt3</span></td>\n<td><span class=\"m\">1,1</span></td>\n<td>3</td>\n</tr>\n<tr>\n<td>3</td>\n<td><span class=\"m\">0,\\ \\pm\\sqrt{3/5}</span></td>\n<td><span class=\"m\">\\frac89,\\ \\frac59,\\frac59</span></td>\n<td>5</td>\n</tr>\n</tbody>\n</table></div>\n<p>Map to <span class=\"m\">[a,b]</span> with <span class=\"m\">x=\\frac{a+b}2+\\frac{b-a}2\\xi</span> and multiply by <span class=\"m\">\\frac{b-a}2</span>. Finite element codes use these rules in every element.</p>\n"
+},
+{
+"t": "Adaptive integration",
+"h": "<p>Compare a rule on an interval with the same rule on its two halves. For Simpson, <span class=\"m\">(S_{halves}-S_{whole})/15</span> estimates the error. Accept if it is small, otherwise split and recurse. Work goes only where the function is difficult.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import math\ndef adaptive(f, a, b, tol=1e-10):\n    count = [3]\n    def rec(a, b, fa, fm, fb, S, tol, depth):\n        m = (a + b)/2; f1, f2 = f((a + m)/2), f((m + b)/2); count[0] += 2\n        L = (m - a)/6 * (fa + 4*f1 + fm); R = (b - m)/6 * (fm + 4*f2 + fb)\n        err = (L + R - S) / 15\n        if abs(err) &lt; tol or depth == 0: return L + R + err\n        return (rec(a, m, fa, f1, fm, L, tol/2, depth-1)\n              + rec(m, b, fm, f2, fb, R, tol/2, depth-1))\n    fa, fm, fb = f(a), f((a + b)/2), f(b)\n    return rec(a, b, fa, fm, fb, (b - a)/6*(fa + 4*fm + fb), tol, 40), count[0]\n\nval, n = adaptive(lambda x: 1/(1e-4 + (x - 0.3)**2), 0, 1)\nexact = 100*(math.atan(70) + math.atan(30))\nprint(f&quot;{val:.10f}  error {abs(val - exact):.1e}  with {n} evaluations&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">309.3986915124  error 5.7e-14  with 14777 evaluations</pre></figure>\n"
+},
+{
+"t": "Awkward integrals",
+"h": "<p>For an endpoint singularity such as <span class=\"m\">\\int_0^1x^{-1/2}g(x)\\,dx</span>, substitute <span class=\"m\">x=t^2</span>. For an infinite range, map it to a finite one or use Gauss–Laguerre or Gauss–Hermite. In high dimension <span class=\"m\">d</span>, product rules cost <span class=\"m\">n^d</span>, and Monte Carlo (Chapter 33) takes over at around <span class=\"m\">d=5</span> or more.</p>\n"
+}
+],
+"problems": [
+{
+"t": "Trapezoid, Simpson and Gauss on one integral",
+"q": "<p>Estimate <span class=\"m\">\\int_0^1e^{-x^2}dx</span> with <span class=\"m\">n=4</span> panels by the trapezoid and Simpson rules, then with 3-point Gauss. The exact value is 0.74682413.</p>\n",
+"a": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">x</span></th>\n<th style=\"text-align:right\"><span class=\"m\">e^{-x^2}</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0.00</td>\n<td style=\"text-align:right\">1.000000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.25</td>\n<td style=\"text-align:right\">0.939413</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.50</td>\n<td style=\"text-align:right\">0.778801</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.75</td>\n<td style=\"text-align:right\">0.569783</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1.00</td>\n<td style=\"text-align:right\">0.367879</td>\n</tr>\n</tbody>\n</table></div>\n<p><strong>Trapezoid:</strong> <span class=\"m\">0.25\\left[\\frac{1+0.367879}2+0.939413+0.778801+0.569783\\right]=0.742984</span>, error -3.8e-03.</p>\n<p><strong>Simpson:</strong> <span class=\"m\">\\frac{0.25}3[1+4(0.939413)+2(0.778801)+4(0.569783)+0.367879]=0.746855</span>, error 3.1e-05.</p>\n<p><strong>Gauss:</strong> nodes <span class=\"m\">x=0.5\\mp0.5\\sqrt{0.6}</span> and <span class=\"m\">0.5</span>, weights <span class=\"m\">\\frac5{18},\\frac8{18},\\frac5{18}</span>:</p>\n<div class=\"eq\"><span class=\"m d\">\\tfrac5{18}(0.987379)+\\tfrac8{18}(0.778801)+\\tfrac5{18}(0.455073)=0.746815,</span></div>\n<p>error -9.5e-06 from only three evaluations.</p>\n"
+},
+{
+"t": "Romberg table for ln 2",
+"q": "<p>Compute <span class=\"m\">\\int_1^2\\frac{dx}x=\\ln2</span> with trapezoid values for 1, 2, 4 and 8 panels.</p>\n",
+"a": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\">Panels</th>\n<th style=\"text-align:right\">Trapezoid</th>\n<th style=\"text-align:right\"><span class=\"m\">j=1</span></th>\n<th style=\"text-align:right\"><span class=\"m\">j=2</span></th>\n<th style=\"text-align:right\"><span class=\"m\">j=3</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">0.75000000</td>\n<td style=\"text-align:right\"></td>\n<td style=\"text-align:right\"></td>\n<td style=\"text-align:right\"></td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">0.70833333</td>\n<td style=\"text-align:right\">0.69444444</td>\n<td style=\"text-align:right\"></td>\n<td style=\"text-align:right\"></td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">0.69702381</td>\n<td style=\"text-align:right\">0.69325397</td>\n<td style=\"text-align:right\">0.69317460</td>\n<td style=\"text-align:right\"></td>\n</tr>\n<tr>\n<td style=\"text-align:right\">8</td>\n<td style=\"text-align:right\">0.69412185</td>\n<td style=\"text-align:right\">0.69315453</td>\n<td style=\"text-align:right\">0.69314790</td>\n<td style=\"text-align:right\">0.69314748</td>\n</tr>\n</tbody>\n</table></div>\n<p>For example <span class=\"m\">R_{1,1}=\\dfrac{4(0.70833333)-0.75}3=0.69444444</span>.</p>\n<p>The last entry differs from <span class=\"m\">\\ln2=0.69314718</span> by 3.0e-07. The trapezoid value it came from was off by 9.7e-04.</p>\n"
+},
+{
+"t": "Choosing the number of panels",
+"q": "<p>How many panels does each rule need for <span class=\"m\">\\int_0^\\pi\\sin x\\,dx</span> with error below <span class=\"m\">10^{-6}</span>?</p>\n",
+"a": "<p>Here <span class=\"m\">b-a=\\pi</span> and all derivatives are bounded by 1.</p>\n<p><strong>Trapezoid.</strong> <span class=\"m\">\\dfrac\\pi{12}\\left(\\dfrac\\pi n\\right)^2\\le10^{-6}</span> gives <span class=\"m\">n\\ge\\sqrt{\\dfrac{\\pi^3}{12}\\times10^6}=1607.4</span>, so <strong><span class=\"m\">n=1608</span></strong>.</p>\n<p><strong>Simpson.</strong> <span class=\"m\">\\dfrac\\pi{180}\\left(\\dfrac\\pi n\\right)^4\\le10^{-6}</span> gives <span class=\"m\">n\\ge\\left(\\dfrac{\\pi^5}{180}\\times10^6\\right)^{1/4}=36.1</span>. It must be even, so <strong><span class=\"m\">n=38</span></strong>.</p>\n<p>The higher order saves a factor of about 40 in work.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Simpson's rule is exact for polynomials up to degree",
+"o": [
+"2",
+"3",
+"4",
+"1"
+],
+"c": 1,
+"e": "Its error involves <span class=\"m\">f^{(4)}</span>, which is zero for cubics."
+},
+{
+"q": "A 5-point Gauss rule integrates exactly all polynomials of degree up to",
+"o": [
+"5",
+"8",
+"9",
+"10"
+],
+"c": 2,
+"e": "<span class=\"m\">2n-1=9</span>."
+},
+{
+"q": "For <span class=\"m\">\\int_0^{2\\pi}e^{\\sin x}dx</span> the best simple choice is",
+"o": [
+"the trapezoid rule",
+"Simpson's rule",
+"a high-order Newton–Cotes rule",
+"the midpoint rule with random points"
+],
+"c": 0,
+"e": "The integrand is smooth and periodic, so the trapezoid rule converges geometrically."
+},
+{
+"q": "Newton–Cotes rules of high order (9 points and more) are avoided because",
+"o": [
+"they are not exact for constants",
+"some weights are negative and large",
+"they need derivatives",
+"they only work on <span class=\"m\">[0,1]</span>"
+],
+"c": 1,
+"e": "Large weights of mixed sign amplify rounding errors and Runge-type oscillation."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "One Simpson step (<span class=\"m\">n=2</span>) for <span class=\"m\">\\int_0^2x^4dx</span>?",
+"n": 6.6666667,
+"tol": 0.002,
+"show": "6.6667",
+"e": "<span class=\"m\">\\frac13(0+4\\cdot1+16)=6.6667</span>. The exact value is 6.4."
+},
+{
+"q": "Two-point Gauss for <span class=\"m\">\\int_{-1}^1x^4dx</span>?",
+"n": 0.22222222,
+"tol": 0.005,
+"show": "0.2222",
+"e": "<span class=\"m\">2\\cdot(1/\\sqrt3)^4=2/9</span>. The exact value is 0.4, since degree 4 exceeds 3."
+},
+{
+"q": "<span class=\"m\">T_1=1.2</span> and <span class=\"m\">T_2=1.05</span>. What does Romberg give?",
+"n": 1.0,
+"tol": 0.001,
+"show": "1.000",
+"e": "<span class=\"m\">\\frac{4(1.05)-1.2}{3}=1.0</span>."
+},
+{
+"q": "Trapezoid rule with velocities 0, 12, 20, 24 m/s at <span class=\"m\">t=0,2,4,6</span> s. What distance in metres?",
+"n": 88.0,
+"tol": 0.001,
+"show": "88",
+"e": "<span class=\"m\">2(0+12+20+12)=88</span> m."
+}
+]
+}
+]
+}

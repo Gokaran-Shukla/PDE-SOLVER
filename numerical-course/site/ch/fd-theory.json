@@ -1,0 +1,160 @@
+{
+"id": "fd-theory",
+"title": "PDEs and the theory of finite differences",
+"part": 4,
+"time": 60,
+"goals": [
+"Classify a PDE and choose suitable data",
+"Find the truncation error of a scheme",
+"Test stability by von Neumann analysis",
+"State and use the Lax equivalence theorem"
+],
+"books": [
+"leveque-fdm",
+"strikwerda",
+"morton",
+"richtmyer",
+"smith",
+"thomas",
+"gustafsson",
+"quarteroni-pde"
+],
+"text": [
+{
+"t": "Three kinds of equation",
+"h": "<p>For <span class=\"m\">Au_{xx}+2Bu_{xy}+Cu_{yy}+\\dots=0</span>, look at <span class=\"m\">B^2-AC</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Type</th>\n<th><span class=\"m\">B^2-AC</span></th>\n<th>Model</th>\n<th>Behaviour</th>\n<th>Data needed</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Elliptic</td>\n<td><span class=\"m\">&lt;0</span></td>\n<td>Poisson <span class=\"m\">\\nabla^2u=f</span></td>\n<td>Every point feels every other</td>\n<td>Boundary values all round</td>\n</tr>\n<tr>\n<td>Parabolic</td>\n<td><span class=\"m\">=0</span></td>\n<td>Heat <span class=\"m\">u_t=\\alpha u_{xx}</span></td>\n<td>Smooths, runs one way in time</td>\n<td>Initial and boundary values</td>\n</tr>\n<tr>\n<td>Hyperbolic</td>\n<td><span class=\"m\">&gt;0</span></td>\n<td>Wave <span class=\"m\">u_{tt}=c^2u_{xx}</span></td>\n<td>Finite speed, keeps sharp fronts</td>\n<td>Initial values, inflow boundaries</td>\n</tr>\n</tbody>\n</table></div>\n<p>A problem is <strong>well posed</strong> if a solution exists, is unique and depends continuously on the data. The backward heat equation fails the last test: noise of wavenumber <span class=\"m\">k</span> grows like <span class=\"m\">e^{\\alpha k^2t}</span>. No numerical method can rescue it.</p>\n"
+},
+{
+"t": "From derivatives to a scheme",
+"h": "<p>On a grid <span class=\"m\">x_j=jh</span>, <span class=\"m\">t_n=nk</span>, write <span class=\"m\">U_j^n\\approx u(x_j,t_n)</span>. The explicit scheme for the heat equation (FTCS) is</p>\n<div class=\"eq\"><span class=\"m d\">\\frac{U_j^{n+1}-U_j^n}{k}=\\alpha\\frac{U_{j-1}^n-2U_j^n+U_{j+1}^n}{h^2}.</span></div>\n"
+},
+{
+"t": "Consistency",
+"h": "<p>Put the exact solution into the scheme and expand in Taylor series. For FTCS,</p>\n<div class=\"eq\"><span class=\"m d\">\\tau=\\tfrac k2u_{tt}-\\tfrac{\\alpha h^2}{12}u_{xxxx}+\\dots=O(k+h^2).</span></div>\n<p>A scheme is <strong>consistent</strong> if <span class=\"m\">\\tau\\to0</span> as <span class=\"m\">h,k\\to0</span>. Since <span class=\"m\">u_{tt}=\\alpha^2u_{xxxx}</span>, the two terms cancel when <span class=\"m\">\\alpha k/h^2=\\frac16</span>, and the scheme is then fourth order in space.</p>\n"
+},
+{
+"t": "Von Neumann stability",
+"h": "<p>On a periodic grid with constant coefficients, each Fourier mode evolves alone. Insert <span class=\"m\">U_j^n=g^ne^{ij\\theta}</span> with <span class=\"m\">\\theta=\\xi h</span>. For FTCS with <span class=\"m\">r=\\alpha k/h^2</span>,</p>\n<div class=\"eq\"><span class=\"m d\">g(\\theta)=1-4r\\sin^2\\tfrac\\theta2.</span></div>\n<p>Stability requires <span class=\"m\">|g(\\theta)|\\le1+O(k)</span> for every <span class=\"m\">\\theta</span>. The worst mode is the grid-scale sawtooth, <span class=\"m\">\\theta=\\pi</span>, where <span class=\"m\">g=1-4r</span>. So <strong><span class=\"m\">r\\le\\frac12</span></strong>.</p>\n<div class=\"lab\" data-lab=\"vonneumann\"></div>\n"
+},
+{
+"t": "The Lax equivalence theorem",
+"h": "<blockquote>\n<p>For a well-posed linear initial value problem, a consistent scheme converges <strong>if and only if</strong> it is stable.</p>\n</blockquote>\n<p>Consistency is checked with Taylor series and stability with Fourier series, so convergence, which is hard to prove directly, follows from two routine calculations.</p>\n"
+},
+{
+"t": "The modified equation",
+"h": "<p>Schemes do not solve the given PDE exactly. They solve a nearby one better. First-order upwind for <span class=\"m\">u_t+au_x=0</span> really solves</p>\n<div class=\"eq\"><span class=\"m d\">u_t+au_x=\\tfrac{ah}2(1-\\nu)\\,u_{xx}+\\dots,\\qquad\\nu=\\frac{ak}h.</span></div>\n<p>The extra term is <strong>numerical diffusion</strong>. A leading even derivative smears fronts; a leading odd derivative makes them ripple (<strong>numerical dispersion</strong>).</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import sympy as sp\nx, t, h, k, al = sp.symbols(&quot;x t h k alpha&quot;, positive=True)\nu = sp.Function(&quot;u&quot;)\ndef taylor(dx, dt, n=6):\n    return sum(sp.binomial(i + j, i)*dx**i*dt**j/sp.factorial(i + j)\n               * sp.Symbol(f&quot;u_{&#x27;x&#x27;*i}{&#x27;t&#x27;*j}&quot; if i + j else &quot;u&quot;)\n               for i in range(n + 1) for j in range(3))\ntau = (taylor(0, k) - taylor(0, 0))/k - al*(taylor(-h, 0) - 2*taylor(0, 0) + taylor(h, 0))/h**2\nprint(&quot;tau =&quot;, sp.expand(tau.subs(sp.Symbol(&quot;u_t&quot;), al*sp.Symbol(&quot;u_xx&quot;))))</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">tau = -alpha*h**4*u_xxxxxx/360 - alpha*h**2*u_xxxx/12 + k*u_tt/2</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Classify and choose data",
+"q": "<p>Classify (a) <span class=\"m\">u_{xx}+4u_{xy}+3u_{yy}=0</span>, (b) <span class=\"m\">u_{xx}+2u_{xy}+u_{yy}=u_x</span>, (c) <span class=\"m\">yu_{xx}+u_{yy}=0</span>. Find the characteristics of (a).</p>\n",
+"a": "<p>Match with <span class=\"m\">Au_{xx}+2Bu_{xy}+Cu_{yy}</span>.</p>\n<p><strong>(a)</strong> <span class=\"m\">A=1,\\ B=2,\\ C=3</span>: <span class=\"m\">B^2-AC=1&gt;0</span>, hyperbolic.</p>\n<p><strong>(b)</strong> <span class=\"m\">A=B=C=1</span>: <span class=\"m\">B^2-AC=0</span>, parabolic.</p>\n<p><strong>(c)</strong> <span class=\"m\">A=y,\\ C=1</span>: <span class=\"m\">B^2-AC=-y</span>. Elliptic for <span class=\"m\">y&gt;0</span>, hyperbolic for <span class=\"m\">y&lt;0</span>. This is the Tricomi equation, a model of transonic flow, where the equation changes type across the sonic line.</p>\n<p><strong>Characteristics of (a):</strong> <span class=\"m\">\\dfrac{dy}{dx}=\\dfrac{B\\pm\\sqrt{B^2-AC}}A=2\\pm1</span>, so <span class=\"m\">y-3x=</span> const and <span class=\"m\">y-x=</span> const. The general solution is <span class=\"m\">u=F(y-3x)+G(y-x)</span>.</p>\n"
+},
+{
+"t": "Von Neumann analysis of Crank–Nicolson",
+"q": "<p>Show that Crank–Nicolson for <span class=\"m\">u_t=\\alpha u_{xx}</span> is unconditionally stable. Evaluate <span class=\"m\">g</span> at the worst mode for <span class=\"m\">r=5</span>.</p>\n",
+"a": "<p>The scheme averages the space difference over both time levels. Insert <span class=\"m\">g^ne^{ij\\theta}</span> and let <span class=\"m\">s=\\sin^2\\frac\\theta2</span>:</p>\n<div class=\"eq\"><span class=\"m d\">g-1=\\tfrac r2(-4s)(g+1)\\quad\\Longrightarrow\\quad g=\\frac{1-2rs}{1+2rs}.</span></div>\n<p>For any <span class=\"m\">r&gt;0</span> and <span class=\"m\">0\\le s\\le1</span>, the numerator is smaller in size than the denominator, so <span class=\"m\">|g|\\le1</span> always.</p>\n<p>At <span class=\"m\">\\theta=\\pi</span>, <span class=\"m\">r=5</span>: <span class=\"m\">g=\\dfrac{1-10}{1+10}=-0.8182</span>. The mode is stable but flips sign each step and takes 23 steps to fall to 1%. That is the source of the ripples Crank–Nicolson shows after rough initial data.</p>\n"
+},
+{
+"t": "A scheme that is always unstable",
+"q": "<p>Analyse forward time, centred space for advection: <span class=\"m\">\\dfrac{U_j^{n+1}-U_j^n}k+a\\dfrac{U_{j+1}^n-U_{j-1}^n}{2h}=0</span>.</p>\n",
+"a": "<p>Inserting the Fourier mode, with <span class=\"m\">\\nu=ak/h</span>:</p>\n<div class=\"eq\"><span class=\"m d\">g=1-\\tfrac\\nu2(e^{i\\theta}-e^{-i\\theta})=1-i\\nu\\sin\\theta,\\qquad|g|^2=1+\\nu^2\\sin^2\\theta&gt;1.</span></div>\n<p>Every mode except <span class=\"m\">\\theta=0,\\pi</span> grows, for any fixed <span class=\"m\">\\nu</span>. With <span class=\"m\">\\nu=0.5</span> and <span class=\"m\">\\theta=\\pi/2</span>, <span class=\"m\">|g|=\\sqrt{1.25}=1.1180</span>, so 100 steps amplify it by 7.0e+04.</p>\n<p>The modified equation explains why: the leading error is <span class=\"m\">-\\frac{a^2k}2u_{xx}</span>, a <strong>negative</strong> diffusion. Adding exactly that much positive diffusion back gives the Lax–Wendroff scheme.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Steady incompressible potential flow around a wing is governed by an equation of which type?",
+"o": [
+"Elliptic",
+"Parabolic",
+"Hyperbolic",
+"It has no type"
+],
+"c": 0,
+"e": "Laplace's equation: the wing affects the flow everywhere, including upstream."
+},
+{
+"q": "The Lax equivalence theorem applies to",
+"o": [
+"all nonlinear conservation laws",
+"well-posed linear initial value problems",
+"only elliptic problems",
+"schemes with variable time steps only"
+],
+"c": 1,
+"e": "Linearity matters. For nonlinear problems with shocks, stronger conditions are needed (Chapter 21)."
+},
+{
+"q": "A scheme's modified equation has leading error term <span class=\"m\">+\\mu u_{xxx}</span>. You expect",
+"o": [
+"smeared fronts",
+"ripples near sharp fronts",
+"exact transport",
+"growth without limit"
+],
+"c": 1,
+"e": "Odd derivatives make different wavelengths travel at different speeds."
+},
+{
+"q": "In von Neumann analysis, <span class=\"m\">\\theta=\\pi</span> corresponds to",
+"o": [
+"the constant mode",
+"the longest wave",
+"a sawtooth that alternates at each grid point",
+"a wave the grid cannot show"
+],
+"c": 2,
+"e": "<span class=\"m\">e^{ij\\pi}=(-1)^j</span>, the shortest wave on the grid."
+},
+{
+"q": "Which statement is true of the backward heat equation?",
+"o": [
+"An implicit scheme makes it solvable",
+"It is hyperbolic",
+"It is ill-posed, because high wavenumbers grow without bound",
+"It needs one more boundary condition"
+],
+"c": 2,
+"e": "Growth like <span class=\"m\">e^{\\alpha k^2t}</span> destroys continuous dependence on the data."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "For FTCS with <span class=\"m\">r=0.4</span>, what is <span class=\"m\">g</span> at <span class=\"m\">\\theta=\\pi</span>?",
+"n": -0.6,
+"tol": 0.001,
+"show": "-0.60",
+"e": "<span class=\"m\">1-4(0.4)=-0.6</span>. Stable, but it alternates in sign."
+},
+{
+"q": "Compute <span class=\"m\">B^2-AC</span> for <span class=\"m\">2u_{xx}+6u_{xy}+u_{yy}=0</span>.",
+"n": 7.0,
+"tol": 0.001,
+"show": "7",
+"e": "<span class=\"m\">B=3</span>, so <span class=\"m\">9-2=7&gt;0</span>: hyperbolic."
+},
+{
+"q": "Upwind with <span class=\"m\">a=2</span>, <span class=\"m\">h=0.1</span>, <span class=\"m\">\\nu=0.5</span>. What is the numerical diffusion coefficient?",
+"n": 0.05,
+"tol": 0.001,
+"show": "0.050",
+"e": "<span class=\"m\">\\frac{ah}2(1-\\nu)=\\frac{0.2}2(0.5)=0.05</span>."
+},
+{
+"q": "For FTCS the leading error vanishes at <span class=\"m\">r=\\frac16</span>. With <span class=\"m\">\\alpha=1</span> and <span class=\"m\">h=0.1</span>, what is that <span class=\"m\">k</span>, in units of <span class=\"m\">10^{-3}</span>?",
+"n": 1.6666667,
+"tol": 0.005,
+"show": "1.6667",
+"e": "<span class=\"m\">k=h^2/6=1.667\\times10^{-3}</span>."
+}
+]
+}
+]
+}

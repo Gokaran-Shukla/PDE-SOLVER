@@ -75,6 +75,245 @@
 "np": 3,
 "nq": 9,
 "nz": 2
+},
+{
+"id": "krylov",
+"title": "Krylov methods and preconditioning",
+"part": 1,
+"time": 55,
+"sec": [
+"Solving by minimising",
+"Conjugate gradients",
+"Matrices that are not SPD",
+"Preconditioning"
+],
+"np": 3,
+"nq": 9,
+"nz": 2
+},
+{
+"id": "least-squares",
+"title": "Least squares, QR and the SVD",
+"part": 1,
+"time": 50,
+"sec": [
+"More equations than unknowns",
+"QR factorisation",
+"The singular value decomposition",
+"Regularisation"
+],
+"np": 4,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "eigen",
+"title": "Eigenvalue problems",
+"part": 1,
+"time": 50,
+"sec": [
+"Why eigenvalues",
+"Power iteration",
+"Inverse and Rayleigh quotient iteration",
+"The QR algorithm",
+"Large sparse problems",
+"Sensitivity"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "interpolation",
+"title": "Interpolation and splines",
+"part": 2,
+"time": 50,
+"sec": [
+"Polynomial interpolation",
+"The error formula",
+"Runge's phenomenon",
+"Cubic splines"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "fourier",
+"title": "Approximation, Fourier series and the FFT",
+"part": 2,
+"time": 50,
+"sec": [
+"Best approximation by projection",
+"How fast do coefficients decay?",
+"The discrete Fourier transform",
+"The FFT",
+"Fast algorithms built on the FFT"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "differentiation",
+"title": "Numerical differentiation and extrapolation",
+"part": 2,
+"time": 40,
+"sec": [
+"Difference formulas from Taylor series",
+"Order of accuracy, measured",
+"Richardson extrapolation",
+"Differentiating without subtraction"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "integration",
+"title": "Numerical integration",
+"part": 2,
+"time": 45,
+"sec": [
+"Newton–Cotes rules",
+"Romberg integration",
+"Gauss quadrature",
+"Adaptive integration",
+"Awkward integrals"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "systems",
+"title": "Nonlinear systems and optimisation",
+"part": 2,
+"time": 50,
+"sec": [
+"Newton for systems",
+"Making it converge from far away",
+"Unconstrained optimisation",
+"Step length",
+"Constraints"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "ivp",
+"title": "Initial value problems: Euler to Runge–Kutta",
+"part": 3,
+"time": 55,
+"sec": [
+"The problem",
+"Euler's method",
+"Runge–Kutta methods",
+"Choosing the step automatically",
+"Long simulations and conserved energy"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "stiff",
+"title": "Stiffness, multistep and implicit methods",
+"part": 3,
+"time": 55,
+"sec": [
+"What stiffness is",
+"The stability region",
+"Implicit methods",
+"Multistep methods",
+"Splitting stiff from non-stiff"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "bvp",
+"title": "Boundary value problems",
+"part": 3,
+"time": 45,
+"sec": [
+"Conditions at both ends",
+"Shooting",
+"Finite differences",
+"Why it converges",
+"Boundary conditions with derivatives",
+"Nonlinear problems"
+],
+"np": 4,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "fd-theory",
+"title": "PDEs and the theory of finite differences",
+"part": 4,
+"time": 60,
+"sec": [
+"Three kinds of equation",
+"From derivatives to a scheme",
+"Consistency",
+"Von Neumann stability",
+"The Lax equivalence theorem",
+"The modified equation"
+],
+"np": 3,
+"nq": 9,
+"nz": 2
+},
+{
+"id": "parabolic",
+"title": "Finite differences for heat and diffusion",
+"part": 4,
+"time": 60,
+"sec": [
+"The heat equation",
+"The theta family",
+"The price of explicit steps",
+"Two and three dimensions",
+"Boundary conditions"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "elliptic",
+"title": "Finite differences for Poisson and Laplace",
+"part": 4,
+"time": 50,
+"sec": [
+"Steady states and potentials",
+"The five-point formula",
+"Higher order",
+"Boundaries",
+"Which solver?"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "hyperbolic",
+"title": "Finite differences for advection and waves",
+"part": 4,
+"time": 55,
+"sec": [
+"Transport at finite speed",
+"The CFL condition",
+"The classic schemes",
+"Reading the errors",
+"The wave equation"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
 }
 ],
 "books": [
@@ -84,26 +323,39 @@
 "s": "General numerical analysis",
 "c": [
 "errors",
-"roots"
+"roots",
+"interpolation",
+"differentiation",
+"integration",
+"bvp"
 ]
 },
 {
 "a": "Kendall Atkinson",
 "t": "An Introduction to Numerical Analysis",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"differentiation",
+"integration"
+]
 },
 {
 "a": "Endre Süli & David Mayers",
 "t": "An Introduction to Numerical Analysis",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"interpolation",
+"ivp"
+]
 },
 {
 "a": "Josef Stoer & Roland Bulirsch",
 "t": "Introduction to Numerical Analysis",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"interpolation",
+"bvp"
+]
 },
 {
 "a": "Quarteroni, Sacco & Saleri",
@@ -115,14 +367,19 @@
 "a": "David Kincaid & Ward Cheney",
 "t": "Numerical Analysis: Mathematics of Scientific Computing",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"interpolation",
+"differentiation",
+"bvp"
+]
 },
 {
 "a": "Steven Chapra & Raymond Canale",
 "t": "Numerical Methods for Engineers",
 "s": "General numerical analysis",
 "c": [
-"roots"
+"roots",
+"parabolic"
 ]
 },
 {
@@ -130,7 +387,8 @@
 "t": "Scientific Computing: An Introductory Survey",
 "s": "General numerical analysis",
 "c": [
-"errors"
+"errors",
+"systems"
 ]
 },
 {
@@ -146,7 +404,10 @@
 "t": "Numerical Recipes: The Art of Scientific Computing",
 "s": "General numerical analysis",
 "c": [
-"roots"
+"roots",
+"fourier",
+"differentiation",
+"integration"
 ]
 },
 {
@@ -175,13 +436,18 @@
 "a": "Anthony Ralston & Philip Rabinowitz",
 "t": "A First Course in Numerical Analysis",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"differentiation"
+]
 },
 {
 "a": "Uri Ascher & Chen Greif",
 "t": "A First Course in Numerical Methods",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"differentiation",
+"systems"
+]
 },
 {
 "a": "Anne Greenbaum & Timothy Chartier",
@@ -193,7 +459,9 @@
 "a": "Francis Hildebrand",
 "t": "Introduction to Numerical Analysis",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"integration"
+]
 },
 {
 "a": "Rainer Kress",
@@ -205,14 +473,19 @@
 "a": "Walter Gautschi",
 "t": "Numerical Analysis",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"fourier",
+"integration"
+]
 },
 {
 "a": "Gilbert Strang",
 "t": "Computational Science and Engineering",
 "s": "General numerical analysis",
 "c": [
-"direct"
+"direct",
+"least-squares",
+"fourier"
 ]
 },
 {
@@ -253,7 +526,10 @@
 "t": "Numerical Linear Algebra",
 "s": "Linear algebra",
 "c": [
-"direct"
+"direct",
+"krylov",
+"least-squares",
+"eigen"
 ]
 },
 {
@@ -262,7 +538,10 @@
 "s": "Linear algebra",
 "c": [
 "direct",
-"iterative"
+"iterative",
+"krylov",
+"least-squares",
+"eigen"
 ]
 },
 {
@@ -270,7 +549,10 @@
 "t": "Applied Numerical Linear Algebra",
 "s": "Linear algebra",
 "c": [
-"direct"
+"direct",
+"krylov",
+"least-squares",
+"eigen"
 ]
 },
 {
@@ -278,21 +560,25 @@
 "t": "Iterative Methods for Sparse Linear Systems",
 "s": "Linear algebra",
 "c": [
-"iterative"
+"iterative",
+"krylov"
 ]
 },
 {
 "a": "Yousef Saad",
 "t": "Numerical Methods for Large Eigenvalue Problems",
 "s": "Linear algebra",
-"c": []
+"c": [
+"eigen"
+]
 },
 {
 "a": "Anne Greenbaum",
 "t": "Iterative Methods for Solving Linear Systems",
 "s": "Linear algebra",
 "c": [
-"iterative"
+"iterative",
+"krylov"
 ]
 },
 {
@@ -300,7 +586,8 @@
 "t": "Matrix Iterative Analysis",
 "s": "Linear algebra",
 "c": [
-"iterative"
+"iterative",
+"elliptic"
 ]
 },
 {
@@ -323,26 +610,34 @@
 "a": "Beresford Parlett",
 "t": "The Symmetric Eigenvalue Problem",
 "s": "Linear algebra",
-"c": []
+"c": [
+"eigen"
+]
 },
 {
 "a": "James Wilkinson",
 "t": "The Algebraic Eigenvalue Problem",
 "s": "Linear algebra",
-"c": []
+"c": [
+"eigen"
+]
 },
 {
 "a": "Åke Björck",
 "t": "Numerical Methods for Least Squares Problems",
 "s": "Linear algebra",
-"c": []
+"c": [
+"least-squares"
+]
 },
 {
 "a": "David Watkins",
 "t": "Fundamentals of Matrix Computations",
 "s": "Linear algebra",
 "c": [
-"direct"
+"direct",
+"least-squares",
+"eigen"
 ]
 },
 {
@@ -359,7 +654,9 @@
 "s": "Nonlinear equations and optimisation",
 "c": [
 "roots",
-"iterative"
+"iterative",
+"krylov",
+"systems"
 ]
 },
 {
@@ -367,7 +664,8 @@
 "t": "Numerical Methods for Unconstrained Optimization and Nonlinear Equations",
 "s": "Nonlinear equations and optimisation",
 "c": [
-"roots"
+"roots",
+"systems"
 ]
 },
 {
@@ -375,152 +673,230 @@
 "t": "Iterative Solution of Nonlinear Equations in Several Variables",
 "s": "Nonlinear equations and optimisation",
 "c": [
-"roots"
+"roots",
+"systems"
 ]
 },
 {
 "a": "Jorge Nocedal & Stephen Wright",
 "t": "Numerical Optimization",
 "s": "Nonlinear equations and optimisation",
-"c": []
+"c": [
+"least-squares",
+"systems"
+]
 },
 {
 "a": "Stephen Boyd & Lieven Vandenberghe",
 "t": "Convex Optimization",
 "s": "Nonlinear equations and optimisation",
-"c": []
+"c": [
+"systems"
+]
 },
 {
 "a": "Lloyd N. Trefethen",
 "t": "Approximation Theory and Approximation Practice",
 "s": "Approximation, interpolation, quadrature",
-"c": []
+"c": [
+"interpolation",
+"fourier",
+"integration"
+]
 },
 {
 "a": "Carl de Boor",
 "t": "A Practical Guide to Splines",
 "s": "Approximation, interpolation, quadrature",
-"c": []
+"c": [
+"interpolation"
+]
 },
 {
 "a": "Philip Davis & Philip Rabinowitz",
 "t": "Methods of Numerical Integration",
 "s": "Approximation, interpolation, quadrature",
-"c": []
+"c": [
+"interpolation",
+"integration"
+]
 },
 {
 "a": "M. J. D. Powell",
 "t": "Approximation Theory and Methods",
 "s": "Approximation, interpolation, quadrature",
-"c": []
+"c": [
+"interpolation",
+"fourier"
+]
 },
 {
 "a": "William Briggs & Van Emden Henson",
 "t": "The DFT: An Owner's Manual for the Discrete Fourier Transform",
 "s": "Approximation, interpolation, quadrature",
-"c": []
+"c": [
+"fourier"
+]
 },
 {
 "a": "Hairer, Nørsett & Wanner",
 "t": "Solving Ordinary Differential Equations I: Nonstiff Problems",
 "s": "Ordinary differential equations",
-"c": []
+"c": [
+"ivp",
+"stiff"
+]
 },
 {
 "a": "Ernst Hairer & Gerhard Wanner",
 "t": "Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems",
 "s": "Ordinary differential equations",
-"c": []
+"c": [
+"stiff"
+]
 },
 {
 "a": "Hairer, Lubich & Wanner",
 "t": "Geometric Numerical Integration",
 "s": "Ordinary differential equations",
-"c": []
+"c": [
+"ivp"
+]
 },
 {
 "a": "John Butcher",
 "t": "Numerical Methods for Ordinary Differential Equations",
 "s": "Ordinary differential equations",
-"c": []
+"c": [
+"ivp",
+"stiff"
+]
 },
 {
 "a": "John Lambert",
 "t": "Numerical Methods for Ordinary Differential Systems",
 "s": "Ordinary differential equations",
-"c": []
+"c": [
+"ivp",
+"stiff"
+]
 },
 {
 "a": "Uri Ascher & Linda Petzold",
 "t": "Computer Methods for Ordinary Differential Equations and Differential-Algebraic Equations",
 "s": "Ordinary differential equations",
-"c": []
+"c": [
+"ivp",
+"stiff",
+"bvp"
+]
 },
 {
 "a": "Ascher, Mattheij & Russell",
 "t": "Numerical Solution of Boundary Value Problems for Ordinary Differential Equations",
 "s": "Ordinary differential equations",
-"c": []
+"c": [
+"bvp"
+]
 },
 {
 "a": "Arieh Iserles",
 "t": "A First Course in the Numerical Analysis of Differential Equations",
 "s": "Ordinary differential equations",
-"c": []
+"c": [
+"ivp",
+"stiff",
+"bvp"
+]
 },
 {
 "a": "Randall LeVeque",
 "t": "Finite Difference Methods for Ordinary and Partial Differential Equations",
 "s": "Finite differences and PDEs in general",
-"c": []
+"c": [
+"differentiation",
+"bvp",
+"fd-theory",
+"parabolic",
+"elliptic",
+"hyperbolic"
+]
 },
 {
 "a": "John Strikwerda",
 "t": "Finite Difference Schemes and Partial Differential Equations",
 "s": "Finite differences and PDEs in general",
-"c": []
+"c": [
+"fd-theory",
+"parabolic",
+"elliptic",
+"hyperbolic"
+]
 },
 {
 "a": "K. W. Morton & D. F. Mayers",
 "t": "Numerical Solution of Partial Differential Equations",
 "s": "Finite differences and PDEs in general",
-"c": []
+"c": [
+"fd-theory",
+"parabolic",
+"elliptic",
+"hyperbolic"
+]
 },
 {
 "a": "G. D. Smith",
 "t": "Numerical Solution of Partial Differential Equations: Finite Difference Methods",
 "s": "Finite differences and PDEs in general",
-"c": []
+"c": [
+"fd-theory",
+"parabolic",
+"elliptic"
+]
 },
 {
 "a": "Robert Richtmyer & K. W. Morton",
 "t": "Difference Methods for Initial-Value Problems",
 "s": "Finite differences and PDEs in general",
-"c": []
+"c": [
+"fd-theory",
+"hyperbolic"
+]
 },
 {
 "a": "J. W. Thomas",
 "t": "Numerical Partial Differential Equations: Finite Difference Methods",
 "s": "Finite differences and PDEs in general",
-"c": []
+"c": [
+"fd-theory",
+"hyperbolic"
+]
 },
 {
 "a": "Gustafsson, Kreiss & Oliger",
 "t": "Time-Dependent Problems and Difference Methods",
 "s": "Finite differences and PDEs in general",
-"c": []
+"c": [
+"fd-theory",
+"hyperbolic"
+]
 },
 {
 "a": "Alfio Quarteroni & Alberto Valli",
 "t": "Numerical Approximation of Partial Differential Equations",
 "s": "Finite differences and PDEs in general",
-"c": []
+"c": [
+"fd-theory"
+]
 },
 {
 "a": "Willem Hundsdorfer & Jan Verwer",
 "t": "Numerical Solution of Time-Dependent Advection-Diffusion-Reaction Equations",
 "s": "Finite differences and PDEs in general",
-"c": []
+"c": [
+"stiff",
+"parabolic"
+]
 },
 {
 "a": "Suhas Patankar",
@@ -562,13 +938,17 @@
 "a": "John D. Anderson",
 "t": "Computational Fluid Dynamics: The Basics with Applications",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"hyperbolic"
+]
 },
 {
 "a": "Tannehill, Anderson & Pletcher",
 "t": "Computational Fluid Mechanics and Heat Transfer",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"parabolic"
+]
 },
 {
 "a": "Moukalled, Mangani & Darwish",
@@ -640,7 +1020,9 @@
 "a": "Claes Johnson",
 "t": "Numerical Solution of Partial Differential Equations by the Finite Element Method",
 "s": "Finite elements",
-"c": []
+"c": [
+"elliptic"
+]
 },
 {
 "a": "J. N. Reddy",
@@ -664,7 +1046,10 @@
 "a": "Howard Elman, David Silvester & Andrew Wathen",
 "t": "Finite Elements and Fast Iterative Solvers",
 "s": "Finite elements",
-"c": []
+"c": [
+"krylov",
+"elliptic"
+]
 },
 {
 "a": "Lloyd N. Trefethen",
@@ -676,7 +1061,9 @@
 "a": "John P. Boyd",
 "t": "Chebyshev and Fourier Spectral Methods",
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
-"c": []
+"c": [
+"fourier"
+]
 },
 {
 "a": "Canuto, Hussaini, Quarteroni & Zang",

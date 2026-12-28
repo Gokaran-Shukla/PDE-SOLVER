@@ -33,7 +33,7 @@
 },
 {
 "t": "The model problem",
-"h": "<p>For the 2D Laplacian on an <span class=\"m\">N\\times N</span> interior grid with <span class=\"m\">h=1/(N+1)</span>,</p>\n<div class=\"eq\"><span class=\"m d\">\\rho_J=\\cos\\pi h\\approx1-\\tfrac{\\pi^2h^2}2,\\qquad\\rho_{GS}=\\rho_J^2,\\qquad\\omega_{opt}=\\frac2{1+\\sin\\pi h},\\quad\\rho_{SOR}=\\omega_{opt}-1.</span></div>\n<p>Jacobi needs <span class=\"m\">O(N^2)</span> sweeps and optimal SOR only <span class=\"m\">O(N)</span>. On a <span class=\"m\">100\\times100</span> grid that is roughly 14 000 sweeps against 230 for six digits.</p>\n<div class=\"lab\" data-lab=\"relax\"></div>\n"
+"h": "<p>For the 2D Laplacian on an <span class=\"m\">N\\times N</span> interior grid with <span class=\"m\">h=1/(N+1)</span>,</p>\n<div class=\"eq\"><span class=\"m d\">\\rho_J=\\cos\\pi h\\approx1-\\tfrac{\\pi^2h^2}2,\\qquad\\rho_{GS}=\\rho_J^2,\\qquad\\omega_{opt}=\\frac2{1+\\sin\\pi h},\\quad\\rho_{SOR}=\\omega_{opt}-1.</span></div>\n<p>Jacobi needs <span class=\"m\">O(N^2)</span> sweeps and optimal SOR only <span class=\"m\">O(N)</span>. On a <span class=\"m\">100\\times100</span> grid that is roughly 28 500 sweeps against 220 for six digits.</p>\n<div class=\"lab\" data-lab=\"relax\"></div>\n"
 },
 {
 "t": "Smooth error is the hard part",

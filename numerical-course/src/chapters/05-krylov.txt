@@ -1,0 +1,149 @@
+id: krylov
+title: Krylov methods and preconditioning
+part: 1
+time: 55
+goals: Derive conjugate gradients from energy minimisation | Predict CG iterations from the condition number | Choose between CG, MINRES, GMRES and BiCGSTAB | Explain what a preconditioner must do
+books: saad greenbaum trefethen-bau golub kelley demmel elman
+===text
+## Solving by minimising
+For symmetric positive definite $A$, solving $Ax=b$ is the same as minimising the energy
+$$\phi(x)=\tfrac12x^TAx-b^Tx,\qquad\nabla\phi=Ax-b=-r.$$
+**Steepest descent** walks along $r$ with the best step $\alpha=\dfrac{r^Tr}{r^TAr}$. On an elongated bowl it zigzags, and its error in the energy norm shrinks by only $\frac{\kappa-1}{\kappa+1}$ per step.
+
+## Conjugate gradients
+The fix is to choose directions that do not undo each other's work. Directions with $p_i^TAp_j=0$ are **A-conjugate**: once $\phi$ is minimised along $p_i$, later steps never spoil it. CG builds them from the residuals with a two-term recurrence:
+
+```text
+r = b - A x;  p = r
+repeat
+    alpha = (r·r) / (p·A p)
+    x = x + alpha p
+    r_new = r - alpha A p
+    beta = (r_new·r_new) / (r·r)
+    p = r_new + beta p;  r = r_new
+```
+
+Each step costs one product with $A$, two inner products and three vector updates. After $k$ steps, $x_k$ minimises the energy over the whole **Krylov space** $\mathrm{span}\{r_0,Ar_0,\dots,A^{k-1}r_0\}$. In exact arithmetic it finishes in at most $n$ steps. In practice it is used as an iteration, with
+$$\|e_k\|_A\le2\left(\frac{\sqrt\kappa-1}{\sqrt\kappa+1}\right)^k\|e_0\|_A.$$
+The square root is the gain. For a grid Laplacian $\kappa\sim h^{-2}$, so CG needs $O(1/h)$ steps and steepest descent $O(1/h^2)$.
+
+{{lab:cg}}
+
+## Matrices that are not SPD
+| Matrix | Method | Note |
+|---|---|---|
+| Symmetric positive definite | CG | Short recurrence, optimal |
+| Symmetric indefinite | MINRES | Short recurrence, minimises the residual |
+| Nonsymmetric | GMRES | Minimises the residual, but stores every basis vector |
+| Nonsymmetric, limited memory | GMRES($m$), BiCGSTAB | Cheap storage, no guarantee |
+
+**GMRES** builds an orthonormal Krylov basis $Q_k$ by Arnoldi's process, $AQ_k=Q_{k+1}\tilde H_k$, and picks $x_k=x_0+Q_ky$ with $y$ minimising $\big\|\,\|r_0\|e_1-\tilde H_ky\big\|$. The residual never increases, but storage grows with $k$, so it is restarted every $m$ steps.
+
+## Preconditioning
+Solve $M^{-1}Ax=M^{-1}b$ instead. A good $M$ makes the eigenvalues of $M^{-1}A$ cluster, and $Mz=r$ must be cheap to solve. Common choices, from weakest to strongest: diagonal (Jacobi), symmetric SOR, incomplete Cholesky or ILU, domain decomposition, and multigrid. With a multigrid preconditioner the iteration count stops depending on the mesh.
+
+```python
+import numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sla
+
+def pcg(A, b, Msolve=lambda r: r, tol=1e-8, maxit=5000):
+    x = np.zeros_like(b); r = b.copy(); z = Msolve(r); p = z.copy(); rz = r @ z
+    for k in range(1, maxit + 1):
+        Ap = A @ p; a = rz / (p @ Ap)
+        x += a * p; r -= a * Ap
+        if np.linalg.norm(r) < tol * np.linalg.norm(b): return x, k
+        z = Msolve(r); new = r @ z
+        p = z + (new / rz) * p; rz = new
+    return x, maxit
+
+for N in (32, 64, 128):
+    T = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(N, N))
+    A = sp.csc_matrix(sp.kronsum(T, T)); b = np.random.default_rng(0).random(N*N)
+    w = 2 / (1 + np.sin(np.pi / (N + 1))); D = A.diagonal()      # SSOR preconditioner
+    L = sla.splu(sp.csc_matrix(sp.tril(A, -1) + sp.diags(D / w)),
+                 permc_spec="NATURAL", diag_pivot_thresh=0)
+    ssor = lambda r: L.solve(D * L.solve(r), "T")
+    print(f"{N}x{N} grid: CG {pcg(A, b)[1]} steps, SSOR-CG {pcg(A, b, ssor)[1]} steps")
+```
+===py
+import math
+A=np.array([[4.,1],[1,3]]);b=np.array([1.,2]);x0=np.array([2.,1])
+r0=b-A@x0;a0=r0@r0/(r0@A@r0);x1=x0+a0*r0;r1=r0-a0*A@r0;b0=r1@r1/(r0@r0);p1=r1+b0*r0;a1=r1@r1/(p1@A@p1);x2=x1+a1*p1
+kap=lambda h:1/math.tan(math.pi*h/2)**2
+kk=kap(.01); itc=math.log(2e6)/math.log((kk**.5+1)/(kk**.5-1)); its=math.log(1e6)/math.log((kk+1)/(kk-1))
+B=np.array([[1.,1],[0,2]]);bb=np.array([1.,1]);Bb=B@bb;y=(Bb@bb)/(Bb@Bb)
+===problem Two CG steps by hand
+Solve $\begin{pmatrix}4&1\\1&3\end{pmatrix}x=\begin{pmatrix}1\\2\end{pmatrix}$ from $x_0=(2,1)^T$ with CG.
+---
+**Step 1.** $r_0=b-Ax_0=(1-9,\,2-5)=(-8,-3)$ and $p_0=r_0$.
+
+$Ap_0=(-35,-17)$, $r_0^Tr_0=73$, $p_0^TAp_0=280+51=331$, so $\alpha_0=73/331=«a0::.5f»$.
+
+$x_1=(2,1)+«a0::.5f»(-8,-3)=(«x1[0]::.5f»,\ «x1[1]::.5f»)$.
+
+**Step 2.** $r_1=r_0-\alpha_0Ap_0=(«r1[0]::.5f»,\ «r1[1]::.5f»)$ and $\beta_0=\dfrac{r_1^Tr_1}{73}=«b0::.6f»$.
+
+$p_1=r_1+\beta_0p_0=(«p1[0]::.5f»,\ «p1[1]::.5f»)$ and $\alpha_1=«a1::.5f»$.
+
+$x_2=x_1+\alpha_1p_1=(«x2[0]::.5f»,\ «x2[1]::.5f»)$.
+
+**Check.** The exact solution is $(1/11,\,7/11)=(0.09091,\,0.63636)$. CG finished in $n=2$ steps, as the theory promises. Also $p_0^TAp_1=«abs(r0@A@p1)::.0e»$, zero up to rounding.
+===problem How many iterations?
+A 2D Laplacian with $h=0.01$ has $\kappa=\cot^2(\pi h/2)$. Estimate the steps needed to cut the energy-norm error by $10^{-6}$ with steepest descent and with CG.
+---
+$\kappa=\cot^2(0.015708)=«kk::.0f»$, so $\sqrt\kappa=«kk**.5::.1f»$.
+
+**Steepest descent:** $\left(\dfrac{\kappa-1}{\kappa+1}\right)^k\le10^{-6}$ gives $k\ge\tfrac{\kappa}{2}\ln10^6\approx«math.ceil(its)»$.
+
+**CG:** $2\left(\dfrac{\sqrt\kappa-1}{\sqrt\kappa+1}\right)^k\le10^{-6}$ gives $k\ge\tfrac{\sqrt\kappa}2\ln(2\times10^6)\approx«math.ceil(itc)»$.
+
+CG is about «its/itc::.0f» times faster. Halving $h$ doubles the CG count and quadruples the other.
+===problem One step of GMRES
+Apply one GMRES step to $A=\begin{pmatrix}1&1\\0&2\end{pmatrix}$, $b=(1,1)^T$, $x_0=0$.
+---
+The Krylov space is spanned by $r_0=b=(1,1)$, so $x_1=y\,(1,1)$. Minimise $\|b-yAb\|$ with $Ab=(2,2)$:
+$$y=\frac{(Ab)^Tb}{(Ab)^T(Ab)}=\frac48=«y::.1f».$$
+So $x_1=(0.5,0.5)$ and the residual is $(1,1)-0.5(2,2)=0$. GMRES has the exact answer after one step, because $b$ happens to be an eigenvector of $A$ with eigenvalue 2. Krylov methods stop as soon as the space contains the solution.
+===quiz Concepts
+Q CG applies only when the matrix is
+- diagonally dominant
++ symmetric positive definite
+- sparse
+- tridiagonal
+E CG minimises $\frac12x^TAx-b^Tx$, which has a unique minimum only if $A$ is SPD.
+Q The main drawback of full GMRES is that
+- its residual can grow
+- it needs $A^T$
++ its storage and work per step grow with the step count
+- it only solves symmetric systems
+E Every basis vector must be kept for orthogonalisation, which is why it is restarted.
+Q A preconditioner changes $\kappa$ from $10^4$ to $100$. CG steps fall by about
+- 100
++ 10
+- 4
+- 2
+E Steps scale with $\sqrt\kappa$, and $\sqrt{100}=10$.
+Q Which choice of $M$ gives convergence in one step but is useless?
+- $M=I$
++ $M=A$
+- $M=\operatorname{diag}(A)$
+- $M=0$
+E $M^{-1}A=I$ is ideal, but solving $Mz=r$ is then the original problem.
+Q $A$ is SPD with only 3 distinct eigenvalues. In exact arithmetic CG needs at most
++ 3 steps
+- $n$ steps
+- $\sqrt n$ steps
+- $\kappa$ steps
+E A polynomial of degree 3 can vanish at all three eigenvalues.
+===quiz Calculations
+Q $r=(1,2)$ and $A=\begin{pmatrix}2&0\\0&1\end{pmatrix}$. What is the steepest descent step $\alpha$?
+= 5/6 ; .005 ; .4f
+E $r^Tr=5$ and $r^TAr=2+4=6$.
+Q For $\kappa=100$, what is the CG convergence factor $\frac{\sqrt\kappa-1}{\sqrt\kappa+1}$?
+= 9/11 ; .005 ; .4f
+E $(10-1)/(10+1)=0.8182$.
+Q Eigenvalues of an SPD matrix run from 0.5 to 200. Bound the CG steps for a factor of $10^{-4}$, using $k=\frac{\sqrt\kappa}2\ln(2\times10^4)$. Round up.
+= math.ceil(10*math.log(2e4)) ; .001 ; .0f
+E $\sqrt{400}=20$, so $k=10\times9.903=99.03$, which rounds up to 100.
+Q In CG, $r_k^Tr_k=0.09$ and $r_{k+1}^Tr_{k+1}=0.0036$. What is $\beta_k$?
+= .04 ; .001 ; .3f
+E $\beta_k=0.0036/0.09=0.04$.

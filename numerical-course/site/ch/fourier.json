@@ -1,0 +1,144 @@
+{
+"id": "fourier",
+"title": "Approximation, Fourier series and the FFT",
+"part": 2,
+"time": 50,
+"goals": [
+"Project a function onto an orthogonal basis",
+"Compute a discrete Fourier transform and read its spectrum",
+"Explain why the FFT costs N log N",
+"Recognise aliasing and the Gibbs effect"
+],
+"books": [
+"briggs-dft",
+"trefethen-atap",
+"powell",
+"strang-cse",
+"press",
+"boyd-spec",
+"gautschi"
+],
+"text": [
+{
+"t": "Best approximation by projection",
+"h": "<p>Interpolation matches a function at points. Approximation keeps it close everywhere. In the inner product <span class=\"m\">(f,g)=\\int w\\,fg\\,dx</span>, the closest element of <span class=\"m\">\\mathrm{span}\\{\\phi_0,\\dots,\\phi_n\\}</span> is the orthogonal projection. When the basis is orthogonal, the coefficients decouple:</p>\n<div class=\"eq\"><span class=\"m d\">c_k=\\frac{(f,\\phi_k)}{(\\phi_k,\\phi_k)}.</span></div>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Family</th>\n<th>Interval</th>\n<th>Weight</th>\n<th>Used for</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Legendre</td>\n<td><span class=\"m\">[-1,1]</span></td>\n<td>1</td>\n<td>Gauss quadrature, finite elements</td>\n</tr>\n<tr>\n<td>Chebyshev</td>\n<td><span class=\"m\">[-1,1]</span></td>\n<td><span class=\"m\">1/\\sqrt{1-x^2}</span></td>\n<td>Near-best uniform approximation</td>\n</tr>\n<tr>\n<td>Fourier</td>\n<td>periodic</td>\n<td>1</td>\n<td>Periodic problems, signals</td>\n</tr>\n</tbody>\n</table></div>\n<p>Chebyshev polynomials satisfy <span class=\"m\">T_n(\\cos\\theta)=\\cos n\\theta</span> and <span class=\"m\">T_{n+1}=2xT_n-T_{n-1}</span>, so a Chebyshev series is a cosine series in disguise.</p>\n"
+},
+{
+"t": "How fast do coefficients decay?",
+"h": "<p>Integrating by parts <span class=\"m\">p</span> times shows that if <span class=\"m\">f^{(p-1)}</span> is continuous and periodic and <span class=\"m\">f^{(p)}</span> is of bounded variation, then <span class=\"m\">|c_k|=O(k^{-p-1})</span>. A jump gives <span class=\"m\">1/k</span>, a corner gives <span class=\"m\">1/k^2</span>, and an analytic function gives geometric decay. Smoothness and rapid convergence are the same thing. At a jump the partial sums overshoot by about 9% of the jump however many terms you take: the <strong>Gibbs phenomenon</strong>.</p>\n<div class=\"lab\" data-lab=\"gibbs\"></div>\n"
+},
+{
+"t": "The discrete Fourier transform",
+"h": "<p>From <span class=\"m\">N</span> samples <span class=\"m\">u_j</span> at <span class=\"m\">x_j=2\\pi j/N</span>,</p>\n<div class=\"eq\"><span class=\"m d\">\\hat u_k=\\sum_{j=0}^{N-1}u_je^{-2\\pi ijk/N},\\qquad u_j=\\frac1N\\sum_{k}\\hat u_ke^{2\\pi ijk/N}.</span></div>\n<p>Wavenumbers <span class=\"m\">k</span> and <span class=\"m\">k+N</span> are identical on the grid, so any content above the <strong>Nyquist</strong> limit <span class=\"m\">N/2</span> appears as a lower frequency. This <strong>aliasing</strong> cannot be undone after sampling; filter first, or sample faster.</p>\n"
+},
+{
+"t": "The FFT",
+"h": "<p>Split the sum into even and odd samples, with <span class=\"m\">\\omega=e^{-2\\pi i/N}</span>:</p>\n<div class=\"eq\"><span class=\"m d\">\\hat u_k=E_k+\\omega^kO_k,\\qquad\\hat u_{k+N/2}=E_k-\\omega^kO_k.</span></div>\n<p>Two half-size transforms and <span class=\"m\">N/2</span> multiplications give the whole answer. So <span class=\"m\">T(N)=2T(N/2)+O(N)</span> and <span class=\"m\">T(N)=O(N\\log_2N)</span>. For <span class=\"m\">N=10^6</span> that is about 50 000 times less work than the <span class=\"m\">N^2</span> sum.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\ndef fft(u):\n    N = len(u)\n    if N == 1: return u.astype(complex)\n    E, O = fft(u[::2]), fft(u[1::2])\n    w = np.exp(-2j*np.pi*np.arange(N//2)/N) * O\n    return np.concatenate([E + w, E - w])\n\nfs, N = 256, 256                       # one second of signal\nt = np.arange(N) / fs\nu = 1.5*np.sin(2*np.pi*20*t) + 0.5*np.sin(2*np.pi*300*t)\nU = fft(u); print(&quot;matches numpy:&quot;, np.allclose(U, np.fft.fft(u)))\namp = 2*abs(U[:N//2]) / N\nprint(&quot;peaks (Hz):&quot;, [(k, round(float(amp[k]), 3)) for k in range(N//2) if amp[k] &gt; 0.1])</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">matches numpy: True\npeaks (Hz): [(20, 1.5), (44, 0.5)]</pre></figure>\n<p>The 300 Hz component shows up at <span class=\"m\">300-256=44</span> Hz: aliasing in action.</p>\n"
+},
+{
+"t": "Fast algorithms built on the FFT",
+"h": "<p>Convolution becomes multiplication, <span class=\"m\">\\widehat{u*v}=\\hat u\\hat v</span>, and differentiation becomes multiplication by <span class=\"m\">ik</span>. Those two facts power fast Poisson solvers, filtering and the spectral methods of Chapter 28.</p>\n"
+}
+],
+"problems": [
+{
+"t": "Best straight line for the exponential",
+"q": "<p>Find the best least-squares linear approximation to <span class=\"m\">e^x</span> on <span class=\"m\">[-1,1]</span>.</p>\n",
+"a": "<p>Use Legendre polynomials <span class=\"m\">P_0=1</span>, <span class=\"m\">P_1=x</span>, with <span class=\"m\">(P_0,P_0)=2</span> and <span class=\"m\">(P_1,P_1)=\\frac23</span>.</p>\n<div class=\"eq\"><span class=\"m d\">c_0=\\frac12\\int_{-1}^1e^xdx=\\frac{e-e^{-1}}2=1.17520,\\qquad c_1=\\frac32\\int_{-1}^1xe^xdx=\\frac32\\cdot\\frac2e=1.10364.</span></div>\n<p>So <span class=\"m\">e^x\\approx1.1752+1.1036\\,x</span>, with <span class=\"m\">L^2</span> error 0.2295.</p>\n<p>The Taylor line <span class=\"m\">1+x</span> has <span class=\"m\">L^2</span> error 0.3481, since it is accurate only near 0.</p>\n"
+},
+{
+"t": "A four-point DFT by hand",
+"q": "<p>Compute the DFT of <span class=\"m\">u=(1,2,0,-1)</span> with the even–odd split.</p>\n",
+"a": "<p>Even samples <span class=\"m\">(1,0)</span>: <span class=\"m\">E_0=1</span>, <span class=\"m\">E_1=1</span>. Odd samples <span class=\"m\">(2,-1)</span>: <span class=\"m\">O_0=1</span>, <span class=\"m\">O_1=3</span>.</p>\n<p>With <span class=\"m\">\\omega=e^{-2\\pi i/4}=-i</span>:</p>\n<p><span class=\"m\">\\hat u_0=E_0+O_0=2</span>, <span class=\"m\">\\ \\hat u_2=E_0-O_0=0</span>,</p>\n<p><span class=\"m\">\\hat u_1=E_1-iO_1=1-3i</span>, <span class=\"m\">\\ \\hat u_3=E_1+iO_1=1+3i</span>.</p>\n<p><strong>Checks.</strong> <span class=\"m\">\\hat u_0=\\sum u_j=2</span>. For real data <span class=\"m\">\\hat u_3=\\overline{\\hat u_1}</span>. Parseval: <span class=\"m\">\\sum|u_j|^2=6</span> and <span class=\"m\">\\frac14(4+10+0+10)=6</span>.</p>\n"
+},
+{
+"t": "Fourier series of a square wave",
+"q": "<p>Expand <span class=\"m\">f(x)=\\operatorname{sign}(x)</span> on <span class=\"m\">(-\\pi,\\pi)</span> and find how many terms bring the error at <span class=\"m\">x=\\pi/2</span> below 0.01.</p>\n",
+"a": "<p><span class=\"m\">f</span> is odd, so only sines appear:</p>\n<div class=\"eq\"><span class=\"m d\">b_k=\\frac2\\pi\\int_0^\\pi\\sin kx\\,dx=\\frac{2(1-\\cos k\\pi)}{k\\pi}=\\begin{cases}\\frac4{k\\pi}&amp;k\\text{ odd}\\\\0&amp;k\\text{ even.}\\end{cases}</span></div>\n<p>At <span class=\"m\">x=\\pi/2</span> the series is <span class=\"m\">\\frac4\\pi\\left(1-\\frac13+\\frac15-\\cdots\\right)=1</span>. It is alternating, so after <span class=\"m\">m</span> terms the error is below the first omitted term, <span class=\"m\">\\dfrac4{\\pi(2m+1)}</span>. Requiring <span class=\"m\">\\le0.01</span> gives <span class=\"m\">2m+1\\ge127.3</span>, so <strong><span class=\"m\">m=64</span></strong> terms are enough. (The actual error is about half that bound, so 32 terms already do it.)</p>\n<p>The <span class=\"m\">1/k</span> decay is the signature of a jump.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "A function's Fourier coefficients decay like <span class=\"m\">1/k^2</span>. The function most likely has",
+"o": [
+"a jump",
+"a corner",
+"a pole on the real axis",
+"no singularities at all"
+],
+"c": 1,
+"e": "A continuous function with a jump in slope gives <span class=\"m\">O(k^{-2})</span>."
+},
+{
+"q": "A 70 Hz tone sampled at 100 Hz appears as",
+"o": [
+"70 Hz",
+"50 Hz",
+"30 Hz",
+"170 Hz"
+],
+"c": 2,
+"e": "The Nyquist limit is 50 Hz, and 70 aliases to <span class=\"m\">100-70=30</span> Hz."
+},
+{
+"q": "Adding more terms to the Fourier series of a square wave makes the overshoot at the jump",
+"o": [
+"vanish",
+"grow",
+"narrower but not lower",
+"lower but wider"
+],
+"c": 2,
+"e": "Gibbs: the height stays near 9% of the jump."
+},
+{
+"q": "Doubling <span class=\"m\">N</span> multiplies the time of an FFT by roughly",
+"o": [
+"1.4",
+"2",
+"4",
+"8"
+],
+"c": 1,
+"e": "<span class=\"m\">N\\log N</span> gives a little more than 2."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "What is <span class=\"m\">T_3(0.5)</span>?",
+"n": -1.0,
+"tol": 0.001,
+"show": "-1",
+"e": "<span class=\"m\">T_3=4x^3-3x=0.5-1.5=-1</span>. Also <span class=\"m\">\\cos(3\\cdot60°)=-1</span>."
+},
+{
+"q": "What is <span class=\"m\">\\hat u_2</span> for <span class=\"m\">u=(3,1,4,1)</span>?",
+"n": 5.0,
+"tol": 0.001,
+"show": "5",
+"e": "<span class=\"m\">3-1+4-1=5</span>."
+},
+{
+"q": "For <span class=\"m\">N=2^{20}</span>, what is the ratio <span class=\"m\">N^2/(N\\log_2N)</span>?",
+"n": 52428.8,
+"tol": 0.01,
+"show": "52429",
+"e": "<span class=\"m\">2^{20}/20=52\\,429</span>."
+},
+{
+"q": "You need to resolve 8 kHz content. What is the lowest sampling rate in kHz?",
+"n": 16.0,
+"tol": 0.001,
+"show": "16",
+"e": "The sampling rate must exceed twice the highest frequency, so 16 kHz is the limit."
+}
+]
+}
+]
+}

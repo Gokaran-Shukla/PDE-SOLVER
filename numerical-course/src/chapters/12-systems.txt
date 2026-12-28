@@ -1,0 +1,123 @@
+id: systems
+title: Nonlinear systems and optimisation
+part: 2
+time: 50
+goals: Apply Newton's method to systems | Globalise with a line search | Compare gradient descent, Newton and BFGS | Handle equality constraints with Lagrange multipliers
+books: nocedal boyd dennis ortega kelley ascher-greif heath
+===text
+## Newton for systems
+For $F(x)=0$ with $F:\mathbb R^n\to\mathbb R^n$, linearise with the Jacobian $J_{ij}=\partial F_i/\partial x_j$ and solve
+$$J(x_k)\,s_k=-F(x_k),\qquad x_{k+1}=x_k+s_k.$$
+Convergence is quadratic near a solution where $J$ is nonsingular. Each step costs a Jacobian and a linear solve. This is the loop at the centre of every implicit nonlinear PDE solver.
+
+To cut the cost, freeze $J$ for several steps (modified Newton), update it with rank-one corrections (**Broyden**), or solve the linear system only roughly with GMRES (**Newton–Krylov**). The last needs only products $Jv\approx\dfrac{F(x+\epsilon v)-F(x)}\epsilon$, so $J$ is never stored.
+
+## Making it converge from far away
+A full Newton step can overshoot. **Damping** takes $x_{k+1}=x_k+\alpha s_k$ and halves $\alpha$ until $\|F\|$ falls enough. **Continuation** solves an easy version of the problem first, such as a low Reynolds number, and uses each answer to start the next.
+
+## Unconstrained optimisation
+At a minimum of $\phi$, $\nabla\phi=0$ and the Hessian $H$ is positive semidefinite.
+
+| Method | Direction | Convergence |
+|---|---|---|
+| Gradient descent | $-\nabla\phi$ | Linear, factor $\frac{\kappa-1}{\kappa+1}$ |
+| Newton | $-H^{-1}\nabla\phi$ | Quadratic |
+| BFGS | $-B^{-1}\nabla\phi$, with $B$ learned from gradients | Superlinear |
+| Gauss–Newton | $-(J^TJ)^{-1}J^Tr$ | For sums of squares, fast if residuals are small |
+
+**Levenberg–Marquardt** adds $\lambda I$ to $J^TJ$, moving between Gauss–Newton (small $\lambda$) and gradient descent (large $\lambda$).
+
+{{lab:descent}}
+
+## Step length
+A step must lower $\phi$ by a fair amount, not merely lower it. The **Armijo condition** asks for $\phi(x+\alpha p)\le\phi(x)+c\,\alpha\nabla\phi^Tp$ with $c\approx10^{-4}$. Start from $\alpha=1$ and halve until it holds.
+
+```python
+import numpy as np
+def newton_system(F, J, x, tol=1e-12, maxit=50):
+    x = np.array(x, float); f = F(x)
+    for k in range(1, maxit + 1):
+        s = np.linalg.solve(J(x), -f); a = 1.0
+        while np.linalg.norm(F(x + a*s)) > (1 - 1e-4*a)*np.linalg.norm(f) and a > 1e-10:
+            a /= 2                              # damping
+        x = x + a*s; f = F(x)
+        print(f"{k}: step {a:<6g} |F| = {np.linalg.norm(f):.2e}")
+        if np.linalg.norm(f) < tol: return x
+F = lambda v: np.array([v[0]**2 + v[1]**2 - 4, np.exp(v[0]) + v[1] - 1])
+J = lambda v: np.array([[2*v[0], 2*v[1]], [np.exp(v[0]), 1]])
+print("solution:", newton_system(F, J, [1, -1]))
+```
+
+## Constraints
+To minimise $\phi(x)$ subject to $c(x)=0$, make the Lagrangian $L=\phi+\lambda^Tc$ stationary. For a quadratic $\phi$ with linear constraints this is one linear **saddle-point** system
+$$\begin{pmatrix}H&C^T\\C&0\end{pmatrix}\begin{pmatrix}x\\\lambda\end{pmatrix}=\begin{pmatrix}g\\d\end{pmatrix}.$$
+The same structure returns in incompressible flow, where the pressure is the Lagrange multiplier that enforces $\nabla\cdot u=0$.
+===py
+import math
+v=np.array([1.,1.]);F2=lambda v:np.array([v[0]**2+v[1]-3,v[0]+v[1]**2-5]);J2=lambda v:np.array([[2*v[0],1],[1,2*v[1]]]);R=[(0,*v,np.linalg.norm(F2(v)))]
+for k in range(1,6): v=v+np.linalg.solve(J2(v),-F2(v)); R.append((k,*v,np.linalg.norm(F2(v))))
+gd=[];p=np.array([10.,1.]);H=np.diag([1.,10.])
+for k in range(4): gd.append((k,*p,.5*p@H@p)); gr=H@p; p=p-(gr@gr)/(gr@H@gr)*gr
+===problem Newton on a 2 by 2 system
+Solve $x^2+y=3$, $x+y^2=5$ from $(1,1)$.
+---
+$$F=\begin{pmatrix}x^2+y-3\\x+y^2-5\end{pmatrix},\qquad J=\begin{pmatrix}2x&1\\1&2y\end{pmatrix}.$$
+**First step.** $F(1,1)=(-1,-3)$ and $J=\begin{pmatrix}2&1\\1&2\end{pmatrix}$. Solving $Js=(1,3)$ gives $s=(-\frac13,\frac53)$, so $x_1=(0.66667,\,2.66667)$.
+
+«tab(['$k$','$x$','$y$','$\\|F\\|$'],R,['d','.8f','.8f','.1e'])»
+
+The solution is $(1,2)$. The norm of $F$ is squared, roughly, at each of the last steps.
+===problem Gradient descent on an ill-conditioned bowl
+Minimise $\phi=\frac12(x^2+10y^2)$ from $(10,1)$ with exact line search. Show the convergence factor.
+---
+$\nabla\phi=(x,10y)$ and $\alpha=\dfrac{g^Tg}{g^THg}$. At $(10,1)$: $g=(10,10)$, $\alpha=\dfrac{200}{100+1000}=\frac2{11}$, so the next point is $(8.1818,-0.8182)$.
+
+«tab(['$k$','$x$','$y$','$\\phi$'],gd,['d','.4f','.4f','.4f'])»
+
+Each step multiplies the point by $\frac{\kappa-1}{\kappa+1}=\frac9{11}=0.8182$ and flips the sign of $y$: the classic zigzag. Newton's method solves this quadratic in one step.
+===problem Minimising on a constraint
+Minimise $x^2+2y^2$ subject to $x+y=6$. Interpret the multiplier.
+---
+$L=x^2+2y^2+\lambda(x+y-6)$. Stationarity gives
+$$2x+\lambda=0,\quad4y+\lambda=0,\quad x+y=6.$$
+So $x=2y$, which gives $y=2$, $x=4$ and $\lambda=-8$. The minimum is $16+8=24$.
+
+**Meaning of $\lambda$.** Relaxing the constraint to $x+y=6+\epsilon$ changes the minimum by about $-\lambda\epsilon=8\epsilon$. Check: with 6.1, the minimum is $\frac23(6.1)^2=«2/3*6.1**2::.4f»$, a rise of «2/3*6.1**2-24::.3f», close to $0.8$.
+===quiz Concepts
+Q Newton–Krylov methods avoid storing the Jacobian by
+- setting it to the identity
++ approximating $Jv$ with a difference of residuals
+- inverting it once
+- using only its diagonal
+E Krylov solvers need only matrix–vector products.
+Q Gradient descent zigzags when
+- the function is convex
++ the Hessian is ill-conditioned
+- the step is exact
+- the gradient is zero
+E The factor $\frac{\kappa-1}{\kappa+1}$ tends to 1 as $\kappa$ grows.
+Q The purpose of a line search is to
+- find the exact minimum along every direction
++ guarantee enough decrease from any starting point
+- compute the Hessian
+- detect constraints
+E A sufficient decrease at each step is what makes the method globally convergent.
+Q BFGS builds its Hessian approximation from
+- second derivatives
++ changes in the gradient between steps
+- random directions
+- the constraint matrix
+E The secant condition $Bs=\Delta g$ feeds curvature in.
+===quiz Calculations
+Q One Newton step for minimising $\phi=x^4-3x^2+x$ from $x=1$. Give the new $x$.
+= 1-(4-6+1)/(12-6) ; .003 ; .4f
+E $\phi'=-1$ and $\phi''=6$, so $x=1+\frac16$.
+Q For $F=(x+y-3,\ xy-2)$ at $(0,1)$, what is the new $y$ after one Newton step?
+= 1 ; .001 ; .3f
+E $J=\begin{pmatrix}1&1\\1&0\end{pmatrix}$ and $-F=(2,2)$, so $s=(2,0)$ and $y=1$.
+Q Minimise $x^2+y^2$ subject to $3x+4y=25$. What is the minimum value?
+= 25 ; .001 ; .0f
+E The squared distance from the origin to the line is $(25/5)^2=25$.
+Q For $\kappa=50$, how many gradient descent steps cut the error by $10^{-3}$? Round up.
+= math.ceil(math.log(1e-3)/math.log(49/51)) ; .001 ; .0f
+E $\ln10^{-3}/\ln(49/51)=172.7$, so 173.

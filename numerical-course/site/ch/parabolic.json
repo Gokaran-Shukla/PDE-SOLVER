@@ -1,0 +1,144 @@
+{
+"id": "parabolic",
+"title": "Finite differences for heat and diffusion",
+"part": 4,
+"time": 60,
+"goals": [
+"Solve the heat equation by FTCS, BTCS and Crank–Nicolson",
+"Respect the diffusion limit",
+"Split 2D problems with ADI",
+"Impose flux and convection boundaries"
+],
+"books": [
+"smith",
+"morton",
+"strikwerda",
+"leveque-fdm",
+"tannehill",
+"hundsdorfer",
+"chapra"
+],
+"text": [
+{
+"t": "The heat equation",
+"h": "<div class=\"eq\"><span class=\"m d\">u_t=\\alpha u_{xx}+q,\\qquad 0&lt;x&lt;L.</span></div>\n<p>Here <span class=\"m\">\\alpha=k/(\\rho c)</span> is the thermal diffusivity. The time for heat to cross a length <span class=\"m\">L</span> is about <span class=\"m\">L^2/\\alpha</span>. That square governs both the physics and the numerical cost.</p>\n"
+},
+{
+"t": "The theta family",
+"h": "<p>Weight the space difference between old and new time levels:</p>\n<div class=\"eq\"><span class=\"m d\">U_j^{n+1}-U_j^n=r\\big[(1-\\theta)\\,\\delta^2U_j^n+\\theta\\,\\delta^2U_j^{n+1}\\big],\\quad r=\\frac{\\alpha\\Delta t}{\\Delta x^2},\\quad\\delta^2U_j=U_{j-1}-2U_j+U_{j+1}.</span></div>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th><span class=\"m\">\\theta</span></th>\n<th>Name</th>\n<th>Error</th>\n<th>Stability</th>\n<th>Work per step</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>0</td>\n<td>FTCS (explicit)</td>\n<td><span class=\"m\">O(\\Delta t+\\Delta x^2)</span></td>\n<td><span class=\"m\">r\\le\\frac12</span></td>\n<td>One formula per point</td>\n</tr>\n<tr>\n<td>1</td>\n<td>BTCS (implicit)</td>\n<td><span class=\"m\">O(\\Delta t+\\Delta x^2)</span></td>\n<td>always, damps ripples</td>\n<td>Tridiagonal solve</td>\n</tr>\n<tr>\n<td><span class=\"m\">\\frac12</span></td>\n<td>Crank–Nicolson</td>\n<td><span class=\"m\">O(\\Delta t^2+\\Delta x^2)</span></td>\n<td>always, may ripple</td>\n<td>Tridiagonal solve</td>\n</tr>\n</tbody>\n</table></div>\n<p>For FTCS, write <span class=\"m\">U_j^{n+1}=rU_{j-1}+(1-2r)U_j+rU_{j+1}</span>. When <span class=\"m\">r\\le\\frac12</span> this is a weighted average with positive weights, so the solution can never exceed its initial and boundary extremes. That discrete <strong>maximum principle</strong> is what the exact equation obeys too.</p>\n<div class=\"lab\" data-lab=\"heat\"></div>\n"
+},
+{
+"t": "The price of explicit steps",
+"h": "<p>Halving <span class=\"m\">\\Delta x</span> forces <span class=\"m\">\\Delta t</span> down by 4. In 3D with <span class=\"m\">N</span> points a side, the total explicit work grows like <span class=\"m\">N^5</span>. Implicit methods allow <span class=\"m\">\\Delta t\\sim\\Delta x</span>, so the total grows like <span class=\"m\">N^4</span> if each solve costs <span class=\"m\">O(N^3)</span>, as multigrid achieves.</p>\n"
+},
+{
+"t": "Two and three dimensions",
+"h": "<p>Explicit 2D needs <span class=\"m\">\\alpha\\Delta t\\left(\\frac1{\\Delta x^2}+\\frac1{\\Delta y^2}\\right)\\le\\frac12</span>. Fully implicit 2D needs a large sparse solve. <strong>ADI</strong> (Peaceman–Rachford) replaces it with tridiagonal solves along rows, then along columns:</p>\n<div class=\"eq\"><span class=\"m d\">\\big(1-\\tfrac{r}2\\delta_x^2\\big)U^*=\\big(1+\\tfrac r2\\delta_y^2\\big)U^n,\\qquad\\big(1-\\tfrac r2\\delta_y^2\\big)U^{n+1}=\\big(1+\\tfrac r2\\delta_x^2\\big)U^*.</span></div>\n<p>It is unconditionally stable and second order in 2D, at <span class=\"m\">O(1)</span> work per point.</p>\n"
+},
+{
+"t": "Boundary conditions",
+"h": "<ul>\n<li><strong>Fixed temperature (Dirichlet):</strong> set the value.</li>\n<li><strong>Fixed flux (Neumann):</strong> <span class=\"m\">-k\\,u_x=q&#x27;&#x27;</span>. Use a ghost point, which gives <span class=\"m\">U_0^{n+1}=U_0+2r(U_1-U_0)+2r\\,\\Delta x\\,q&#x27;&#x27;/k</span> in the explicit scheme.</li>\n<li><strong>Convection (Robin):</strong> <span class=\"m\">-k\\,u_x=h(u_\\infty-u)</span>. The same formula applies with <span class=\"m\">q&#x27;&#x27;=h(u_\\infty-U_0)</span>, and stability tightens to <span class=\"m\">r(1+\\mathrm{Bi})\\le\\frac12</span>, with <span class=\"m\">\\mathrm{Bi}=h\\Delta x/k</span>.</li>\n</ul>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nfrom scipy.linalg import solve_banded\ndef heat(theta, n, dt, T=0.1):\n    x = np.linspace(0, 1, n + 1); u = np.sin(np.pi*x); r = dt*n*n\n    ab = np.zeros((3, n - 1)); ab[0] = ab[2] = -theta*r; ab[1] = 1 + 2*theta*r\n    for _ in range(round(T/dt)):\n        rhs = u[1:-1] + (1 - theta)*r*(u[:-2] - 2*u[1:-1] + u[2:])\n        u[1:-1] = solve_banded((1, 1), ab, rhs)\n    return abs(u - np.exp(-np.pi**2*T)*np.sin(np.pi*x)).max()\nfor th, name in ((0, &quot;FTCS&quot;), (1, &quot;BTCS&quot;), (0.5, &quot;Crank-Nicolson&quot;)):\n    for n, dt in ((10, 0.005), (20, 0.005 if th else 0.00125)):\n        print(f&quot;{name:15s} n={n:3d} dt={dt:&lt;8g} error {heat(th, n, dt):.2e}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">FTCS            n= 10 dt=0.005    error 6.16e-03\nFTCS            n= 20 dt=0.00125  error 1.52e-03\nBTCS            n= 10 dt=0.005    error 1.18e-02\nBTCS            n= 20 dt=0.005    error 9.63e-03\nCrank-Nicolson  n= 10 dt=0.005    error 2.95e-03\nCrank-Nicolson  n= 20 dt=0.005    error 6.82e-04</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Explicit steps by hand",
+"q": "<p>A 4 cm rod at 100 °C has both ends suddenly held at 0 °C. Take <span class=\"m\">\\Delta x=1</span> cm, <span class=\"m\">\\alpha=0.04</span> cm²/s and <span class=\"m\">\\Delta t=10</span> s. March 40 s with FTCS.</p>\n",
+"a": "<p><span class=\"m\">r=\\dfrac{\\alpha\\Delta t}{\\Delta x^2}=\\dfrac{0.04\\times10}{1}=0.4\\le0.5</span>, so the scheme is stable.</p>\n<p>The update is <span class=\"m\">U_j^{new}=0.4U_{j-1}+0.2U_j+0.4U_{j+1}</span>. At <span class=\"m\">t=10</span> s: <span class=\"m\">U_1=0.4(0)+0.2(100)+0.4(100)=60</span> and <span class=\"m\">U_2=100</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">t</span> (s)</th>\n<th style=\"text-align:right\"><span class=\"m\">x=0</span></th>\n<th style=\"text-align:right\">1 cm</th>\n<th style=\"text-align:right\">2 cm</th>\n<th style=\"text-align:right\">3 cm</th>\n<th style=\"text-align:right\">4 cm</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">0.00</td>\n<td style=\"text-align:right\">100.00</td>\n<td style=\"text-align:right\">100.00</td>\n<td style=\"text-align:right\">100.00</td>\n<td style=\"text-align:right\">0.00</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">10</td>\n<td style=\"text-align:right\">0.00</td>\n<td style=\"text-align:right\">60.00</td>\n<td style=\"text-align:right\">100.00</td>\n<td style=\"text-align:right\">60.00</td>\n<td style=\"text-align:right\">0.00</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">20</td>\n<td style=\"text-align:right\">0.00</td>\n<td style=\"text-align:right\">52.00</td>\n<td style=\"text-align:right\">68.00</td>\n<td style=\"text-align:right\">52.00</td>\n<td style=\"text-align:right\">0.00</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">30</td>\n<td style=\"text-align:right\">0.00</td>\n<td style=\"text-align:right\">37.60</td>\n<td style=\"text-align:right\">55.20</td>\n<td style=\"text-align:right\">37.60</td>\n<td style=\"text-align:right\">0.00</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">40</td>\n<td style=\"text-align:right\">0.00</td>\n<td style=\"text-align:right\">29.60</td>\n<td style=\"text-align:right\">41.12</td>\n<td style=\"text-align:right\">29.60</td>\n<td style=\"text-align:right\">0.00</td>\n</tr>\n</tbody>\n</table></div>\n<p>Symmetry about the middle is kept, and no value leaves the range 0 to 100, as the maximum principle requires.</p>\n"
+},
+{
+"t": "What instability looks like",
+"q": "<p>Repeat with <span class=\"m\">r=0.75</span> from a single unit spike in the middle.</p>\n",
+"a": "<p>Now <span class=\"m\">U_j^{new}=0.75U_{j-1}-0.5U_j+0.75U_{j+1}</span>. The middle weight is negative.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\">Step</th>\n<th style=\"text-align:right\"><span class=\"m\">x_0</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_1</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_2</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_3</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_4</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">0.0000</td>\n<td style=\"text-align:right\">0.0000</td>\n<td style=\"text-align:right\">1.0000</td>\n<td style=\"text-align:right\">0.0000</td>\n<td style=\"text-align:right\">0.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">0.0000</td>\n<td style=\"text-align:right\">0.7500</td>\n<td style=\"text-align:right\">-0.5000</td>\n<td style=\"text-align:right\">0.7500</td>\n<td style=\"text-align:right\">0.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">0.0000</td>\n<td style=\"text-align:right\">-0.7500</td>\n<td style=\"text-align:right\">1.3750</td>\n<td style=\"text-align:right\">-0.7500</td>\n<td style=\"text-align:right\">0.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">0.0000</td>\n<td style=\"text-align:right\">1.4062</td>\n<td style=\"text-align:right\">-1.8125</td>\n<td style=\"text-align:right\">1.4062</td>\n<td style=\"text-align:right\">0.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">0.0000</td>\n<td style=\"text-align:right\">-2.0625</td>\n<td style=\"text-align:right\">3.0156</td>\n<td style=\"text-align:right\">-2.0625</td>\n<td style=\"text-align:right\">0.0000</td>\n</tr>\n</tbody>\n</table></div>\n<p>Values turn negative and alternate in sign: negative temperatures out of positive data. On this grid the highest mode is multiplied each step by <span class=\"m\">1-4r\\sin^2\\frac{3\\pi}8=-1.5607</span>, so it grows by 56% a step. Taking <span class=\"m\">\\Delta t</span> smaller by a third cures it completely.</p>\n"
+},
+{
+"t": "One Crank–Nicolson step",
+"q": "<p>Solve <span class=\"m\">u_t=u_{xx}</span>, <span class=\"m\">u(0)=u(1)=0</span>, <span class=\"m\">u(x,0)=\\sin\\pi x</span> with <span class=\"m\">\\Delta x=0.25</span> and <span class=\"m\">\\Delta t=0.0625</span>. Take one step and compare with the exact solution.</p>\n",
+"a": "<p><span class=\"m\">r=0.0625/0.0625=1</span>. With <span class=\"m\">r=1</span> the scheme becomes</p>\n<div class=\"eq\"><span class=\"m d\">-U_{j-1}^{n+1}+4U_j^{n+1}-U_{j+1}^{n+1}=U_{j-1}^n+U_{j+1}^n.</span></div>\n<p>Initial values are <span class=\"m\">(0.70711,\\,1,\\,0.70711)</span>, so the right-hand side is <span class=\"m\">(1,\\,1.41421,\\,1)</span>.</p>\n<p>By symmetry <span class=\"m\">U_1=U_3</span>: <span class=\"m\">4U_1-U_2=1</span> and <span class=\"m\">-2U_1+4U_2=1.41421</span>. Solving, <span class=\"m\">U_1=0.38673</span> and <span class=\"m\">U_2=0.54692</span>.</p>\n<p>The exact middle value is <span class=\"m\">e^{-\\pi^2(0.0625)}=0.53964</span>, so the error is 1.3 %. An explicit step this large would be unstable, since <span class=\"m\">r=1&gt;\\frac12</span>.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "You halve <span class=\"m\">\\Delta x</span> in a 1D FTCS code running at its stability limit. Total work rises by",
+"o": [
+"2",
+"4",
+"8",
+"16"
+],
+"c": 2,
+"e": "Twice as many points and four times as many steps."
+},
+{
+"q": "After a sudden change in boundary temperature, Crank–Nicolson with large <span class=\"m\">r</span> often shows",
+"o": [
+"blow-up",
+"decaying ripples near the boundary",
+"too much smoothing",
+"the exact solution"
+],
+"c": 1,
+"e": "Its factor tends to <span class=\"m\">-1</span> for the highest modes. A few initial backward Euler steps cure it."
+},
+{
+"q": "ADI is popular because",
+"o": [
+"it is explicit",
+"it turns a 2D implicit step into tridiagonal solves",
+"it has no time error",
+"it works only on triangles"
+],
+"c": 1,
+"e": "Rows, then columns, each at <span class=\"m\">O(1)</span> cost per point."
+},
+{
+"q": "BTCS with a very large time step gives",
+"o": [
+"a solution that oscillates",
+"an accurate transient",
+"a smooth solution close to the steady state",
+"a singular matrix"
+],
+"c": 2,
+"e": "Backward Euler is L-stable, so the step jumps towards steady state. The transient is not accurate."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "<span class=\"m\">\\alpha=10^{-5}</span> m²/s, <span class=\"m\">\\Delta x=2</span> mm. What is the largest stable FTCS step in seconds?",
+"n": 0.2,
+"tol": 0.001,
+"show": "0.20",
+"e": "<span class=\"m\">\\Delta t=\\frac{\\Delta x^2}{2\\alpha}=\\frac{4\\times10^{-6}}{2\\times10^{-5}}=0.2</span> s."
+},
+{
+"q": "With <span class=\"m\">r=0.25</span> and neighbours 20, 60, 40, what is the new middle value?",
+"n": 45.0,
+"tol": 0.001,
+"show": "45.0",
+"e": "<span class=\"m\">0.25(20)+0.5(60)+0.25(40)=45</span>."
+},
+{
+"q": "In 3D with equal spacing <span class=\"m\">h=1</span> cm and <span class=\"m\">\\alpha=1</span> cm²/s, what is the largest FTCS step in seconds?",
+"n": 0.16666667,
+"tol": 0.005,
+"show": "0.1667",
+"e": "<span class=\"m\">\\alpha\\Delta t\\cdot\\frac3{h^2}\\le\\frac12</span> gives <span class=\"m\">\\Delta t=\\frac16</span>."
+},
+{
+"q": "One BTCS step with a single interior node, <span class=\"m\">u=50</span>, both ends at 0, <span class=\"m\">r=2</span>. What is the new value?",
+"n": 10.0,
+"tol": 0.001,
+"show": "10.0",
+"e": "<span class=\"m\">(1+2r)U=50</span>, so <span class=\"m\">U=50/5=10</span>."
+}
+]
+}
+]
+}

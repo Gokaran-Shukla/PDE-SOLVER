@@ -27,7 +27,7 @@ Gaining one decimal digit takes about $1/(-\log_{10}\rho)$ steps. Two conditions
 ## The model problem
 For the 2D Laplacian on an $N\times N$ interior grid with $h=1/(N+1)$,
 $$\rho_J=\cos\pi h\approx1-\tfrac{\pi^2h^2}2,\qquad\rho_{GS}=\rho_J^2,\qquad\omega_{opt}=\frac2{1+\sin\pi h},\quad\rho_{SOR}=\omega_{opt}-1.$$
-Jacobi needs $O(N^2)$ sweeps and optimal SOR only $O(N)$. On a $100\times100$ grid that is roughly 14 000 sweeps against 230 for six digits.
+Jacobi needs $O(N^2)$ sweeps and optimal SOR only $O(N)$. On a $100\times100$ grid that is roughly 28 500 sweeps against 220 for six digits.
 
 {{lab:relax}}
 

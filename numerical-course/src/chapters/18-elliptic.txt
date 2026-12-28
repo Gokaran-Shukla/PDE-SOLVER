@@ -1,0 +1,130 @@
+id: elliptic
+title: Finite differences for Poisson and Laplace
+part: 4
+time: 50
+goals: Assemble the five-point system | Use the discrete maximum principle | Treat Neumann edges and curved boundaries | Choose an efficient solver
+books: smith morton leveque-fdm strikwerda varga elman johnson
+===text
+## Steady states and potentials
+$-\nabla^2u=f$ describes steady heat flow, electrostatics, gravity, groundwater, membrane deflection, and the pressure in every incompressible flow code. There is no time and no direction of travel: all unknowns are coupled and must be solved together.
+
+## The five-point formula
+On a square grid of spacing $h$,
+$$\frac{4U_{i,j}-U_{i-1,j}-U_{i+1,j}-U_{i,j-1}-U_{i,j+1}}{h^2}=f_{i,j}.$$
+When $f=0$, each value is the **average of its four neighbours**. Numbering the unknowns row by row gives a block tridiagonal matrix $A=T\otimes I+I\otimes T$, symmetric positive definite with at most five nonzeros in a row.
+
+The truncation error is $-\frac{h^2}{12}(u_{xxxx}+u_{yyyy})$. The **discrete maximum principle** (if $f\le0$ the maximum lies on the boundary) gives $\|A^{-1}\|_\infty\le\frac18$ on the unit square, so $\|e\|_\infty\le\frac{h^2}{96}\big(\|u_{xxxx}\|_\infty+\|u_{yyyy}\|_\infty\big)$: second-order convergence, provided that $u$ is smooth enough.
+
+{{lab:laplace}}
+
+## Higher order
+The nine-point formula with weights $\frac1{6h^2}\begin{pmatrix}1&4&1\\4&-20&4\\1&4&1\end{pmatrix}$ has error $\frac{h^2}{12}\nabla^4u+O(h^4)$. Since $\nabla^4u=-\nabla^2f$ is known, adding $\frac{h^2}{12}\nabla^2f$ to the right-hand side gives fourth order on the same small stencil.
+
+## Boundaries
+**Neumann edges.** Reflect: a ghost value $U_{-1,j}=U_{1,j}$ for zero flux. If every edge is Neumann, the solution is fixed only up to a constant, and one exists only if the sources balance the boundary flux.
+
+**Curved boundaries.** Where a grid line meets the boundary at distance $\theta h$ from a node, with $0<\theta<1$, use the uneven (Shortley–Weller) formula
+$$u_{xx}\approx\frac2{h^2}\left[\frac{u_B}{\theta(1+\theta)}+\frac{u_W}{1+\theta}-\frac{u_P}\theta\right].$$
+
+**Corners.** At a re-entrant corner of angle $\omega>\pi$ the gradient is infinite, with $u\sim r^{\pi/\omega}$. On an L-shaped region the order falls to about $\frac43$ on a uniform grid. Refine near the corner.
+
+## Which solver?
+| Method for $N^2$ unknowns | Work |
+|---|---|
+| Banded Cholesky | $O(N^4)$ |
+| Jacobi, Gauss–Seidel | $O(N^4)$ |
+| Optimal SOR, plain CG | $O(N^3)$ |
+| Sparse Cholesky, nested dissection | $O(N^3)$ |
+| Fast Fourier solver | $O(N^2\log N)$ |
+| Multigrid | $O(N^2)$ |
+
+```python
+import numpy as np, scipy.sparse as sp
+from scipy.sparse.linalg import spsolve
+def poisson(N):
+    h = 1/N; x = np.linspace(0, 1, N + 1)[1:-1]; X, Y = np.meshgrid(x, x)
+    T = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(N-1, N-1))/h**2
+    A = sp.csc_matrix(sp.kronsum(T, T))
+    exact = np.sin(np.pi*X)*np.exp(Y)*Y*(1 - Y)
+    f = np.sin(np.pi*X)*np.exp(Y)*(np.pi**2*Y*(1 - Y) + 3*Y + Y**2)
+    return abs(spsolve(A, f.ravel()) - exact.ravel()).max()
+old = None
+for N in (8, 16, 32, 64, 128):
+    e = poisson(N); print(f"N={N:4d}  max error {e:.3e}", "" if old is None else f" order {np.log2(old/e):.2f}"); old = e
+```
+===py
+import math
+A9=np.zeros((4,4))
+M=np.array([[4.,-1,-1,0],[-1,4,0,-1],[-1,0,4,-1],[0,-1,-1,4]]);sl=np.linalg.solve(M,[100.,100,0,0])
+def lam(m,n,h): return 4/h**2*(math.sin(m*math.pi*h/2)**2+math.sin(n*math.pi*h/2)**2)
+pc={h:1/lam(1,1,h) for h in(.5,.25,.125)}
+def cen(N):
+    h=1/N;T=sp.diags([-1,2,-1],[-1,0,1],shape=(N-1,N-1))/h**2
+    u=spsolve(sp.csc_matrix(sp.kronsum(T,T)),np.ones((N-1)**2));return u.reshape(N-1,N-1)[N//2-1,N//2-1]
+tr=0.0736713533
+===problem A heated plate on a coarse grid
+A square plate has its top edge at 100 and the other edges at 0. Use a grid with 2 by 2 interior nodes to find the temperatures.
+---
+Name the nodes: top row $u_1,u_2$ and bottom row $u_3,u_4$. Averages of four neighbours give
+$$\begin{aligned}4u_1-u_2-u_3&=100\\4u_2-u_1-u_4&=100\\4u_3-u_1-u_4&=0\\4u_4-u_2-u_3&=0\end{aligned}$$
+By symmetry $u_1=u_2$ and $u_3=u_4$, so $3u_1-u_3=100$ and $3u_3=u_1$. Hence
+$$u_1=u_2=«sl[0]::.1f»,\qquad u_3=u_4=«sl[2]::.1f».$$
+**Check.** Rotating the hot edge through all four sides and adding the solutions must give 100 everywhere. Node 1 receives $37.5+37.5+12.5+12.5=100$.
+===problem Torsion of a square bar
+Solve $-\nabla^2u=1$ on the unit square with $u=0$ on the boundary, using $h=\frac12$ and $h=\frac14$. Extrapolate the central value.
+---
+**$h=\frac12$:** one unknown. $\dfrac{4u}{0.25}=1$ gives $u=0.0625$.
+
+**$h=\frac14$:** nine unknowns, three distinct by symmetry: corner $a$, edge $b$, centre $c$. With $h^2=0.0625$,
+$$4a-2b=0.0625,\quad4b-2a-c=0.0625,\quad4c-4b=0.0625.$$
+From the first and third, $a=\frac{0.0625+2b}4$ and $c=b+0.015625$. Substituting into the second gives $2b=0.109375$, so $b=0.054688$, $c=«cen(4)::.6f»$ and $a=0.042969$.
+
+**Richardson:** $c^*=0.070313+\dfrac{0.070313-0.0625}3=«cen(4)+(cen(4)-.0625)/3::.6f»$.
+
+The exact value is $0.073671$. The errors are «100*(1-.0625/tr)::.0f» %, «100*(1-cen(4)/tr)::.1f» % and «100*(1-(cen(4)+(cen(4)-.0625)/3)/tr)::.1f» %.
+===problem A curved boundary
+At node $P$, the east neighbour lies on the boundary at distance $0.6h$ with $u_B=50$. The other neighbours are $u_W=20$, $u_N=30$, $u_S=26$. Find $u_P$ for Laplace's equation.
+---
+In $x$, use the uneven formula with $\theta=0.6$:
+$$h^2u_{xx}\approx2\left[\frac{50}{0.6\cdot1.6}+\frac{20}{1.6}-\frac{u_P}{0.6}\right]=2[52.0833+12.5]-3.3333u_P=129.1667-3.3333u_P.$$
+In $y$: $h^2u_{yy}\approx30+26-2u_P$.
+
+Setting the sum to zero gives $185.1667=5.3333u_P$, so $u_P=«(129.1666667+56)/(2/.6+2)::.3f»$. Treating the boundary as if it were a full $h$ away would give $31.5$, an error of about 9%.
+===quiz Concepts
+Q For Laplace's equation, the largest interior value of a five-point solution is
+- always at the centre
++ never larger than the largest boundary value
+- unlimited
+- equal to the average of the corners
+E That is the discrete maximum principle.
+Q With zero-flux conditions on every edge, the discrete Poisson matrix is
+- positive definite
++ singular
+- diagonal
+- unsymmetric
+E Adding a constant changes nothing. Fix one value or the mean.
+Q The fastest solver for large grids, in order of work, is
+- Gauss–Seidel
+- banded Cholesky
+- conjugate gradients
++ multigrid
+E Multigrid does $O(1)$ work per unknown.
+Q On an L-shaped domain a uniform-grid code converges with order about 1.3 where 2 was expected. The cause is most likely
+- a coding error
++ the singularity at the re-entrant corner
+- rounding error
+- the direct solver
+E $u\sim r^{2/3}$ there, so the fourth derivatives in the error formula do not exist.
+===quiz Calculations
+Q Four neighbours are 10, 20, 30, 60 and $f=0$. What is the centre value?
+= 30 ; .001 ; .0f
+E The average: $120/4$.
+Q $-\nabla^2u=16$, $h=0.5$, one interior node, $u=0$ on the boundary. What is $u$?
+= 1 ; .001 ; .2f
+E $4u/0.25=16$ gives $u=1$.
+Q How many nonzeros has the five-point matrix for a $10\times10$ interior grid?
+= 460 ; .001 ; .0f
+E $5n^2-4n=500-40=460$, since boundary-adjacent nodes lose a neighbour.
+Q A grid with $h=0.02$ has error $4\times10^{-4}$. What $h$ gives $10^{-6}$ with second order?
+= .001 ; .01 ; .4f
+E The error must fall by 400, so $h$ falls by 20.

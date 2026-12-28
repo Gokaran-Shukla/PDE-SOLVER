@@ -1,0 +1,130 @@
+id: fd-theory
+title: PDEs and the theory of finite differences
+part: 4
+time: 60
+goals: Classify a PDE and choose suitable data | Find the truncation error of a scheme | Test stability by von Neumann analysis | State and use the Lax equivalence theorem
+books: leveque-fdm strikwerda morton richtmyer smith thomas gustafsson quarteroni-pde
+===text
+## Three kinds of equation
+For $Au_{xx}+2Bu_{xy}+Cu_{yy}+\dots=0$, look at $B^2-AC$.
+
+| Type | $B^2-AC$ | Model | Behaviour | Data needed |
+|---|---|---|---|---|
+| Elliptic | $<0$ | Poisson $\nabla^2u=f$ | Every point feels every other | Boundary values all round |
+| Parabolic | $=0$ | Heat $u_t=\alpha u_{xx}$ | Smooths, runs one way in time | Initial and boundary values |
+| Hyperbolic | $>0$ | Wave $u_{tt}=c^2u_{xx}$ | Finite speed, keeps sharp fronts | Initial values, inflow boundaries |
+
+A problem is **well posed** if a solution exists, is unique and depends continuously on the data. The backward heat equation fails the last test: noise of wavenumber $k$ grows like $e^{\alpha k^2t}$. No numerical method can rescue it.
+
+## From derivatives to a scheme
+On a grid $x_j=jh$, $t_n=nk$, write $U_j^n\approx u(x_j,t_n)$. The explicit scheme for the heat equation (FTCS) is
+$$\frac{U_j^{n+1}-U_j^n}{k}=\alpha\frac{U_{j-1}^n-2U_j^n+U_{j+1}^n}{h^2}.$$
+
+## Consistency
+Put the exact solution into the scheme and expand in Taylor series. For FTCS,
+$$\tau=\tfrac k2u_{tt}-\tfrac{\alpha h^2}{12}u_{xxxx}+\dots=O(k+h^2).$$
+A scheme is **consistent** if $\tau\to0$ as $h,k\to0$. Since $u_{tt}=\alpha^2u_{xxxx}$, the two terms cancel when $\alpha k/h^2=\frac16$, and the scheme is then fourth order in space.
+
+## Von Neumann stability
+On a periodic grid with constant coefficients, each Fourier mode evolves alone. Insert $U_j^n=g^ne^{ij\theta}$ with $\theta=\xi h$. For FTCS with $r=\alpha k/h^2$,
+$$g(\theta)=1-4r\sin^2\tfrac\theta2.$$
+Stability requires $|g(\theta)|\le1+O(k)$ for every $\theta$. The worst mode is the grid-scale sawtooth, $\theta=\pi$, where $g=1-4r$. So **$r\le\frac12$**.
+
+{{lab:vonneumann}}
+
+## The Lax equivalence theorem
+> For a well-posed linear initial value problem, a consistent scheme converges **if and only if** it is stable.
+
+Consistency is checked with Taylor series and stability with Fourier series, so convergence, which is hard to prove directly, follows from two routine calculations.
+
+## The modified equation
+Schemes do not solve the given PDE exactly. They solve a nearby one better. First-order upwind for $u_t+au_x=0$ really solves
+$$u_t+au_x=\tfrac{ah}2(1-\nu)\,u_{xx}+\dots,\qquad\nu=\frac{ak}h.$$
+The extra term is **numerical diffusion**. A leading even derivative smears fronts; a leading odd derivative makes them ripple (**numerical dispersion**).
+
+```python
+import sympy as sp
+x, t, h, k, al = sp.symbols("x t h k alpha", positive=True)
+u = sp.Function("u")
+def taylor(dx, dt, n=6):
+    return sum(sp.binomial(i + j, i)*dx**i*dt**j/sp.factorial(i + j)
+               * sp.Symbol(f"u_{'x'*i}{'t'*j}" if i + j else "u")
+               for i in range(n + 1) for j in range(3))
+tau = (taylor(0, k) - taylor(0, 0))/k - al*(taylor(-h, 0) - 2*taylor(0, 0) + taylor(h, 0))/h**2
+print("tau =", sp.expand(tau.subs(sp.Symbol("u_t"), al*sp.Symbol("u_xx"))))
+```
+===py
+import math
+import numpy as np
+===problem Classify and choose data
+Classify (a) $u_{xx}+4u_{xy}+3u_{yy}=0$, (b) $u_{xx}+2u_{xy}+u_{yy}=u_x$, (c) $yu_{xx}+u_{yy}=0$. Find the characteristics of (a).
+---
+Match with $Au_{xx}+2Bu_{xy}+Cu_{yy}$.
+
+**(a)** $A=1,\ B=2,\ C=3$: $B^2-AC=1>0$, hyperbolic.
+
+**(b)** $A=B=C=1$: $B^2-AC=0$, parabolic.
+
+**(c)** $A=y,\ C=1$: $B^2-AC=-y$. Elliptic for $y>0$, hyperbolic for $y<0$. This is the Tricomi equation, a model of transonic flow, where the equation changes type across the sonic line.
+
+**Characteristics of (a):** $\dfrac{dy}{dx}=\dfrac{B\pm\sqrt{B^2-AC}}A=2\pm1$, so $y-3x=$ const and $y-x=$ const. The general solution is $u=F(y-3x)+G(y-x)$.
+===problem Von Neumann analysis of Crank–Nicolson
+Show that Crank–Nicolson for $u_t=\alpha u_{xx}$ is unconditionally stable. Evaluate $g$ at the worst mode for $r=5$.
+---
+The scheme averages the space difference over both time levels. Insert $g^ne^{ij\theta}$ and let $s=\sin^2\frac\theta2$:
+$$g-1=\tfrac r2(-4s)(g+1)\quad\Longrightarrow\quad g=\frac{1-2rs}{1+2rs}.$$
+For any $r>0$ and $0\le s\le1$, the numerator is smaller in size than the denominator, so $|g|\le1$ always.
+
+At $\theta=\pi$, $r=5$: $g=\dfrac{1-10}{1+10}=«-9/11::.4f»$. The mode is stable but flips sign each step and takes «math.log(.01)/math.log(9/11)::.0f» steps to fall to 1%. That is the source of the ripples Crank–Nicolson shows after rough initial data.
+===problem A scheme that is always unstable
+Analyse forward time, centred space for advection: $\dfrac{U_j^{n+1}-U_j^n}k+a\dfrac{U_{j+1}^n-U_{j-1}^n}{2h}=0$.
+---
+Inserting the Fourier mode, with $\nu=ak/h$:
+$$g=1-\tfrac\nu2(e^{i\theta}-e^{-i\theta})=1-i\nu\sin\theta,\qquad|g|^2=1+\nu^2\sin^2\theta>1.$$
+Every mode except $\theta=0,\pi$ grows, for any fixed $\nu$. With $\nu=0.5$ and $\theta=\pi/2$, $|g|=\sqrt{1.25}=«1.25**.5::.4f»$, so 100 steps amplify it by «1.25**50::.1e».
+
+The modified equation explains why: the leading error is $-\frac{a^2k}2u_{xx}$, a **negative** diffusion. Adding exactly that much positive diffusion back gives the Lax–Wendroff scheme.
+===quiz Concepts
+Q Steady incompressible potential flow around a wing is governed by an equation of which type?
++ Elliptic
+- Parabolic
+- Hyperbolic
+- It has no type
+E Laplace's equation: the wing affects the flow everywhere, including upstream.
+Q The Lax equivalence theorem applies to
+- all nonlinear conservation laws
++ well-posed linear initial value problems
+- only elliptic problems
+- schemes with variable time steps only
+E Linearity matters. For nonlinear problems with shocks, stronger conditions are needed (Chapter 21).
+Q A scheme's modified equation has leading error term $+\mu u_{xxx}$. You expect
+- smeared fronts
++ ripples near sharp fronts
+- exact transport
+- growth without limit
+E Odd derivatives make different wavelengths travel at different speeds.
+Q In von Neumann analysis, $\theta=\pi$ corresponds to
+- the constant mode
+- the longest wave
++ a sawtooth that alternates at each grid point
+- a wave the grid cannot show
+E $e^{ij\pi}=(-1)^j$, the shortest wave on the grid.
+Q Which statement is true of the backward heat equation?
+- An implicit scheme makes it solvable
+- It is hyperbolic
++ It is ill-posed, because high wavenumbers grow without bound
+- It needs one more boundary condition
+E Growth like $e^{\alpha k^2t}$ destroys continuous dependence on the data.
+===quiz Calculations
+Q For FTCS with $r=0.4$, what is $g$ at $\theta=\pi$?
+= -.6 ; .001 ; .2f
+E $1-4(0.4)=-0.6$. Stable, but it alternates in sign.
+Q Compute $B^2-AC$ for $2u_{xx}+6u_{xy}+u_{yy}=0$.
+= 7 ; .001 ; .0f
+E $B=3$, so $9-2=7>0$: hyperbolic.
+Q Upwind with $a=2$, $h=0.1$, $\nu=0.5$. What is the numerical diffusion coefficient?
+= .05 ; .001 ; .3f
+E $\frac{ah}2(1-\nu)=\frac{0.2}2(0.5)=0.05$.
+Q For FTCS the leading error vanishes at $r=\frac16$. With $\alpha=1$ and $h=0.1$, what is that $k$, in units of $10^{-3}$?
+= 1/.6 ; .005 ; .4f
+E $k=h^2/6=1.667\times10^{-3}$.

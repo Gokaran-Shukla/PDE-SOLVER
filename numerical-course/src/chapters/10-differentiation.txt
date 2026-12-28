@@ -1,0 +1,122 @@
+id: differentiation
+title: Numerical differentiation and extrapolation
+part: 2
+time: 40
+goals: Derive difference formulas from Taylor series | Find the order of accuracy | Raise the order with Richardson extrapolation | Differentiate without truncation error
+books: burden atkinson leveque-fdm ralston press ascher-greif kincaid
+===text
+## Difference formulas from Taylor series
+Expand about $x$:
+$$f(x\pm h)=f\pm hf'+\tfrac{h^2}2f''\pm\tfrac{h^3}6f'''+\tfrac{h^4}{24}f^{(4)}\pm\cdots$$
+Combine the expansions so that unwanted terms cancel.
+
+| Formula | Approximates | Leading error |
+|---|---|---|
+| $\frac{f(x+h)-f(x)}h$ | $f'$ | $\frac h2f''$ |
+| $\frac{f(x+h)-f(x-h)}{2h}$ | $f'$ | $\frac{h^2}6f'''$ |
+| $\frac{-3f(x)+4f(x+h)-f(x+2h)}{2h}$ | $f'$ at an edge | $-\frac{h^2}3f'''$ |
+| $\frac{f(x+h)-2f(x)+f(x-h)}{h^2}$ | $f''$ | $\frac{h^2}{12}f^{(4)}$ |
+| $\frac{-f_{+2}+8f_{+1}-8f_{-1}+f_{-2}}{12h}$ | $f'$ | $-\frac{h^4}{30}f^{(5)}$ |
+
+**Any stencil.** To approximate $f^{(m)}(x)$ from points $x+s_jh$, solve the small linear system
+$$\sum_jc_js_j^{\,k}=m!\,\delta_{km},\qquad k=0,\dots,n-1,$$
+then divide by $h^m$. It says that the formula must be exact for every polynomial of degree below $n$.
+
+```python
+import numpy as np
+from math import factorial
+def weights(s, m):
+    s = np.asarray(s, float); n = len(s)
+    V = np.vander(s, n, increasing=True).T
+    rhs = np.zeros(n); rhs[m] = factorial(m)
+    return np.linalg.solve(V, rhs)
+print("f'  one-sided :", weights([0, 1, 2], 1))
+print("f'' five-point:", np.round(weights([-2, -1, 0, 1, 2], 2) * 12, 10), "/ 12")
+```
+
+## Order of accuracy, measured
+If $E(h)\approx Ch^p$, then $p\approx\log_2\dfrac{E(h)}{E(h/2)}$. Halve the step and look at the ratio: 2 means first order, 4 second, 16 fourth. This is the most useful test in scientific computing. Code that should be second order and shows ratios near 2 has a bug.
+
+{{lab:order}}
+
+## Richardson extrapolation
+If the error expansion is known, two answers combine into a better one. With $D(h)=D+Ch^p+O(h^q)$,
+$$D\approx D(h/2)+\frac{D(h/2)-D(h)}{2^p-1}.$$
+The leading term cancels and the order rises to $q$. The correction term also serves as an error estimate for $D(h/2)$. The same idea gives Romberg integration (Chapter 11), step control for ODEs (Chapter 13) and grid convergence studies in CFD (Chapter 35).
+
+## Differentiating without subtraction
+Rounding limits every difference formula. Two methods avoid it. The **complex step** $f'(x)\approx\operatorname{Im}f(x+ih)/h$ has error $O(h^2)$ and no cancellation, so $h=10^{-20}$ is fine. **Automatic differentiation** applies the chain rule to each operation in the code and is exact to rounding. It is how the Jacobians in modern solvers and all of deep learning are computed.
+===py
+import math,cmath
+f=math.sin
+T=[]
+D=lambda h:(math.exp(1+h)-math.exp(1-h))/(2*h)
+a,b,c=D(.4),D(.2),D(.1);a1=(4*b-a)/3;b1=(4*c-b)/3;a2=(16*b1-a1)/15
+fc=lambda x:cmath.exp(x)/(cmath.sin(x)**3+cmath.cos(x)**3)**.5
+cs=fc(1.5+1e-20j).imag/1e-20
+ff=lambda x:fc(x).real
+cd=lambda h:(ff(1.5+h)-ff(1.5-h))/(2*h)
+===problem Three formulas compared
+Estimate the derivative of $\sin x$ at $x=1$ with $h=0.1$ using forward, central and five-point formulas. The exact value is $\cos1=0.540302$.
+---
+«tab(['Formula','Value','Error','Predicted leading error'],[('Forward',(f(1.1)-f(1))/.1,(f(1.1)-f(1))/.1-math.cos(1),-.05*math.sin(1)),('Central',(f(1.1)-f(.9))/.2,(f(1.1)-f(.9))/.2-math.cos(1),-.01/6*math.cos(1)),('Five-point',(-f(1.2)+8*f(1.1)-8*f(.9)+f(.8))/1.2,(-f(1.2)+8*f(1.1)-8*f(.9)+f(.8))/1.2-math.cos(1),-1e-4/30*math.cos(1))],['','.8f','.2e','.2e'])»
+
+The predictions $\frac h2f''$, $\frac{h^2}6f'''$ and $-\frac{h^4}{30}f^{(5)}$ match the actual errors closely, so they can be trusted for planning.
+===problem Richardson extrapolation
+Differentiate $e^x$ at $x=1$ with central differences at $h=0.4,\,0.2,\,0.1$ and extrapolate twice.
+---
+The central difference has an expansion in even powers, so the factors are $2^2-1=3$ and $2^4-1=15$.
+
+«tab(['$h$','$D(h)$','1st extrapolation','2nd extrapolation'],[('0.4',a,'',''),('0.2',b,a1,''),('0.1',c,b1,a2)],['','.8f','.8f','.8f'])»
+
+For example $D_1=\dfrac{4(«b::.6f»)-«a::.6f»}3=«a1::.6f»$.
+
+The exact value is $e=2.71828183$. Errors along the bottom row are «c-math.e::.1e», «b1-math.e::.1e» and «a2-math.e::.1e». Three crude values gave about seven digits.
+===problem Complex step against central difference
+Differentiate $f(x)=\dfrac{e^x}{\sqrt{\sin^3x+\cos^3x}}$ at $x=1.5$ to full precision.
+---
+The complex step with $h=10^{-20}$ gives $f'(1.5)=\operatorname{Im}f(1.5+10^{-20}i)/10^{-20}=$ **«cs::.13f»**.
+
+Central differences for comparison:
+
+«tab(['$h$','Central difference','Difference from complex step'],[(f'{h:.0e}',cd(h),abs(cd(h)-cs)) for h in(1e-2,1e-4,1e-6,1e-8,1e-10)],['','.12f','.1e'])»
+
+The central error falls until about $h=10^{-5}$ or $10^{-6}$, then rounding takes over. The complex step has no such floor.
+===quiz Concepts
+Q Halving $h$ divides the error by about 16. The method's order is
+- 2
+- 3
++ 4
+- 16
+E $\log_216=4$.
+Q Why does Richardson extrapolation work?
+- It uses smaller rounding units
++ It cancels the known leading term of the error
+- It averages random errors
+- It uses more accurate arithmetic
+E Two values with the same $C$ let you eliminate $Ch^p$.
+Q The three-point formula $\frac{f_{+1}-2f_0+f_{-1}}{h^2}$ is exact for polynomials up to degree
+- 1
+- 2
++ 3
+- 4
+E The error involves $f^{(4)}$, which vanishes for cubics.
+Q The complex step can use $h=10^{-20}$ because
+- complex numbers have more digits
++ no nearly equal numbers are subtracted
+- its truncation error is zero
+- $h$ cancels exactly
+E The derivative sits alone in the imaginary part, so nothing cancels.
+===quiz Calculations
+Q $f(1.9)=6.6859,\ f(2)=7.3891,\ f(2.1)=8.1662$. Estimate $f''(2)$.
+= (6.6859-2*7.3891+8.1662)/.01 ; .003 ; .2f
+E $(6.6859-14.7782+8.1662)/0.01=7.39$.
+Q $D(0.2)=3.120$ and $D(0.1)=3.030$ for a second-order formula. Extrapolate.
+= 3 ; .0005 ; .3f
+E $3.030+\frac{3.030-3.120}{3}=3.000$.
+Q Errors at $h=0.1$ and $0.05$ are $4.2\times10^{-3}$ and $5.3\times10^{-4}$. What is the observed order?
+= math.log2(42/5.3) ; .01 ; .2f
+E $\log_2(4.2/0.53)=2.99$, so third order.
+Q In the weights for $f'$ at $x$ from $x,x+h,x+2h$, what is the coefficient of $f(x+h)$, times $h$?
+= 2 ; .001 ; .0f
+E $\frac{4}{2h}$, so the coefficient is $2/h$.

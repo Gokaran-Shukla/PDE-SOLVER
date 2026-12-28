@@ -1,0 +1,151 @@
+{
+"id": "krylov",
+"title": "Krylov methods and preconditioning",
+"part": 1,
+"time": 55,
+"goals": [
+"Derive conjugate gradients from energy minimisation",
+"Predict CG iterations from the condition number",
+"Choose between CG, MINRES, GMRES and BiCGSTAB",
+"Explain what a preconditioner must do"
+],
+"books": [
+"saad",
+"greenbaum",
+"trefethen-bau",
+"golub",
+"kelley",
+"demmel",
+"elman"
+],
+"text": [
+{
+"t": "Solving by minimising",
+"h": "<p>For symmetric positive definite <span class=\"m\">A</span>, solving <span class=\"m\">Ax=b</span> is the same as minimising the energy</p>\n<div class=\"eq\"><span class=\"m d\">\\phi(x)=\\tfrac12x^TAx-b^Tx,\\qquad\\nabla\\phi=Ax-b=-r.</span></div>\n<p><strong>Steepest descent</strong> walks along <span class=\"m\">r</span> with the best step <span class=\"m\">\\alpha=\\dfrac{r^Tr}{r^TAr}</span>. On an elongated bowl it zigzags, and its error in the energy norm shrinks by only <span class=\"m\">\\frac{\\kappa-1}{\\kappa+1}</span> per step.</p>\n"
+},
+{
+"t": "Conjugate gradients",
+"h": "<p>The fix is to choose directions that do not undo each other's work. Directions with <span class=\"m\">p_i^TAp_j=0</span> are <strong>A-conjugate</strong>: once <span class=\"m\">\\phi</span> is minimised along <span class=\"m\">p_i</span>, later steps never spoil it. CG builds them from the residuals with a two-term recurrence:</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Algorithm</span><button class=\"copy\">Copy</button></div><pre><code>r = b - A x;  p = r\nrepeat\n    alpha = (r·r) / (p·A p)\n    x = x + alpha p\n    r_new = r - alpha A p\n    beta = (r_new·r_new) / (r·r)\n    p = r_new + beta p;  r = r_new</code></pre></figure>\n<p>Each step costs one product with <span class=\"m\">A</span>, two inner products and three vector updates. After <span class=\"m\">k</span> steps, <span class=\"m\">x_k</span> minimises the energy over the whole <strong>Krylov space</strong> <span class=\"m\">\\mathrm{span}\\{r_0,Ar_0,\\dots,A^{k-1}r_0\\}</span>. In exact arithmetic it finishes in at most <span class=\"m\">n</span> steps. In practice it is used as an iteration, with</p>\n<div class=\"eq\"><span class=\"m d\">\\|e_k\\|_A\\le2\\left(\\frac{\\sqrt\\kappa-1}{\\sqrt\\kappa+1}\\right)^k\\|e_0\\|_A.</span></div>\n<p>The square root is the gain. For a grid Laplacian <span class=\"m\">\\kappa\\sim h^{-2}</span>, so CG needs <span class=\"m\">O(1/h)</span> steps and steepest descent <span class=\"m\">O(1/h^2)</span>.</p>\n<div class=\"lab\" data-lab=\"cg\"></div>\n"
+},
+{
+"t": "Matrices that are not SPD",
+"h": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Matrix</th>\n<th>Method</th>\n<th>Note</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Symmetric positive definite</td>\n<td>CG</td>\n<td>Short recurrence, optimal</td>\n</tr>\n<tr>\n<td>Symmetric indefinite</td>\n<td>MINRES</td>\n<td>Short recurrence, minimises the residual</td>\n</tr>\n<tr>\n<td>Nonsymmetric</td>\n<td>GMRES</td>\n<td>Minimises the residual, but stores every basis vector</td>\n</tr>\n<tr>\n<td>Nonsymmetric, limited memory</td>\n<td>GMRES(<span class=\"m\">m</span>), BiCGSTAB</td>\n<td>Cheap storage, no guarantee</td>\n</tr>\n</tbody>\n</table></div>\n<p><strong>GMRES</strong> builds an orthonormal Krylov basis <span class=\"m\">Q_k</span> by Arnoldi's process, <span class=\"m\">AQ_k=Q_{k+1}\\tilde H_k</span>, and picks <span class=\"m\">x_k=x_0+Q_ky</span> with <span class=\"m\">y</span> minimising <span class=\"m\">\\big\\|\\,\\|r_0\\|e_1-\\tilde H_ky\\big\\|</span>. The residual never increases, but storage grows with <span class=\"m\">k</span>, so it is restarted every <span class=\"m\">m</span> steps.</p>\n"
+},
+{
+"t": "Preconditioning",
+"h": "<p>Solve <span class=\"m\">M^{-1}Ax=M^{-1}b</span> instead. A good <span class=\"m\">M</span> makes the eigenvalues of <span class=\"m\">M^{-1}A</span> cluster, and <span class=\"m\">Mz=r</span> must be cheap to solve. Common choices, from weakest to strongest: diagonal (Jacobi), symmetric SOR, incomplete Cholesky or ILU, domain decomposition, and multigrid. With a multigrid preconditioner the iteration count stops depending on the mesh.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sla\n\ndef pcg(A, b, Msolve=lambda r: r, tol=1e-8, maxit=5000):\n    x = np.zeros_like(b); r = b.copy(); z = Msolve(r); p = z.copy(); rz = r @ z\n    for k in range(1, maxit + 1):\n        Ap = A @ p; a = rz / (p @ Ap)\n        x += a * p; r -= a * Ap\n        if np.linalg.norm(r) &lt; tol * np.linalg.norm(b): return x, k\n        z = Msolve(r); new = r @ z\n        p = z + (new / rz) * p; rz = new\n    return x, maxit\n\nfor N in (32, 64, 128):\n    T = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(N, N))\n    A = sp.csc_matrix(sp.kronsum(T, T)); b = np.random.default_rng(0).random(N*N)\n    w = 2 / (1 + np.sin(np.pi / (N + 1))); D = A.diagonal()      # SSOR preconditioner\n    L = sla.splu(sp.csc_matrix(sp.tril(A, -1) + sp.diags(D / w)),\n                 permc_spec=&quot;NATURAL&quot;, diag_pivot_thresh=0)\n    ssor = lambda r: L.solve(D * L.solve(r), &quot;T&quot;)\n    print(f&quot;{N}x{N} grid: CG {pcg(A, b)[1]} steps, SSOR-CG {pcg(A, b, ssor)[1]} steps&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">32x32 grid: CG 99 steps, SSOR-CG 24 steps\n64x64 grid: CG 196 steps, SSOR-CG 35 steps\n128x128 grid: CG 382 steps, SSOR-CG 49 steps</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Two CG steps by hand",
+"q": "<p>Solve <span class=\"m\">\\begin{pmatrix}4&amp;1\\\\1&amp;3\\end{pmatrix}x=\\begin{pmatrix}1\\\\2\\end{pmatrix}</span> from <span class=\"m\">x_0=(2,1)^T</span> with CG.</p>\n",
+"a": "<p><strong>Step 1.</strong> <span class=\"m\">r_0=b-Ax_0=(1-9,\\,2-5)=(-8,-3)</span> and <span class=\"m\">p_0=r_0</span>.</p>\n<p><span class=\"m\">Ap_0=(-35,-17)</span>, <span class=\"m\">r_0^Tr_0=73</span>, <span class=\"m\">p_0^TAp_0=280+51=331</span>, so <span class=\"m\">\\alpha_0=73/331=0.22054</span>.</p>\n<p><span class=\"m\">x_1=(2,1)+0.22054(-8,-3)=(0.23565,\\ 0.33837)</span>.</p>\n<p><strong>Step 2.</strong> <span class=\"m\">r_1=r_0-\\alpha_0Ap_0=(-0.28097,\\ 0.74924)</span> and <span class=\"m\">\\beta_0=\\dfrac{r_1^Tr_1}{73}=0.008771</span>.</p>\n<p><span class=\"m\">p_1=r_1+\\beta_0p_0=(-0.35114,\\ 0.72293)</span> and <span class=\"m\">\\alpha_1=0.41220</span>.</p>\n<p><span class=\"m\">x_2=x_1+\\alpha_1p_1=(0.09091,\\ 0.63636)</span>.</p>\n<p><strong>Check.</strong> The exact solution is <span class=\"m\">(1/11,\\,7/11)=(0.09091,\\,0.63636)</span>. CG finished in <span class=\"m\">n=2</span> steps, as the theory promises. Also <span class=\"m\">p_0^TAp_1=7e-16</span>, zero up to rounding.</p>\n"
+},
+{
+"t": "How many iterations?",
+"q": "<p>A 2D Laplacian with <span class=\"m\">h=0.01</span> has <span class=\"m\">\\kappa=\\cot^2(\\pi h/2)</span>. Estimate the steps needed to cut the energy-norm error by <span class=\"m\">10^{-6}</span> with steepest descent and with CG.</p>\n",
+"a": "<p><span class=\"m\">\\kappa=\\cot^2(0.015708)=4052</span>, so <span class=\"m\">\\sqrt\\kappa=63.7</span>.</p>\n<p><strong>Steepest descent:</strong> <span class=\"m\">\\left(\\dfrac{\\kappa-1}{\\kappa+1}\\right)^k\\le10^{-6}</span> gives <span class=\"m\">k\\ge\\tfrac{\\kappa}{2}\\ln10^6\\approx27992</span>.</p>\n<p><strong>CG:</strong> <span class=\"m\">2\\left(\\dfrac{\\sqrt\\kappa-1}{\\sqrt\\kappa+1}\\right)^k\\le10^{-6}</span> gives <span class=\"m\">k\\ge\\tfrac{\\sqrt\\kappa}2\\ln(2\\times10^6)\\approx462</span>.</p>\n<p>CG is about 61 times faster. Halving <span class=\"m\">h</span> doubles the CG count and quadruples the other.</p>\n"
+},
+{
+"t": "One step of GMRES",
+"q": "<p>Apply one GMRES step to <span class=\"m\">A=\\begin{pmatrix}1&amp;1\\\\0&amp;2\\end{pmatrix}</span>, <span class=\"m\">b=(1,1)^T</span>, <span class=\"m\">x_0=0</span>.</p>\n",
+"a": "<p>The Krylov space is spanned by <span class=\"m\">r_0=b=(1,1)</span>, so <span class=\"m\">x_1=y\\,(1,1)</span>. Minimise <span class=\"m\">\\|b-yAb\\|</span> with <span class=\"m\">Ab=(2,2)</span>:</p>\n<div class=\"eq\"><span class=\"m d\">y=\\frac{(Ab)^Tb}{(Ab)^T(Ab)}=\\frac48=0.5.</span></div>\n<p>So <span class=\"m\">x_1=(0.5,0.5)</span> and the residual is <span class=\"m\">(1,1)-0.5(2,2)=0</span>. GMRES has the exact answer after one step, because <span class=\"m\">b</span> happens to be an eigenvector of <span class=\"m\">A</span> with eigenvalue 2. Krylov methods stop as soon as the space contains the solution.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "CG applies only when the matrix is",
+"o": [
+"diagonally dominant",
+"symmetric positive definite",
+"sparse",
+"tridiagonal"
+],
+"c": 1,
+"e": "CG minimises <span class=\"m\">\\frac12x^TAx-b^Tx</span>, which has a unique minimum only if <span class=\"m\">A</span> is SPD."
+},
+{
+"q": "The main drawback of full GMRES is that",
+"o": [
+"its residual can grow",
+"it needs <span class=\"m\">A^T</span>",
+"its storage and work per step grow with the step count",
+"it only solves symmetric systems"
+],
+"c": 2,
+"e": "Every basis vector must be kept for orthogonalisation, which is why it is restarted."
+},
+{
+"q": "A preconditioner changes <span class=\"m\">\\kappa</span> from <span class=\"m\">10^4</span> to <span class=\"m\">100</span>. CG steps fall by about",
+"o": [
+"100",
+"10",
+"4",
+"2"
+],
+"c": 1,
+"e": "Steps scale with <span class=\"m\">\\sqrt\\kappa</span>, and <span class=\"m\">\\sqrt{100}=10</span>."
+},
+{
+"q": "Which choice of <span class=\"m\">M</span> gives convergence in one step but is useless?",
+"o": [
+"<span class=\"m\">M=I</span>",
+"<span class=\"m\">M=A</span>",
+"<span class=\"m\">M=\\operatorname{diag}(A)</span>",
+"<span class=\"m\">M=0</span>"
+],
+"c": 1,
+"e": "<span class=\"m\">M^{-1}A=I</span> is ideal, but solving <span class=\"m\">Mz=r</span> is then the original problem."
+},
+{
+"q": "<span class=\"m\">A</span> is SPD with only 3 distinct eigenvalues. In exact arithmetic CG needs at most",
+"o": [
+"3 steps",
+"<span class=\"m\">n</span> steps",
+"<span class=\"m\">\\sqrt n</span> steps",
+"<span class=\"m\">\\kappa</span> steps"
+],
+"c": 0,
+"e": "A polynomial of degree 3 can vanish at all three eigenvalues."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "<span class=\"m\">r=(1,2)</span> and <span class=\"m\">A=\\begin{pmatrix}2&amp;0\\\\0&amp;1\\end{pmatrix}</span>. What is the steepest descent step <span class=\"m\">\\alpha</span>?",
+"n": 0.83333333,
+"tol": 0.005,
+"show": "0.8333",
+"e": "<span class=\"m\">r^Tr=5</span> and <span class=\"m\">r^TAr=2+4=6</span>."
+},
+{
+"q": "For <span class=\"m\">\\kappa=100</span>, what is the CG convergence factor <span class=\"m\">\\frac{\\sqrt\\kappa-1}{\\sqrt\\kappa+1}</span>?",
+"n": 0.81818182,
+"tol": 0.005,
+"show": "0.8182",
+"e": "<span class=\"m\">(10-1)/(10+1)=0.8182</span>."
+},
+{
+"q": "Eigenvalues of an SPD matrix run from 0.5 to 200. Bound the CG steps for a factor of <span class=\"m\">10^{-4}</span>, using <span class=\"m\">k=\\frac{\\sqrt\\kappa}2\\ln(2\\times10^4)</span>. Round up.",
+"n": 100.0,
+"tol": 0.001,
+"show": "100",
+"e": "<span class=\"m\">\\sqrt{400}=20</span>, so <span class=\"m\">k=10\\times9.903=99.03</span>, which rounds up to 100."
+},
+{
+"q": "In CG, <span class=\"m\">r_k^Tr_k=0.09</span> and <span class=\"m\">r_{k+1}^Tr_{k+1}=0.0036</span>. What is <span class=\"m\">\\beta_k</span>?",
+"n": 0.04,
+"tol": 0.001,
+"show": "0.040",
+"e": "<span class=\"m\">\\beta_k=0.0036/0.09=0.04</span>."
+}
+]
+}
+]
+}

@@ -1,0 +1,141 @@
+{
+"id": "interpolation",
+"title": "Interpolation and splines",
+"part": 2,
+"time": 50,
+"goals": [
+"Build Lagrange, Newton and barycentric interpolants",
+"Bound the interpolation error",
+"Explain Runge's phenomenon and cure it",
+"Construct cubic splines"
+],
+"books": [
+"deboor",
+"trefethen-atap",
+"powell",
+"davis-rab",
+"burden",
+"suli",
+"kincaid",
+"stoer"
+],
+"text": [
+{
+"t": "Polynomial interpolation",
+"h": "<p>Through <span class=\"m\">n+1</span> points with distinct <span class=\"m\">x_i</span> passes exactly one polynomial <span class=\"m\">p_n</span> of degree at most <span class=\"m\">n</span>. The polynomial is unique; the ways of writing it are not, and they differ in cost and stability.</p>\n<p><strong>Lagrange form.</strong> With <span class=\"m\">\\ell_i(x)=\\prod_{j\\ne i}\\frac{x-x_j}{x_i-x_j}</span>, which is 1 at <span class=\"m\">x_i</span> and 0 at the other nodes,</p>\n<div class=\"eq\"><span class=\"m d\">p_n(x)=\\sum_{i=0}^ny_i\\,\\ell_i(x).</span></div>\n<p><strong>Newton form.</strong> With divided differences <span class=\"m\">f[x_i,\\dots,x_{j}]=\\dfrac{f[x_{i+1},\\dots,x_j]-f[x_i,\\dots,x_{j-1}]}{x_j-x_i}</span>,</p>\n<div class=\"eq\"><span class=\"m d\">p_n(x)=f[x_0]+f[x_0,x_1](x-x_0)+f[x_0,x_1,x_2](x-x_0)(x-x_1)+\\cdots</span></div>\n<p>A new point adds one term and leaves the rest alone.</p>\n<p><strong>Barycentric form.</strong> For computation, use <span class=\"m\">w_i=1/\\prod_{j\\ne i}(x_i-x_j)</span> and</p>\n<div class=\"eq\"><span class=\"m d\">p_n(x)=\\sum_i\\frac{w_i}{x-x_i}y_i\\Big/\\sum_i\\frac{w_i}{x-x_i}.</span></div>\n<p>Each evaluation costs <span class=\"m\">O(n)</span> and is stable for good node sets.</p>\n"
+},
+{
+"t": "The error formula",
+"h": "<p>If <span class=\"m\">f</span> has <span class=\"m\">n+1</span> continuous derivatives, then for some <span class=\"m\">\\xi</span> in the interval</p>\n<div class=\"eq\"><span class=\"m d\">f(x)-p_n(x)=\\frac{f^{(n+1)}(\\xi)}{(n+1)!}\\prod_{i=0}^n(x-x_i).</span></div>\n<p><em>Idea of the proof:</em> fix <span class=\"m\">x</span>, choose <span class=\"m\">K</span> so that <span class=\"m\">g(t)=f(t)-p_n(t)-K\\prod(t-x_i)</span> also vanishes at <span class=\"m\">t=x</span>. Then <span class=\"m\">g</span> has <span class=\"m\">n+2</span> zeros, so by Rolle's theorem <span class=\"m\">g^{(n+1)}</span> has one, which fixes <span class=\"m\">K</span>.</p>\n"
+},
+{
+"t": "Runge's phenomenon",
+"h": "<p>With equally spaced nodes, the product <span class=\"m\">\\prod(x-x_i)</span> is huge near the ends. For <span class=\"m\">f(x)=1/(1+25x^2)</span> the interpolant diverges as <span class=\"m\">n</span> grows. <strong>Chebyshev nodes</strong> <span class=\"m\">x_i=\\cos\\frac{(2i+1)\\pi}{2n+2}</span> crowd towards the ends and make the product as small as possible, <span class=\"m\">\\max|\\prod(x-x_i)|=2^{-n}</span>. Every smooth function then converges, and analytic ones converge geometrically.</p>\n<div class=\"lab\" data-lab=\"runge\"></div>\n"
+},
+{
+"t": "Cubic splines",
+"h": "<p>Instead of one high-degree polynomial, join cubics so that value, slope and curvature are continuous. With <span class=\"m\">M_i=S&#x27;&#x27;(x_i)</span> and spacing <span class=\"m\">h_i=x_{i+1}-x_i</span>, matching slopes gives a tridiagonal system</p>\n<div class=\"eq\"><span class=\"m d\">h_{i-1}M_{i-1}+2(h_{i-1}+h_i)M_i+h_iM_{i+1}=6\\left(\\frac{y_{i+1}-y_i}{h_i}-\\frac{y_i-y_{i-1}}{h_{i-1}}\\right).</span></div>\n<p>Two end conditions close it: natural (<span class=\"m\">M_0=M_n=0</span>), clamped (given slopes) or not-a-knot. The error is <span class=\"m\">O(h^4)</span> with clamped or not-a-knot ends; natural ends reduce it to <span class=\"m\">O(h^2)</span> near the boundary unless <span class=\"m\">f&#x27;&#x27;</span> vanishes there. Among all smooth interpolants, the natural spline has the least <span class=\"m\">\\int(S&#x27;&#x27;)^2dx</span>, so it does not oscillate wildly.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nfrom scipy.interpolate import BarycentricInterpolator, CubicSpline\nf = lambda x: 1 / (1 + 25*x*x)\nt = np.linspace(-1, 1, 2001)\nprint(&quot;  n   equispaced   Chebyshev    cubic spline&quot;)\nfor n in (8, 16, 32):\n    xe = np.linspace(-1, 1, n + 1)\n    xc = np.cos((2*np.arange(n + 1) + 1) * np.pi / (2*n + 2))\n    e = [abs(p(t) - f(t)).max() for p in (BarycentricInterpolator(xe, f(xe)),\n         BarycentricInterpolator(xc, f(xc)), CubicSpline(xe, f(xe)))]\n    print(f&quot;{n:3d}  {e[0]:10.2e}  {e[1]:10.2e}  {e[2]:10.2e}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">  n   equispaced   Chebyshev    cubic spline\n  8    1.05e+00    1.71e-01    5.62e-02\n 16    1.44e+01    3.26e-02    3.75e-03\n 32    5.06e+03    1.40e-03    6.55e-04</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Newton's divided differences",
+"q": "<p>Find the cubic through <span class=\"m\">(0,1),(1,3),(2,7),(3,11)</span> and evaluate it at <span class=\"m\">x=1.5</span>.</p>\n",
+"a": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">x</span></th>\n<th style=\"text-align:right\"><span class=\"m\">f</span></th>\n<th style=\"text-align:right\">1st</th>\n<th style=\"text-align:right\">2nd</th>\n<th style=\"text-align:right\">3rd</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\"></td>\n<td style=\"text-align:right\"></td>\n<td style=\"text-align:right\"></td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\"></td>\n<td style=\"text-align:right\"></td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">7</td>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\"></td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">11</td>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\"><span class=\"m\">-1/3</span></td>\n</tr>\n</tbody>\n</table></div>\n<p>Read the coefficients off the top edge of the triangle:</p>\n<div class=\"eq\"><span class=\"m d\">p(x)=1+2x+x(x-1)-\\tfrac13x(x-1)(x-2).</span></div>\n<p>At <span class=\"m\">x=1.5</span>: <span class=\"m\">1+3+0.75-\\tfrac13(1.5)(0.5)(-0.5)=1+3+0.75+0.125=4.875</span>.</p>\n"
+},
+{
+"t": "How fine must a table be?",
+"q": "<p>A table of <span class=\"m\">\\sin x</span> with spacing <span class=\"m\">h</span> is used with linear interpolation. What <span class=\"m\">h</span> keeps the error below <span class=\"m\">5\\times10^{-5}</span>?</p>\n",
+"a": "<p>For two nodes, the error formula gives <span class=\"m\">|e|\\le\\dfrac{\\max|f&#x27;&#x27;|}{2}\\,|(x-x_0)(x-x_1)|</span>. The product is largest at the midpoint, <span class=\"m\">h^2/4</span>, so</p>\n<div class=\"eq\"><span class=\"m d\">|e|\\le\\frac{h^2}8\\max|f&#x27;&#x27;|=\\frac{h^2}8.</span></div>\n<p>Requiring <span class=\"m\">h^2/8\\le5\\times10^{-5}</span> gives <span class=\"m\">h\\le\\sqrt{4\\times10^{-4}}=0.02</span>.</p>\n<p>With quadratic interpolation the bound is <span class=\"m\">\\dfrac{h^3}{9\\sqrt3}</span>, which allows <span class=\"m\">h\\le0.0920</span>, a table about 4.6 times shorter.</p>\n"
+},
+{
+"t": "A natural cubic spline",
+"q": "<p>Find the natural spline through <span class=\"m\">(0,0),(1,1),(2,0),(3,1)</span> and evaluate it at <span class=\"m\">x=0.5</span>.</p>\n",
+"a": "<p>With <span class=\"m\">h=1</span> and <span class=\"m\">M_0=M_3=0</span>, the interior equations are</p>\n<div class=\"eq\"><span class=\"m d\">4M_1+M_2=6(0-2\\cdot1+0)=-12,\\qquad M_1+4M_2=6(1-0+1)=12.</span></div>\n<p>Adding and subtracting gives <span class=\"m\">M_1=-4</span>, <span class=\"m\">M_2=4</span>.</p>\n<p>On <span class=\"m\">[0,1]</span>,</p>\n<div class=\"eq\"><span class=\"m d\">S(x)=\\frac{M_1x^3}{6}+\\Big(y_1-\\frac{M_1}6\\Big)x=-\\tfrac23x^3+\\tfrac53x.</span></div>\n<p>So <span class=\"m\">S(0.5)=-0.08333+0.83333=0.7500</span>.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Two different formulas for the polynomial of degree at most <span class=\"m\">n</span> through <span class=\"m\">n+1</span> points give",
+"o": [
+"different polynomials",
+"the same polynomial",
+"polynomials that agree only at the nodes",
+"polynomials of different degree"
+],
+"c": 1,
+"e": "The interpolating polynomial is unique. Only its representation changes."
+},
+{
+"q": "Raising the degree on equispaced nodes for <span class=\"m\">1/(1+25x^2)</span>",
+"o": [
+"always lowers the error",
+"has no effect",
+"makes the error near the ends grow without limit",
+"makes the error in the middle grow"
+],
+"c": 2,
+"e": "That is Runge's phenomenon."
+},
+{
+"q": "A cubic spline is continuous in",
+"o": [
+"value only",
+"value and slope",
+"value, slope and curvature",
+"all derivatives"
+],
+"c": 2,
+"e": "<span class=\"m\">S\\in C^2</span>. The third derivative jumps at the knots."
+},
+{
+"q": "Finding a cubic spline through <span class=\"m\">n</span> points costs",
+"o": [
+"<span class=\"m\">O(n)</span>",
+"<span class=\"m\">O(n^2)</span>",
+"<span class=\"m\">O(n^3)</span>",
+"<span class=\"m\">O(n\\log n)</span>"
+],
+"c": 0,
+"e": "The system for the curvatures is tridiagonal."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "The parabola through <span class=\"m\">(0,0),(1,1),(3,9)</span>: its value at <span class=\"m\">x=2</span>?",
+"n": 4.0,
+"tol": 0.001,
+"show": "4",
+"e": "The points lie on <span class=\"m\">y=x^2</span> and the interpolant is unique."
+},
+{
+"q": "<span class=\"m\">f(1)=2,\\ f(3)=8</span>. What is <span class=\"m\">f[1,3]</span>?",
+"n": 3.0,
+"tol": 0.001,
+"show": "3",
+"e": "<span class=\"m\">(8-2)/(3-1)=3</span>."
+},
+{
+"q": "Linear interpolation of <span class=\"m\">e^x</span> on <span class=\"m\">[0,1]</span> with <span class=\"m\">h=0.1</span>: bound the error, in units of <span class=\"m\">10^{-3}</span>.",
+"n": 3.3978523,
+"tol": 0.01,
+"show": "3.398",
+"e": "<span class=\"m\">\\frac{h^2}8\\max e^x=0.00125\\,e=3.40\\times10^{-3}</span>."
+},
+{
+"q": "What is the largest Chebyshev node for <span class=\"m\">n=4</span> (five nodes)?",
+"n": 0.95105652,
+"tol": 0.002,
+"show": "0.95106",
+"e": "<span class=\"m\">\\cos(\\pi/10)=0.95106</span>."
+}
+]
+}
+]
+}

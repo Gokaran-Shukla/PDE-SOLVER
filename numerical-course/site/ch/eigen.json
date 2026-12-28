@@ -1,0 +1,148 @@
+{
+"id": "eigen",
+"title": "Eigenvalue problems",
+"part": 1,
+"time": 50,
+"goals": [
+"Run power, inverse and Rayleigh quotient iterations",
+"Explain how the QR algorithm works",
+"Use Lanczos for large sparse matrices",
+"Read eigenvalues as vibration frequencies"
+],
+"books": [
+"parlett",
+"wilkinson-aep",
+"saad-eig",
+"golub",
+"trefethen-bau",
+"demmel",
+"watkins"
+],
+"text": [
+{
+"t": "Why eigenvalues",
+"h": "<p><span class=\"m\">Av=\\lambda v</span> gives the vibration frequencies of a structure, the growth rates of an instability, the buckling load of a column and the convergence rate of every iteration in this course. For <span class=\"m\">n\\ge5</span> no formula in radicals exists, so every eigenvalue method must iterate.</p>\n"
+},
+{
+"t": "Power iteration",
+"h": "<p>Multiply repeatedly by <span class=\"m\">A</span> and normalise. Expanding <span class=\"m\">x_0=\\sum c_iv_i</span>,</p>\n<div class=\"eq\"><span class=\"m d\">A^kx_0=\\lambda_1^k\\Big(c_1v_1+\\sum_{i&gt;1}c_i\\big(\\tfrac{\\lambda_i}{\\lambda_1}\\big)^kv_i\\Big),</span></div>\n<p>so the direction tends to <span class=\"m\">v_1</span> with factor <span class=\"m\">|\\lambda_2/\\lambda_1|</span> per step. The best eigenvalue estimate for a given vector is the <strong>Rayleigh quotient</strong></p>\n<div class=\"eq\"><span class=\"m d\">\\rho(x)=\\frac{x^TAx}{x^Tx}.</span></div>\n<p>For symmetric <span class=\"m\">A</span>, an error <span class=\"m\">\\epsilon</span> in the vector gives only <span class=\"m\">O(\\epsilon^2)</span> in <span class=\"m\">\\rho</span>.</p>\n<div class=\"lab\" data-lab=\"power\"></div>\n"
+},
+{
+"t": "Inverse and Rayleigh quotient iteration",
+"h": "<p>Power iteration on <span class=\"m\">(A-\\mu I)^{-1}</span> finds the eigenvalue <strong>closest to the shift</strong> <span class=\"m\">\\mu</span>, with factor <span class=\"m\">|\\lambda_{near}-\\mu|/|\\lambda_{next}-\\mu|</span>. Factor <span class=\"m\">A-\\mu I</span> once and reuse it. Updating <span class=\"m\">\\mu</span> to the current Rayleigh quotient at each step gives cubic convergence for symmetric matrices, in return for a new factorisation each time.</p>\n"
+},
+{
+"t": "The QR algorithm",
+"h": "<p>To get every eigenvalue of a dense matrix, factor <span class=\"m\">A_k-\\mu_kI=Q_kR_k</span> and set <span class=\"m\">A_{k+1}=R_kQ_k+\\mu_kI</span>. Each <span class=\"m\">A_{k+1}=Q_k^TA_kQ_k</span> is similar to <span class=\"m\">A</span>, and the sequence tends to triangular form with the eigenvalues on the diagonal. Reducing <span class=\"m\">A</span> to Hessenberg (or tridiagonal) form first drops the cost per step from <span class=\"m\">O(n^3)</span> to <span class=\"m\">O(n^2)</span> or <span class=\"m\">O(n)</span>. The total is about <span class=\"m\">10n^3</span>, or <span class=\"m\">\\frac43n^3</span> for symmetric eigenvalues alone.</p>\n"
+},
+{
+"t": "Large sparse problems",
+"h": "<p><strong>Lanczos</strong> (symmetric) and <strong>Arnoldi</strong> (general) project <span class=\"m\">A</span> onto a Krylov space. After <span class=\"m\">k</span> steps the eigenvalues of a small <span class=\"m\">k\\times k</span> matrix approximate the outermost eigenvalues of <span class=\"m\">A</span>. Combined with shift-and-invert, this is what <code>eigsh</code> does and how finite element codes find the lowest modes.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np, scipy.sparse as sp\nfrom scipy.sparse.linalg import eigsh\nn = 500; h = 1 / (n + 1)          # vibrating string: -u&#x27;&#x27; = lambda u\nA = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(n, n), format=&quot;csc&quot;) / h**2\nlam = np.sort(eigsh(A, k=4, sigma=0, return_eigenvectors=False))\nfor j, l in enumerate(lam, 1):\n    print(f&quot;mode {j}: computed {l:9.4f}   exact {(j*np.pi)**2:9.4f}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">mode 1: computed    9.8696   exact    9.8696\nmode 2: computed   39.4779   exact   39.4784\nmode 3: computed   88.8238   exact   88.8264\nmode 4: computed  157.9054   exact  157.9137</pre></figure>\n"
+},
+{
+"t": "Sensitivity",
+"h": "<p>For symmetric matrices, perturbing <span class=\"m\">A</span> by <span class=\"m\">E</span> moves every eigenvalue by at most <span class=\"m\">\\|E\\|_2</span> (Weyl). For nonsymmetric ones the movement can be larger by the condition number of the eigenvector matrix (Bauer–Fike). Never compute eigenvalues as roots of the characteristic polynomial: that map can be terribly ill-conditioned.</p>\n"
+}
+],
+"problems": [
+{
+"t": "Power iteration",
+"q": "<p>Find the dominant eigenvalue of <span class=\"m\">A=\\begin{pmatrix}4&amp;1\\\\2&amp;3\\end{pmatrix}</span> from <span class=\"m\">x_0=(1,0)^T</span>, scaling by the largest entry.</p>\n",
+"a": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">k</span></th>\n<th style=\"text-align:right\"><span class=\"m\">(Ax)_1</span></th>\n<th style=\"text-align:right\"><span class=\"m\">(Ax)_2</span></th>\n<th style=\"text-align:right\">scale</th>\n<th style=\"text-align:right\"><span class=\"m\">x_1</span></th>\n<th style=\"text-align:right\"><span class=\"m\">x_2</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">4.00000</td>\n<td style=\"text-align:right\">2.00000</td>\n<td style=\"text-align:right\">4.00000</td>\n<td style=\"text-align:right\">1.00000</td>\n<td style=\"text-align:right\">0.50000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">4.50000</td>\n<td style=\"text-align:right\">3.50000</td>\n<td style=\"text-align:right\">4.50000</td>\n<td style=\"text-align:right\">1.00000</td>\n<td style=\"text-align:right\">0.77778</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">4.77778</td>\n<td style=\"text-align:right\">4.33333</td>\n<td style=\"text-align:right\">4.77778</td>\n<td style=\"text-align:right\">1.00000</td>\n<td style=\"text-align:right\">0.90698</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">4.90698</td>\n<td style=\"text-align:right\">4.72093</td>\n<td style=\"text-align:right\">4.90698</td>\n<td style=\"text-align:right\">1.00000</td>\n<td style=\"text-align:right\">0.96209</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\">4.96209</td>\n<td style=\"text-align:right\">4.88626</td>\n<td style=\"text-align:right\">4.96209</td>\n<td style=\"text-align:right\">1.00000</td>\n<td style=\"text-align:right\">0.98472</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">6</td>\n<td style=\"text-align:right\">4.98472</td>\n<td style=\"text-align:right\">4.95415</td>\n<td style=\"text-align:right\">4.98472</td>\n<td style=\"text-align:right\">1.00000</td>\n<td style=\"text-align:right\">0.99387</td>\n</tr>\n</tbody>\n</table></div>\n<p>The scale tends to <span class=\"m\">\\lambda_1=5</span> and the vector to <span class=\"m\">(1,1)</span>.</p>\n<p><strong>Rate.</strong> The exact eigenvalues come from <span class=\"m\">\\lambda^2-7\\lambda+10=0</span>, so <span class=\"m\">\\lambda=5,\\,2</span>. The error should fall by <span class=\"m\">2/5=0.4</span> a step. From the table, <span class=\"m\">\\dfrac{5-4.98472}{5-4.96209}=0.403</span>.</p>\n"
+},
+{
+"t": "Lowest mode by inverse iteration",
+"q": "<p>Find the smallest eigenvalue of <span class=\"m\">\\begin{pmatrix}2&amp;-1&amp;0\\\\-1&amp;2&amp;-1\\\\0&amp;-1&amp;2\\end{pmatrix}</span> by inverse iteration from <span class=\"m\">(1,1,1)</span>.</p>\n",
+"a": "<p>Each step solves <span class=\"m\">By=v</span> and normalises. The first solve gives <span class=\"m\">y=(1.5,2,1.5)</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">k</span></th>\n<th style=\"text-align:right\"><span class=\"m\">v_1=v_3</span></th>\n<th style=\"text-align:right\"><span class=\"m\">v_2</span></th>\n<th style=\"text-align:right\">Rayleigh quotient</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">0.514496</td>\n<td style=\"text-align:right\">0.685994</td>\n<td style=\"text-align:right\">0.58823529</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">0.502519</td>\n<td style=\"text-align:right\">0.703526</td>\n<td style=\"text-align:right\">0.58585859</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">0.500433</td>\n<td style=\"text-align:right\">0.706494</td>\n<td style=\"text-align:right\">0.58578856</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">0.500074</td>\n<td style=\"text-align:right\">0.707002</td>\n<td style=\"text-align:right\">0.58578650</td>\n</tr>\n</tbody>\n</table></div>\n<p>The exact value is <span class=\"m\">2-\\sqrt2=0.58578644</span>. The quotient has several more correct digits than the vector, because its error is the square of the vector's.</p>\n"
+},
+{
+"t": "One step of the QR algorithm",
+"q": "<p>Do one unshifted QR step on <span class=\"m\">A=\\begin{pmatrix}2&amp;1\\\\1&amp;3\\end{pmatrix}</span>.</p>\n",
+"a": "<p><span class=\"m\">r_{11}=\\sqrt5</span> and <span class=\"m\">q_1=\\frac1{\\sqrt5}(2,1)</span>. Then <span class=\"m\">r_{12}=q_1^Ta_2=5/\\sqrt5=\\sqrt5</span>, <span class=\"m\">q_2=\\frac1{\\sqrt5}(-1,2)</span> and <span class=\"m\">r_{22}=\\sqrt5</span>.</p>\n<div class=\"eq\"><span class=\"m d\">A_1=RQ=\\begin{pmatrix}\\sqrt5&amp;\\sqrt5\\\\0&amp;\\sqrt5\\end{pmatrix}\\frac1{\\sqrt5}\\begin{pmatrix}2&amp;-1\\\\1&amp;2\\end{pmatrix}=\\begin{pmatrix}3&amp;1\\\\1&amp;2\\end{pmatrix}.</span></div>\n<p>The trace (5) and determinant (5) are unchanged, which confirms similarity. The larger eigenvalue <span class=\"m\">\\frac{5+\\sqrt5}2=3.618</span> is moving to the top left. Convergence is slow here, with ratio <span class=\"m\">1.382/3.618=0.38</span>, and shifts repair that.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Power iteration on a matrix with eigenvalues <span class=\"m\">10, 9.9, 1</span> converges slowly because",
+"o": [
+"the matrix is large",
+"<span class=\"m\">|\\lambda_2/\\lambda_1|=0.99</span>",
+"<span class=\"m\">\\lambda_3</span> is small",
+"10 is not close to 1"
+],
+"c": 1,
+"e": "The error falls by only 1% per step."
+},
+{
+"q": "To find the eigenvalue closest to 7, use",
+"o": [
+"power iteration on <span class=\"m\">A</span>",
+"power iteration on <span class=\"m\">A-7I</span>",
+"inverse iteration with shift 7",
+"QR without shifts"
+],
+"c": 2,
+"e": "<span class=\"m\">(A-7I)^{-1}</span> has its largest eigenvalue where <span class=\"m\">|\\lambda-7|</span> is smallest."
+},
+{
+"q": "Each QR iterate is similar to <span class=\"m\">A</span> because",
+"o": [
+"<span class=\"m\">Q</span> is triangular",
+"<span class=\"m\">RQ=Q^TAQ</span>",
+"<span class=\"m\">R</span> is orthogonal",
+"the trace is constant"
+],
+"c": 1,
+"e": "<span class=\"m\">R=Q^TA</span>, so <span class=\"m\">RQ=Q^TAQ</span>."
+},
+{
+"q": "Lanczos approximates first",
+"o": [
+"the eigenvalues in the middle of the spectrum",
+"the eigenvalues at the ends of the spectrum",
+"all eigenvalues equally",
+"only complex eigenvalues"
+],
+"c": 1,
+"e": "Krylov spaces capture extreme eigenvalues first. Shift-and-invert moves the wanted ones to an end."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "What is the Rayleigh quotient of <span class=\"m\">x=(1,2)</span> for <span class=\"m\">\\begin{pmatrix}2&amp;1\\\\1&amp;3\\end{pmatrix}</span>?",
+"n": 3.6,
+"tol": 0.002,
+"show": "3.60",
+"e": "<span class=\"m\">x^TAx=2+4+12=18</span> and <span class=\"m\">x^Tx=5</span>."
+},
+{
+"q": "<span class=\"m\">\\lambda=\\{8,2,1\\}</span>. How many power steps reduce the vector error by <span class=\"m\">10^{-6}</span>? Round up.",
+"n": 10.0,
+"tol": 0.001,
+"show": "10",
+"e": "The ratio is <span class=\"m\">1/4</span>, and <span class=\"m\">6/\\log_{10}4=9.97</span>, so 10."
+},
+{
+"q": "Inverse iteration with shift 2.9 on eigenvalues <span class=\"m\">\\{1,3,6\\}</span>: what is the convergence factor?",
+"n": 0.052631579,
+"tol": 0.01,
+"show": "0.0526",
+"e": "The nearest distance is 0.1, the next is <span class=\"m\">|1-2.9|=1.9</span>."
+},
+{
+"q": "A spring-mass system has <span class=\"m\">K v=\\omega^2 M v</span> with <span class=\"m\">K=800</span> N/m and <span class=\"m\">M=2</span> kg. What is the frequency in Hz?",
+"n": 3.1830989,
+"tol": 0.005,
+"show": "3.1831",
+"e": "<span class=\"m\">\\omega=\\sqrt{400}=20</span> rad/s and <span class=\"m\">f=\\omega/2\\pi=3.183</span> Hz."
+}
+]
+}
+]
+}

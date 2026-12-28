@@ -1,0 +1,140 @@
+{
+"id": "differentiation",
+"title": "Numerical differentiation and extrapolation",
+"part": 2,
+"time": 40,
+"goals": [
+"Derive difference formulas from Taylor series",
+"Find the order of accuracy",
+"Raise the order with Richardson extrapolation",
+"Differentiate without truncation error"
+],
+"books": [
+"burden",
+"atkinson",
+"leveque-fdm",
+"ralston",
+"press",
+"ascher-greif",
+"kincaid"
+],
+"text": [
+{
+"t": "Difference formulas from Taylor series",
+"h": "<p>Expand about <span class=\"m\">x</span>:</p>\n<div class=\"eq\"><span class=\"m d\">f(x\\pm h)=f\\pm hf&#x27;+\\tfrac{h^2}2f&#x27;&#x27;\\pm\\tfrac{h^3}6f&#x27;&#x27;&#x27;+\\tfrac{h^4}{24}f^{(4)}\\pm\\cdots</span></div>\n<p>Combine the expansions so that unwanted terms cancel.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Formula</th>\n<th>Approximates</th>\n<th>Leading error</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><span class=\"m\">\\frac{f(x+h)-f(x)}h</span></td>\n<td><span class=\"m\">f&#x27;</span></td>\n<td><span class=\"m\">\\frac h2f&#x27;&#x27;</span></td>\n</tr>\n<tr>\n<td><span class=\"m\">\\frac{f(x+h)-f(x-h)}{2h}</span></td>\n<td><span class=\"m\">f&#x27;</span></td>\n<td><span class=\"m\">\\frac{h^2}6f&#x27;&#x27;&#x27;</span></td>\n</tr>\n<tr>\n<td><span class=\"m\">\\frac{-3f(x)+4f(x+h)-f(x+2h)}{2h}</span></td>\n<td><span class=\"m\">f&#x27;</span> at an edge</td>\n<td><span class=\"m\">-\\frac{h^2}3f&#x27;&#x27;&#x27;</span></td>\n</tr>\n<tr>\n<td><span class=\"m\">\\frac{f(x+h)-2f(x)+f(x-h)}{h^2}</span></td>\n<td><span class=\"m\">f&#x27;&#x27;</span></td>\n<td><span class=\"m\">\\frac{h^2}{12}f^{(4)}</span></td>\n</tr>\n<tr>\n<td><span class=\"m\">\\frac{-f_{+2}+8f_{+1}-8f_{-1}+f_{-2}}{12h}</span></td>\n<td><span class=\"m\">f&#x27;</span></td>\n<td><span class=\"m\">-\\frac{h^4}{30}f^{(5)}</span></td>\n</tr>\n</tbody>\n</table></div>\n<p><strong>Any stencil.</strong> To approximate <span class=\"m\">f^{(m)}(x)</span> from points <span class=\"m\">x+s_jh</span>, solve the small linear system</p>\n<div class=\"eq\"><span class=\"m d\">\\sum_jc_js_j^{\\,k}=m!\\,\\delta_{km},\\qquad k=0,\\dots,n-1,</span></div>\n<p>then divide by <span class=\"m\">h^m</span>. It says that the formula must be exact for every polynomial of degree below <span class=\"m\">n</span>.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nfrom math import factorial\ndef weights(s, m):\n    s = np.asarray(s, float); n = len(s)\n    V = np.vander(s, n, increasing=True).T\n    rhs = np.zeros(n); rhs[m] = factorial(m)\n    return np.linalg.solve(V, rhs)\nprint(&quot;f&#x27;  one-sided :&quot;, weights([0, 1, 2], 1))\nprint(&quot;f&#x27;&#x27; five-point:&quot;, np.round(weights([-2, -1, 0, 1, 2], 2) * 12, 10), &quot;/ 12&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">f&#x27;  one-sided : [-1.5  2.  -0.5]\nf&#x27;&#x27; five-point: [ -1.  16. -30.  16.  -1.] / 12</pre></figure>\n"
+},
+{
+"t": "Order of accuracy, measured",
+"h": "<p>If <span class=\"m\">E(h)\\approx Ch^p</span>, then <span class=\"m\">p\\approx\\log_2\\dfrac{E(h)}{E(h/2)}</span>. Halve the step and look at the ratio: 2 means first order, 4 second, 16 fourth. This is the most useful test in scientific computing. Code that should be second order and shows ratios near 2 has a bug.</p>\n<div class=\"lab\" data-lab=\"order\"></div>\n"
+},
+{
+"t": "Richardson extrapolation",
+"h": "<p>If the error expansion is known, two answers combine into a better one. With <span class=\"m\">D(h)=D+Ch^p+O(h^q)</span>,</p>\n<div class=\"eq\"><span class=\"m d\">D\\approx D(h/2)+\\frac{D(h/2)-D(h)}{2^p-1}.</span></div>\n<p>The leading term cancels and the order rises to <span class=\"m\">q</span>. The correction term also serves as an error estimate for <span class=\"m\">D(h/2)</span>. The same idea gives Romberg integration (Chapter 11), step control for ODEs (Chapter 13) and grid convergence studies in CFD (Chapter 35).</p>\n"
+},
+{
+"t": "Differentiating without subtraction",
+"h": "<p>Rounding limits every difference formula. Two methods avoid it. The <strong>complex step</strong> <span class=\"m\">f&#x27;(x)\\approx\\operatorname{Im}f(x+ih)/h</span> has error <span class=\"m\">O(h^2)</span> and no cancellation, so <span class=\"m\">h=10^{-20}</span> is fine. <strong>Automatic differentiation</strong> applies the chain rule to each operation in the code and is exact to rounding. It is how the Jacobians in modern solvers and all of deep learning are computed.</p>\n"
+}
+],
+"problems": [
+{
+"t": "Three formulas compared",
+"q": "<p>Estimate the derivative of <span class=\"m\">\\sin x</span> at <span class=\"m\">x=1</span> with <span class=\"m\">h=0.1</span> using forward, central and five-point formulas. The exact value is <span class=\"m\">\\cos1=0.540302</span>.</p>\n",
+"a": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\">Formula</th>\n<th style=\"text-align:right\">Value</th>\n<th style=\"text-align:right\">Error</th>\n<th style=\"text-align:right\">Predicted leading error</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">Forward</td>\n<td style=\"text-align:right\">0.49736375</td>\n<td style=\"text-align:right\">-4.29e-02</td>\n<td style=\"text-align:right\">-4.21e-02</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">Central</td>\n<td style=\"text-align:right\">0.53940225</td>\n<td style=\"text-align:right\">-9.00e-04</td>\n<td style=\"text-align:right\">-9.01e-04</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">Five-point</td>\n<td style=\"text-align:right\">0.54030051</td>\n<td style=\"text-align:right\">-1.80e-06</td>\n<td style=\"text-align:right\">-1.80e-06</td>\n</tr>\n</tbody>\n</table></div>\n<p>The predictions <span class=\"m\">\\frac h2f&#x27;&#x27;</span>, <span class=\"m\">\\frac{h^2}6f&#x27;&#x27;&#x27;</span> and <span class=\"m\">-\\frac{h^4}{30}f^{(5)}</span> match the actual errors closely, so they can be trusted for planning.</p>\n"
+},
+{
+"t": "Richardson extrapolation",
+"q": "<p>Differentiate <span class=\"m\">e^x</span> at <span class=\"m\">x=1</span> with central differences at <span class=\"m\">h=0.4,\\,0.2,\\,0.1</span> and extrapolate twice.</p>\n",
+"a": "<p>The central difference has an expansion in even powers, so the factors are <span class=\"m\">2^2-1=3</span> and <span class=\"m\">2^4-1=15</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">h</span></th>\n<th style=\"text-align:right\"><span class=\"m\">D(h)</span></th>\n<th style=\"text-align:right\">1st extrapolation</th>\n<th style=\"text-align:right\">2nd extrapolation</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0.4</td>\n<td style=\"text-align:right\">2.79135146</td>\n<td style=\"text-align:right\"></td>\n<td style=\"text-align:right\"></td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.2</td>\n<td style=\"text-align:right\">2.73643999</td>\n<td style=\"text-align:right\">2.71813616</td>\n<td style=\"text-align:right\"></td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.1</td>\n<td style=\"text-align:right\">2.72281456</td>\n<td style=\"text-align:right\">2.71827276</td>\n<td style=\"text-align:right\">2.71828186</td>\n</tr>\n</tbody>\n</table></div>\n<p>For example <span class=\"m\">D_1=\\dfrac{4(2.736440)-2.791351}3=2.718136</span>.</p>\n<p>The exact value is <span class=\"m\">e=2.71828183</span>. Errors along the bottom row are 4.5e-03, -9.1e-06 and 3.5e-08. Three crude values gave about seven digits.</p>\n"
+},
+{
+"t": "Complex step against central difference",
+"q": "<p>Differentiate <span class=\"m\">f(x)=\\dfrac{e^x}{\\sqrt{\\sin^3x+\\cos^3x}}</span> at <span class=\"m\">x=1.5</span> to full precision.</p>\n",
+"a": "<p>The complex step with <span class=\"m\">h=10^{-20}</span> gives <span class=\"m\">f&#x27;(1.5)=\\operatorname{Im}f(1.5+10^{-20}i)/10^{-20}=</span> <strong>4.0534278938986</strong>.</p>\n<p>Central differences for comparison:</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">h</span></th>\n<th style=\"text-align:right\">Central difference</th>\n<th style=\"text-align:right\">Difference from complex step</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">1e-02</td>\n<td style=\"text-align:right\">4.053964077960</td>\n<td style=\"text-align:right\">5.4e-04</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1e-04</td>\n<td style=\"text-align:right\">4.053427947510</td>\n<td style=\"text-align:right\">5.4e-08</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1e-06</td>\n<td style=\"text-align:right\">4.053427893336</td>\n<td style=\"text-align:right\">5.6e-10</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1e-08</td>\n<td style=\"text-align:right\">4.053427860029</td>\n<td style=\"text-align:right\">3.4e-08</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1e-10</td>\n<td style=\"text-align:right\">4.053428703799</td>\n<td style=\"text-align:right\">8.1e-07</td>\n</tr>\n</tbody>\n</table></div>\n<p>The central error falls until about <span class=\"m\">h=10^{-5}</span> or <span class=\"m\">10^{-6}</span>, then rounding takes over. The complex step has no such floor.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Halving <span class=\"m\">h</span> divides the error by about 16. The method's order is",
+"o": [
+"2",
+"3",
+"4",
+"16"
+],
+"c": 2,
+"e": "<span class=\"m\">\\log_216=4</span>."
+},
+{
+"q": "Why does Richardson extrapolation work?",
+"o": [
+"It uses smaller rounding units",
+"It cancels the known leading term of the error",
+"It averages random errors",
+"It uses more accurate arithmetic"
+],
+"c": 1,
+"e": "Two values with the same <span class=\"m\">C</span> let you eliminate <span class=\"m\">Ch^p</span>."
+},
+{
+"q": "The three-point formula <span class=\"m\">\\frac{f_{+1}-2f_0+f_{-1}}{h^2}</span> is exact for polynomials up to degree",
+"o": [
+"1",
+"2",
+"3",
+"4"
+],
+"c": 2,
+"e": "The error involves <span class=\"m\">f^{(4)}</span>, which vanishes for cubics."
+},
+{
+"q": "The complex step can use <span class=\"m\">h=10^{-20}</span> because",
+"o": [
+"complex numbers have more digits",
+"no nearly equal numbers are subtracted",
+"its truncation error is zero",
+"<span class=\"m\">h</span> cancels exactly"
+],
+"c": 1,
+"e": "The derivative sits alone in the imaginary part, so nothing cancels."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "<span class=\"m\">f(1.9)=6.6859,\\ f(2)=7.3891,\\ f(2.1)=8.1662</span>. Estimate <span class=\"m\">f&#x27;&#x27;(2)</span>.",
+"n": 7.39,
+"tol": 0.003,
+"show": "7.39",
+"e": "<span class=\"m\">(6.6859-14.7782+8.1662)/0.01=7.39</span>."
+},
+{
+"q": "<span class=\"m\">D(0.2)=3.120</span> and <span class=\"m\">D(0.1)=3.030</span> for a second-order formula. Extrapolate.",
+"n": 3.0,
+"tol": 0.0005,
+"show": "3.000",
+"e": "<span class=\"m\">3.030+\\frac{3.030-3.120}{3}=3.000</span>."
+},
+{
+"q": "Errors at <span class=\"m\">h=0.1</span> and <span class=\"m\">0.05</span> are <span class=\"m\">4.2\\times10^{-3}</span> and <span class=\"m\">5.3\\times10^{-4}</span>. What is the observed order?",
+"n": 2.9863251,
+"tol": 0.01,
+"show": "2.99",
+"e": "<span class=\"m\">\\log_2(4.2/0.53)=2.99</span>, so third order."
+},
+{
+"q": "In the weights for <span class=\"m\">f&#x27;</span> at <span class=\"m\">x</span> from <span class=\"m\">x,x+h,x+2h</span>, what is the coefficient of <span class=\"m\">f(x+h)</span>, times <span class=\"m\">h</span>?",
+"n": 2.0,
+"tol": 0.001,
+"show": "2",
+"e": "<span class=\"m\">\\frac{4}{2h}</span>, so the coefficient is <span class=\"m\">2/h</span>."
+}
+]
+}
+]
+}
