@@ -1,0 +1,146 @@
+{
+"id": "spectral",
+"title": "Spectral methods",
+"part": 7,
+"time": 50,
+"goals": [
+"Differentiate with the FFT",
+"Build a Chebyshev differentiation matrix",
+"Recognise spectral accuracy and its limits",
+"Remove aliasing errors"
+],
+"books": [
+"trefethen-spec",
+"canuto",
+"boyd-spec",
+"trefethen-atap",
+"iserles"
+],
+"text": [
+{
+"t": "Global functions instead of local ones",
+"h": "<p>Finite differences and elements approximate a function by low-degree pieces, and the error falls like <span class=\"m\">h^p</span>. A <strong>spectral method</strong> uses one expansion over the whole domain:</p>\n<div class=\"eq\"><span class=\"m d\">u_N(x)=\\sum_{k=0}^N\\hat u_k\\phi_k(x).</span></div>\n<p>For smooth solutions the coefficients, and the error, fall faster than any power of <span class=\"m\">N</span>. For analytic ones they fall geometrically, like <span class=\"m\">\\rho^{-N}</span>. This is <strong>spectral accuracy</strong>: each doubling of <span class=\"m\">N</span> squares the error, where a second-order method only divides it by 4.</p>\n"
+},
+{
+"t": "Periodic problems: Fourier",
+"h": "<p>Differentiation is multiplication by <span class=\"m\">ik</span>. To differentiate grid data: transform, multiply, transform back. For even <span class=\"m\">N</span>, set the Nyquist term to zero for odd derivatives.</p>\n<p>A PDE such as <span class=\"m\">u_t=\\nu u_{xx}</span> separates into independent equations <span class=\"m\">\\dot{\\hat u}_k=-\\nu k^2\\hat u_k</span>, which can be solved exactly. Poisson's equation <span class=\"m\">-\\nabla^2u=f</span> becomes <span class=\"m\">\\hat u_{\\mathbf k}=\\hat f_{\\mathbf k}/|\\mathbf k|^2</span>.</p>\n"
+},
+{
+"t": "Nonperiodic problems: Chebyshev",
+"h": "<p>Use the points <span class=\"m\">x_j=\\cos\\frac{j\\pi}N</span>, <span class=\"m\">j=0,\\dots,N</span>, which crowd near the ends and avoid Runge's phenomenon. Differentiating the interpolant gives a dense matrix <span class=\"m\">D</span> with</p>\n<div class=\"eq\"><span class=\"m d\">D_{ij}=\\frac{c_i}{c_j}\\frac{(-1)^{i+j}}{x_i-x_j}\\ (i\\ne j),\\qquad D_{ii}=-\\sum_{j\\ne i}D_{ij},\\qquad c_0=c_N=2,\\ \\text{others }1.</span></div>\n<p>To solve <span class=\"m\">u&#x27;&#x27;=f</span>, form <span class=\"m\">D^2</span>, replace or remove the boundary rows, and solve.</p>\n<div class=\"lab\" data-lab=\"spectral\"></div>\n"
+},
+{
+"t": "Three ways to impose the equation",
+"h": "<p><strong>Galerkin</strong>: residual orthogonal to every basis function. <strong>Tau</strong>: the same, with a few equations given up for boundary conditions. <strong>Collocation</strong> (pseudospectral): residual zero at the grid points. Collocation is the simplest for nonlinear or variable-coefficient problems.</p>\n"
+},
+{
+"t": "Aliasing",
+"h": "<p>Multiplying two fields on the grid creates wavenumbers up to <span class=\"m\">N</span>, which the grid folds back onto lower ones. In a nonlinear simulation this can cause blow-up. The <strong>2/3 rule</strong> sets the top third of the wavenumbers to zero before each product, which removes quadratic aliasing entirely.</p>\n"
+},
+{
+"t": "Limits",
+"h": "<p>A single jump destroys spectral accuracy. Explicit time steps are short: <span class=\"m\">\\Delta t=O(N^{-2})</span> for Chebyshev advection and <span class=\"m\">O(N^{-4})</span> for diffusion. Complex shapes need the domain cut into blocks. The <strong>spectral element method</strong> does that, with high-degree polynomials in each element, and combines geometry with accuracy.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nfrom scipy.linalg import toeplitz\ndef cheb(N):\n    x = np.cos(np.pi*np.arange(N + 1)/N); c = np.r_[2, np.ones(N - 1), 2]*(-1.)**np.arange(N + 1)\n    X = np.tile(x, (N + 1, 1)).T; D = np.outer(c, 1/c)/(X - X.T + np.eye(N + 1))\n    return D - np.diag(D.sum(1)), x\nprint(&quot;  N   Chebyshev error   2nd-order FD error     (u&#x27;&#x27; = exp(4x), u(-1)=u(1)=0)&quot;)\nexact = lambda x: (np.exp(4*x) - x*np.sinh(4) - np.cosh(4))/16\nfor N in (6, 10, 14, 18, 22):\n    D, x = cheb(N); D2 = (D @ D)[1:-1, 1:-1]\n    e1 = abs(np.linalg.solve(D2, np.exp(4*x[1:-1])) - exact(x[1:-1])).max()\n    y = np.linspace(-1, 1, N + 1); h = 2/N; T = toeplitz(np.r_[-2, 1, np.zeros(N - 3)])/h**2\n    e2 = abs(np.linalg.solve(T, np.exp(4*y[1:-1])) - exact(y[1:-1])).max()\n    print(f&quot;{N:3d}   {e1:12.2e}   {e2:14.2e}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">  N   Chebyshev error   2nd-order FD error     (u&#x27;&#x27; = exp(4x), u(-1)=u(1)=0)\n  6       5.76e-03         2.77e-01\n 10       5.54e-06         1.07e-01\n 14       1.60e-09         5.60e-02\n 18       1.91e-13         3.41e-02\n 22       1.29e-14         2.30e-02</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Differentiating four samples with the DFT",
+"q": "<p>On <span class=\"m\">x_j=2\\pi j/4</span>, the data are <span class=\"m\">u=(0,1,0,-1)</span>. Find the spectral derivative and compare it with central differences.</p>\n",
+"a": "<p><strong>Transform.</strong> <span class=\"m\">\\hat u_k=\\sum u_je^{-ik\\pi j/2}</span>: <span class=\"m\">\\hat u_0=0</span>, <span class=\"m\">\\hat u_1=-2i</span>, <span class=\"m\">\\hat u_2=0</span>, <span class=\"m\">\\hat u_3=2i</span>, where <span class=\"m\">k=3</span> stands for <span class=\"m\">k=-1</span>.</p>\n<p><strong>Multiply by <span class=\"m\">ik</span>.</strong> <span class=\"m\">\\hat w_1=i(-2i)=2</span> and <span class=\"m\">\\hat w_{-1}=(-i)(2i)=2</span>.</p>\n<p><strong>Transform back.</strong> <span class=\"m\">w_j=\\frac14(2e^{i\\pi j/2}+2e^{-i\\pi j/2})=\\cos\\frac{\\pi j}2</span>, so <span class=\"m\">w=(1,0,-1,0)</span>.</p>\n<p>The data are samples of <span class=\"m\">\\sin x</span>, and the answer is exactly <span class=\"m\">\\cos x</span>. The central difference gives <span class=\"m\">\\dfrac{1-(-1)}{2\\cdot\\pi/2}=0.6366</span> at <span class=\"m\">x=0</span>, an error of 36% on the same grid.</p>\n"
+},
+{
+"t": "The three-point Chebyshev matrix",
+"q": "<p>Build <span class=\"m\">D</span> for <span class=\"m\">N=2</span> and use it to solve <span class=\"m\">u&#x27;&#x27;=2</span>, <span class=\"m\">u(\\pm1)=0</span>.</p>\n",
+"a": "<p>Points: <span class=\"m\">x=(1,0,-1)</span>, with <span class=\"m\">c=(2,1,2)</span>.</p>\n<div class=\"eq\"><span class=\"m d\">D_{01}=\\frac21\\cdot\\frac{-1}{1-0}=-2,\\quad D_{02}=\\frac22\\cdot\\frac{1}{2}=\\tfrac12,\\quad D_{10}=\\frac12\\cdot\\frac{-1}{0-1}=\\tfrac12,\\quad D_{12}=\\frac12\\cdot\\frac{-1}{0+1}=-\\tfrac12.</span></div>\n<p>The diagonal makes each row add to zero:</p>\n<div class=\"eq\"><span class=\"m d\">D=\\begin{pmatrix}\\frac32&amp;-2&amp;\\frac12\\\\\\frac12&amp;0&amp;-\\frac12\\\\-\\frac12&amp;2&amp;-\\frac32\\end{pmatrix},\\qquad D^2=\\begin{pmatrix}1&amp;-2&amp;1\\\\1&amp;-2&amp;1\\\\1&amp;-2&amp;1\\end{pmatrix}.</span></div>\n<p>With <span class=\"m\">u_0=u_2=0</span>, the middle row reads <span class=\"m\">-2u_1=2</span>, so <span class=\"m\">u_1=-1</span>. The exact solution <span class=\"m\">x^2-1</span> gives <span class=\"m\">-1</span> at <span class=\"m\">x=0</span>. Any quadratic is handled exactly.</p>\n"
+},
+{
+"t": "How many points?",
+"q": "<p>A solution is analytic, with error <span class=\"m\">\\approx\\rho^{-N}</span> and <span class=\"m\">\\rho=1.8</span> for Chebyshev. A second-order method has error <span class=\"m\">\\approx3N^{-2}</span>. How many points does each need for <span class=\"m\">10^{-8}</span>?</p>\n",
+"a": "<p><strong>Chebyshev:</strong> <span class=\"m\">N=\\dfrac{8\\ln10}{\\ln1.8}=31.3</span>, so 32 points.</p>\n<p><strong>Second order:</strong> <span class=\"m\">N=\\sqrt{3\\times10^8}=17321</span> points.</p>\n<p>In three dimensions that is <span class=\"m\">32^3\\approx3\\times10^4</span> against <span class=\"m\">5\\times10^{12}</span>. For smooth problems in simple domains, nothing else comes close. That is why direct simulations of turbulence in periodic boxes use spectral codes.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "For an analytic periodic function, doubling <span class=\"m\">N</span> in a Fourier method roughly",
+"o": [
+"halves the error",
+"quarters the error",
+"squares the error",
+"leaves it unchanged"
+],
+"c": 2,
+"e": "<span class=\"m\">\\rho^{-2N}=(\\rho^{-N})^2</span>."
+},
+{
+"q": "The 2/3 rule removes",
+"o": [
+"rounding error",
+"aliasing from quadratic products",
+"the Gibbs phenomenon",
+"time-step limits"
+],
+"c": 1,
+"e": "With the top third empty, products alias only into modes that are discarded."
+},
+{
+"q": "Chebyshev points are clustered at the ends in order to",
+"o": [
+"save memory",
+"keep high-degree interpolation stable",
+"satisfy boundary conditions",
+"make <span class=\"m\">D</span> sparse"
+],
+"c": 1,
+"e": "Equal spacing would bring back Runge's phenomenon."
+},
+{
+"q": "Spectral methods lose their advantage most clearly when",
+"o": [
+"the domain is a box",
+"the equation is linear",
+"the solution contains a shock",
+"the problem is periodic"
+],
+"c": 2,
+"e": "Coefficients then decay only like <span class=\"m\">1/k</span>."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "In 1D Fourier, <span class=\"m\">-u&#x27;&#x27;=f</span> with <span class=\"m\">f=12\\cos2x+9\\sin3x</span>. What is the coefficient of <span class=\"m\">\\cos2x</span> in <span class=\"m\">u</span>?",
+"n": 3.0,
+"tol": 0.001,
+"show": "3.0",
+"e": "Divide by <span class=\"m\">k^2=4</span>."
+},
+{
+"q": "With <span class=\"m\">N=96</span> points a direction, what is the largest wavenumber kept by the 2/3 rule?",
+"n": 32.0,
+"tol": 0.04,
+"show": "32",
+"e": "<span class=\"m\">\\frac23\\cdot\\frac N2=32</span>."
+},
+{
+"q": "What is <span class=\"m\">x_1</span> of the Chebyshev points for <span class=\"m\">N=6</span>?",
+"n": 0.8660254,
+"tol": 0.001,
+"show": "0.8660",
+"e": "<span class=\"m\">\\cos(\\pi/6)=0.8660</span>."
+},
+{
+"q": "Mode <span class=\"m\">k=5</span> of <span class=\"m\">u_t=0.1u_{xx}</span> starts at amplitude 1. What is it at <span class=\"m\">t=0.4</span>?",
+"n": 0.36787944,
+"tol": 0.005,
+"show": "0.3679",
+"e": "<span class=\"m\">e^{-0.1\\cdot25\\cdot0.4}=e^{-1}</span>."
+}
+]
+}
+]
+}

@@ -3,7 +3,7 @@ title: Errors, floating point and conditioning
 part: 1
 time: 50
 goals: Predict how accurately a real number is stored | Spot and remove catastrophic cancellation | Tell an ill-conditioned problem from an unstable algorithm | Balance truncation error against rounding error
-books: higham overton muller wilkinson-err heath burden hamming
+books: dahlquist higham overton muller wilkinson-err heath burden hamming
 ===py
 import math
 eps=np.finfo(float).eps

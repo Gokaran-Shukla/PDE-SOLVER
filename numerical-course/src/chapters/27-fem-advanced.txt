@@ -1,0 +1,134 @@
+id: fem-advanced
+title: Time, nonlinearity, mixed problems and adaptivity
+part: 6
+time: 60
+goals: March finite element systems in time | Solve nonlinear problems with Newton's method | Choose stable pairs for constrained problems | Refine a mesh where the error is
+books: donea brenner braess johnson larson quarteroni-pde hughes elman
+===text
+## Marching in time
+For $u_t-\nabla\cdot(k\nabla u)=f$, discretise space first. This **method of lines** gives
+$$M\dot U+KU=F\quad\Longrightarrow\quad\big(M+\theta\Delta t\,K\big)U^{n+1}=\big(M-(1-\theta)\Delta t\,K\big)U^n+\Delta t\,F.$$
+Even explicit stepping needs a solve with $M$. **Mass lumping**, which puts each row sum on the diagonal, removes it.
+
+**Dynamics.** For $M\ddot d+C\dot d+Kd=F$, the **Newmark** family with $\beta=\frac14,\gamma=\frac12$ is unconditionally stable and keeps energy. With $\beta=0$ and lumped mass it becomes the central difference method, stable for $\Delta t\le2/\omega_{max}\approx h/c$. Crash simulation uses that; slow structural dynamics uses the implicit form.
+
+## Nonlinear problems
+If $k$ depends on $u$, or a solid deforms a lot, the equations become $R(U)=F_{int}(U)-F_{ext}=0$. Newton's method solves $K_T\,\Delta U=-R$, with the **tangent stiffness** $K_T=\partial R/\partial U$. Apply the load in increments. Beyond a limit point, where the structure snaps through, load control fails and an **arc-length** method is needed.
+
+## Convection-dominated problems
+Plain Galerkin behaves like central differencing and oscillates when the element Peclet number $Pe=\frac{ah}{2k}$ exceeds 1. **SUPG** adds diffusion only along the flow, weighted by the residual so that it stays consistent:
+$$\sum_e\int_e\tau\,(\mathbf a\cdot\nabla v)\,\big(\mathbf a\cdot\nabla u-\nabla\cdot(k\nabla u)-f\big)\,dA,\qquad\tau=\frac h{2|a|}\Big(\coth Pe-\frac1{Pe}\Big).$$
+
+{{lab:supg}}
+
+## Mixed problems and the inf–sup condition
+Stokes flow couples velocity and pressure:
+$$\begin{pmatrix}A&B^T\\B&0\end{pmatrix}\begin{pmatrix}U\\P\end{pmatrix}=\begin{pmatrix}F\\0\end{pmatrix}.$$
+The two spaces cannot be chosen freely. They must satisfy the **inf–sup (LBB) condition**
+$$\inf_{q\in Q_h}\sup_{v\in V_h}\frac{\int q\,\nabla\cdot v}{\|v\|_1\|q\|_0}\ge\beta>0$$
+with $\beta$ independent of $h$. Equal-order linear elements fail it and give checkerboard pressure, just as in Chapter 22. **Taylor–Hood** (quadratic velocity, linear pressure) and the **MINI** element pass. Stabilised equal-order methods avoid the condition by adding a pressure term.
+
+## Knowing the error and fixing it
+An **a posteriori** estimate uses only the computed solution. The residual estimator on element $T$ is
+$$\eta_T^2=h_T^2\|f+\nabla\cdot(k\nabla u_h)\|_T^2+\tfrac12\sum_{e\subset\partial T}h_e\|[k\,\partial_nu_h]\|_e^2.$$
+The first term is the unmet equation inside; the second is the jump in flux across edges. The cheaper **Zienkiewicz–Zhu** estimator compares the raw gradient with a smoothed one.
+
+The adaptive loop is **solve, estimate, mark, refine**. Marking the elements that hold, say, half the total error brings back the best possible rate even at a corner singularity. The choices are $h$-refinement (smaller elements), $p$-refinement (higher degree) or both, which can converge exponentially.
+
+```python
+import numpy as np
+def solve(x):                                  # -u'' = f, exact u = x^(2/3) - x
+    h = np.diff(x); n = len(x); u = x**(2/3) - x; U = np.zeros(n)
+    K = np.diag(np.r_[1/h, 0] + np.r_[0, 1/h]) - np.diag(1/h, 1) - np.diag(1/h, -1)
+    P = np.r_[0, np.diff(u)/h]                 # exact element fluxes give exact loads
+    F = np.r_[np.diff(P)[1:]*-1]; U[1:-1] = np.linalg.solve(K[1:-1, 1:-1], F[:n-2]); return U
+def energy_error(x):                           # integral of (u' - slope of interpolant)^2
+    a, b = x[:-1], x[1:]; s = np.diff(x**(2/3))/np.diff(x)
+    return np.sqrt(4/3*(b**(1/3) - a**(1/3)) - s*s*(b - a))   # per element
+print("elements  uniform   adaptive")
+x = np.linspace(0, 1, 5)
+for target in (8, 16, 32, 64):
+    while len(x) - 1 < target:
+        e = energy_error(x); m = np.argsort(-e)[:max(1, min(len(e)//3, target + 1 - len(x)))]
+        x = np.sort(np.r_[x, (x[m] + x[m+1])/2])
+    U = solve(x); assert abs(U - (x**(2/3) - x)).max() < 1e-9
+    print(f"{target:6d}   {np.sqrt((energy_error(np.linspace(0, 1, target + 1))**2).sum()):.4f}    {np.sqrt((energy_error(x)**2).sum()):.4f}")
+```
+===py
+import math
+===problem One time step with finite elements
+Solve $u_t=u_{xx}$ on $(0,1)$ with $u=0$ at both ends and $u(x,0)=\sin\pi x$. Use two linear elements, and one step of $\Delta t=0.05$ with backward Euler, for consistent and lumped mass.
+---
+The one free node has $K=\frac1h+\frac1h=4$ and consistent mass $M=\frac{2h}6\cdot2=\frac13$. The lumped mass is $h=\frac12$.
+
+**Consistent:** $U^1=\dfrac{M}{M+\Delta tK}=\dfrac{0.33333}{0.33333+0.2}=0.62500$.
+
+**Lumped:** $U^1=\dfrac{0.5}{0.5+0.2}=0.71429$.
+
+**Exact:** $e^{-\pi^2(0.05)}=«math.exp(-math.pi**2*.05)::.5f»$.
+
+The decay rates are $K/M=12$ and $8$, on either side of $\pi^2=9.87$. Consistent mass overestimates the rate and lumped mass underestimates it. Averaging the two is a well-known trick.
+===problem Newton's method on a nonlinear bar
+A bar with $k(u)=1+u$ on $(0,1)$ has $u(0)=0$ and an end flux $k\,u'(1)=1.5$. Use one linear element and find $u(1)$.
+---
+With $u_h=Ux$, the weak form with $v=x$ reads
+$$\int_0^1(1+Ux)U\,dx=1.5\quad\Longrightarrow\quad U+\tfrac12U^2=1.5.$$
+Residual $R(U)=U+\frac12U^2-1.5$ and tangent $K_T=1+U$. Start at $U=0$:
+
+$U_1=0+1.5/1=1.5$
+
+$U_2=1.5-\dfrac{1.5+1.125-1.5}{2.5}=1.05$
+
+$U_3=1.05-\dfrac{1.05+0.55125-1.5}{2.05}=1.00061$
+
+$U_4=1.0000$ to four places. The tangent is not the same as $\int k(u_h)=1+\frac U2$. Using that instead gives Picard iteration, which converges only linearly.
+
+**Check:** integrating the equation exactly, $u+\frac12u^2=1.5x$, so $u(1)=1$. The element is exact at the node.
+===problem Upwinding just enough
+For $au'-ku''=0$ with $a=1$, $k=0.01$ and $h=0.1$, find the element Peclet number, the SUPG parameter $\tau$ and the added diffusion. Compare with full upwinding.
+---
+$Pe=\dfrac{ah}{2k}=\dfrac{0.1}{0.02}=5>1$, so plain Galerkin will oscillate.
+
+$\coth5=«1/math.tanh(5)::.6f»$, so $\coth Pe-\dfrac1{Pe}=«1/math.tanh(5)-.2::.6f»$.
+
+$\tau=\dfrac{0.1}2\times«1/math.tanh(5)-.2::.6f»=«.05*(1/math.tanh(5)-.2)::.5f»$.
+
+Added diffusion: $\tau a^2=«.05*(1/math.tanh(5)-.2)::.5f»$, about «.05*(1/math.tanh(5)-.2)/.01::.1f» times the physical value. Full upwinding would add $\frac{ah}2=0.05$. The SUPG amount makes the nodal values exact for this 1D problem, and it fades to zero as the mesh is refined.
+===quiz Concepts
+Q Mass lumping is used mainly to
+- improve accuracy in statics
++ avoid solving a linear system in explicit time stepping
+- remove rigid body modes
+- satisfy the inf–sup condition
+E A diagonal $M$ is trivial to invert.
+Q Equal-order linear elements for velocity and pressure in Stokes flow, without stabilisation, give
+- exact pressure
++ spurious pressure oscillations
+- zero velocity
+- a symmetric positive definite matrix
+E They violate the inf–sup condition.
+Q Newton's method for a nonlinear structure stalls at a limit point because
+- the mesh is distorted
++ the tangent stiffness becomes singular under load control
+- the load is zero
+- the residual is zero
+E An arc-length method follows the path past it.
+Q The edge-jump term in a residual estimator measures
+- the error in the geometry
++ the discontinuity of the flux between elements
+- rounding error
+- the time step
+E The exact flux is continuous, so jumps reveal error.
+===quiz Calculations
+Q Two elements of $h=0.5$ share a node. What is that node's lumped mass per unit density?
+= .5 ; .001 ; .2f
+E Half of each neighbour: $0.25+0.25$.
+Q Explicit dynamics in steel ($c=5000$ m/s) with 5 mm elements. What is the critical step in microseconds, from $h/c$?
+= 1 ; .001 ; .2f
+E $0.005/5000=10^{-6}$ s.
+Q $a=2,\ h=0.05,\ k=0.1$. What is the element Peclet number $ah/2k$?
+= .5 ; .001 ; .2f
+E $0.1/0.2=0.5$, so plain Galerkin is safe.
+Q One Newton step for $R(U)=U^3+U-10$ from $U=2$. What is the result?
+= 2 ; .001 ; .1f
+E $R(2)=8+2-10=0$, so $U=2$ is already the solution.

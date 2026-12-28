@@ -1,0 +1,141 @@
+id: cfd-practice
+title: Turbulence modelling and CFD practice
+part: 5
+time: 60
+goals: Choose between DNS, LES and RANS | Size a near-wall mesh from y plus | Set up inlet turbulence values | Judge whether a CFD result can be trusted
+books: wilcox pope versteeg ferziger blazek anderson roache
+===text
+## The cost of resolving everything
+Turbulence holds eddies from the size of the object, $L$, down to the **Kolmogorov scale** $\eta=(\nu^3/\varepsilon)^{1/4}\sim L\,Re^{-3/4}$. Resolving them in 3D takes about $Re^{9/4}$ points and $Re^{3/4}$ time steps, so the total grows like $Re^3$. At $Re=10^6$ that is out of reach for design work.
+
+| Approach | What is computed | What is modelled | Typical use |
+|---|---|---|---|
+| DNS | Every eddy | Nothing | Research at low $Re$ |
+| LES | Large eddies in time | Small ones | Mixing, noise, wakes |
+| DES, hybrid | LES away from walls | RANS near walls | Massively separated flow |
+| RANS | Mean flow only | All turbulence | Most engineering work |
+
+## Reynolds averaging
+Split $u=\bar u+u'$ and average. The equations for the mean gain the **Reynolds stresses** $-\rho\overline{u_i'u_j'}$: six new unknowns and no new equations. This is the closure problem. The **Boussinesq hypothesis** models them as extra viscous stress,
+$$-\rho\overline{u_i'u_j'}=\mu_t\Big(\frac{\partial\bar u_i}{\partial x_j}+\frac{\partial\bar u_j}{\partial x_i}\Big)-\tfrac23\rho k\,\delta_{ij}.$$
+What remains is to find the eddy viscosity $\mu_t$.
+
+## Two-equation models
+**Standard $k$–$\varepsilon$**, with $\mu_t=\rho C_\mu\dfrac{k^2}\varepsilon$ and $C_\mu=0.09$:
+$$\frac{Dk}{Dt}=\nabla\cdot\Big[\big(\nu+\tfrac{\nu_t}{\sigma_k}\big)\nabla k\Big]+P_k-\varepsilon,\qquad\frac{D\varepsilon}{Dt}=\nabla\cdot\Big[\big(\nu+\tfrac{\nu_t}{\sigma_\varepsilon}\big)\nabla\varepsilon\Big]+C_1\frac\varepsilon kP_k-C_2\frac{\varepsilon^2}k,$$
+with $C_1=1.44$, $C_2=1.92$, $\sigma_k=1$, $\sigma_\varepsilon=1.3$. It is robust for free shear flows and poor for separation and strong swirl.
+
+**$k$–$\omega$ SST** uses $k$–$\omega$ near walls and $k$–$\varepsilon$ outside, and limits $\mu_t$ in adverse pressure gradients. It is the usual first choice for external aerodynamics. **Spalart–Allmaras** solves one equation and suits attached boundary layers.
+
+## The wall
+Near a wall, use the friction velocity $u_\tau=\sqrt{\tau_w/\rho}$ and set $u^+=u/u_\tau$, $y^+=yu_\tau/\nu$.
+- **Viscous sublayer**, $y^+<5$: $u^+=y^+$.
+- **Buffer layer**, $5<y^+<30$: neither law holds. Avoid placing the first cell here.
+- **Log layer**, $30<y^+<300$: $u^+=\dfrac1\kappa\ln y^++B$, with $\kappa\approx0.41$, $B\approx5.0$.
+
+Either resolve the sublayer, with the first cell at $y^+\approx1$ and growth ratio below 1.2, or use **wall functions** with the first cell at $y^+$ between 30 and 300.
+
+{{lab:wall}}
+
+## Setting up a case
+1. **Define** the question: which number, and to what accuracy?
+2. **Domain:** for external flow, about 10 lengths upstream and to the sides and 20 downstream.
+3. **Inlet turbulence:** $k=\frac32(UI)^2$ and $\varepsilon=C_\mu^{3/4}\dfrac{k^{3/2}}\ell$, with intensity $I$ (1% for a quiet tunnel, 5% for a duct) and $\ell\approx0.07D_h$.
+4. **Mesh:** skewness below 0.85, smooth growth, and cells aligned with the flow in boundary layers.
+5. **Schemes:** start with first-order upwind if you must. Report second order only.
+6. **Converge:** residuals down three to six orders, monitored forces steady, and mass and energy balances closed to within 0.1–1%.
+7. **Refine** the mesh at least twice and estimate the error (Chapter 35).
+8. **Validate** against measurements for a similar flow.
+
+A converged residual says that the algebra was solved. It says nothing about the mesh or the turbulence model.
+
+```python
+import math
+def first_cell(U, L, nu, yplus=1.0, growth=1.2):
+    Re = U*L/nu; Cf = 0.026/Re**(1/7)          # flat-plate estimate
+    ut = U*math.sqrt(Cf/2); y = yplus*nu/ut
+    delta = 0.37*L/Re**0.2                      # boundary layer thickness
+    n = math.ceil(math.log(1 + delta*(growth - 1)/(2*y))/math.log(growth))
+    return Re, ut, y, delta, n
+for name, U, L, nu in (("car, air", 30, 4, 1.5e-5), ("wing, air", 70, 1.5, 1.5e-5), ("ship model, water", 2, 3, 1e-6)):
+    Re, ut, y, d, n = first_cell(U, L, nu)
+    print(f"{name:18s} Re={Re:.1e}  first centre {y*1e6:6.1f} um  layer {d*1e3:5.1f} mm  {n} prism layers")
+```
+===py
+def ulog(y): return math.log(y)/.41+5.0
+from scipy.optimize import brentq
+ut=brentq(lambda u:1.0-u*ulog(.002*u/1e-6),.01,.2)
+===problem Size the first cell
+Air ($\nu=1.5\times10^{-5}$ m²/s) flows at 20 m/s over a 1 m plate. Where should the first cell centre be for $y^+=1$, and for a wall function at $y^+=50$?
+---
+$Re=\dfrac{20\times1}{1.5\times10^{-5}}=«20/1.5e-5/1e6::.3f»\times10^6$.
+
+$C_f\approx0.026\,Re^{-1/7}=«.026/(20/1.5e-5)**(1/7)::.5f»$.
+
+$u_\tau=U\sqrt{C_f/2}=20\sqrt{«.013/(20/1.5e-5)**(1/7)::.6f»}=«20*math.sqrt(.013/(20/1.5e-5)**(1/7))::.4f»$ m/s.
+
+$y=\dfrac{y^+\nu}{u_\tau}=\dfrac{1.5\times10^{-5}}{«20*math.sqrt(.013/(20/1.5e-5)**(1/7))::.4f»}=«1.5e-5/(20*math.sqrt(.013/(20/1.5e-5)**(1/7)))*1e6::.1f»$ µm for $y^+=1$.
+
+For $y^+=50$: $y=«50*1.5e-5/(20*math.sqrt(.013/(20/1.5e-5)**(1/7)))*1e3::.2f»$ mm.
+
+This is an estimate. Check the real $y^+$ after the first run and adjust the mesh.
+===problem Wall shear from one velocity
+In water ($\nu=10^{-6}$, $\rho=1000$), the velocity 2 mm from a wall is 1.0 m/s. Use the log law to find $\tau_w$.
+---
+Solve $\dfrac{1.0}{u_\tau}=\dfrac1{0.41}\ln\dfrac{0.002\,u_\tau}{10^{-6}}+5.0$ by iteration.
+
+Try $u_\tau=0.05$: the right side is $\frac{\ln100}{0.41}+5=«ulog(100)::.2f»$, giving $u_\tau=1/«ulog(100)::.2f»=«1/ulog(100)::.4f»$. Repeating with the new value converges quickly to $u_\tau=«ut::.5f»$ m/s.
+
+$\tau_w=\rho u_\tau^2=1000\times«ut::.5f»^2=«1000*ut**2::.2f»$ Pa.
+
+**Check:** $y^+=2000\times«ut::.4f»=«2000*ut::.0f»$, inside the log layer, so using the log law was justified. This is the calculation a wall function does in every wall cell.
+===problem Inlet conditions for k and epsilon
+Air enters a 0.2 m by 0.1 m duct at 10 m/s with 5% turbulence intensity. Find $k$, $\varepsilon$, $\omega$ and the viscosity ratio.
+---
+$D_h=\dfrac{4A}P=\dfrac{4(0.02)}{0.6}=«.08/.6::.4f»$ m and $\ell=0.07D_h=«.07*.08/.6::.5f»$ m.
+
+$k=\frac32(10\times0.05)^2=0.375$ m²/s².
+
+$\varepsilon=0.09^{3/4}\dfrac{0.375^{1.5}}{«.07*.08/.6::.5f»}=«.09**.75*.375**1.5/(.07*.08/.6)::.2f»$ m²/s³.
+
+$\omega=\dfrac\varepsilon{C_\mu k}=«.09**.75*.375**1.5/(.07*.08/.6)/.09/.375::.0f»$ s⁻¹.
+
+$\nu_t=0.09\dfrac{k^2}\varepsilon=«.09*.375**2/(.09**.75*.375**1.5/(.07*.08/.6))::.2e»$ m²/s, so $\dfrac{\nu_t}\nu\approx«.09*.375**2/(.09**.75*.375**1.5/(.07*.08/.6))/1.5e-5::.0f»$. For a duct, values from tens to a few hundred are reasonable. A ratio in the tens of thousands usually means a wrong length scale.
+===quiz Concepts
+Q RANS equations need a turbulence model because averaging
+- removes the pressure
++ creates unknown Reynolds stresses
+- makes the flow laminar
+- removes the time derivative
+E The nonlinear term leaves $\overline{u_i'u_j'}$, for which there is no equation.
+Q The first cell centre is at $y^+=12$. This is
+- ideal for low-Reynolds models
+- ideal for wall functions
++ in the buffer layer, where neither law is accurate
+- outside the boundary layer
+E Aim for about 1 or above 30.
+Q All residuals fell by six orders. You can conclude that
+- the drag is correct
+- the mesh is fine enough
++ the discrete equations are solved well
+- the turbulence model is right
+E Discretisation and model errors need separate checks.
+Q For flow separating from an aerofoil at high incidence, a sensible first RANS choice is
+- standard $k$–$\varepsilon$ with wall functions
++ $k$–$\omega$ SST with a resolved sublayer
+- laminar flow
+- no model on a coarse mesh
+E SST was designed for adverse pressure gradients and separation.
+===quiz Calculations
+Q $\tau_w=0.5$ Pa and $\rho=1.25$ kg/m³. What is $u_\tau$ in m/s?
+= math.sqrt(.4) ; .005 ; .4f
+E $\sqrt{0.5/1.25}=0.632$.
+Q Log law with $\kappa=0.41$, $B=5$. What is $u^+$ at $y^+=100$?
+= ulog(100) ; .005 ; .2f
+E $\ln100/0.41+5=16.23$.
+Q $U=40$ m/s with 1% intensity. What is $k$ in m²/s²?
+= .24 ; .005 ; .3f
+E $\frac32(0.4)^2=0.24$.
+Q By what factor does DNS cost ($\sim Re^3$) grow if $Re$ rises from 5000 to 20 000?
+= 64 ; .001 ; .0f
+E $4^3=64$.

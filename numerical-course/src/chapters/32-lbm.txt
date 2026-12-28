@@ -1,0 +1,125 @@
+id: lbm
+title: The lattice Boltzmann method
+part: 7
+time: 45
+goals: Stream and collide on a D2Q9 lattice | Link relaxation time to viscosity | Convert between physical and lattice units | Impose walls by bounce-back
+books: kruger ferziger hirsch
+===text
+## Fluid as moving populations
+Instead of solving the Navier–Stokes equations, follow the distribution $f_i(\mathbf x,t)$ of fictitious particles that move along a few fixed directions $\mathbf e_i$. In 2D the standard set is **D2Q9**: rest, four axis directions and four diagonals, with weights
+$$w_0=\tfrac49,\qquad w_{1-4}=\tfrac19,\qquad w_{5-8}=\tfrac1{36}.$$
+Density and momentum are sums: $\rho=\sum f_i$ and $\rho\mathbf u=\sum f_i\mathbf e_i$.
+
+## Two steps
+**Collide** (local, and here with the BGK model):
+$$f_i^*=f_i-\frac1\tau\big(f_i-f_i^{eq}\big).$$
+**Stream** (a shift in memory): $f_i(\mathbf x+\mathbf e_i,t+1)=f_i^*(\mathbf x,t)$.
+
+The equilibrium is
+$$f_i^{eq}=w_i\rho\Big[1+3\,\mathbf e_i\cdot\mathbf u+\tfrac92(\mathbf e_i\cdot\mathbf u)^2-\tfrac32u^2\Big].$$
+A Chapman–Enskog expansion shows that the moments obey the Navier–Stokes equations, up to errors of order $Ma^2$, with
+$$p=\frac\rho3,\qquad\nu=\frac13\Big(\tau-\frac12\Big)\quad\text{(lattice units)}.$$
+There is **no Poisson equation**. Pressure comes from the density. That, and the purely local collision, is why LBM runs so well on GPUs.
+
+{{lab:lbm}}
+
+## Walls
+**Bounce-back:** a population that hits a wall returns the way it came, $f_{\bar i}=f_i^*$. The no-slip wall then lies half a cell beyond the last fluid node. For a wall moving at $\mathbf u_w$, subtract $6w_i\rho\,\mathbf e_i\cdot\mathbf u_w$. Complex shapes, such as porous rock from a CT scan, need no more than a flag per cell.
+
+## Choosing parameters
+Work from dimensionless numbers. Pick $N$ cells across the length and a lattice velocity $U_{lb}$, then
+$$\nu_{lb}=\frac{U_{lb}N}{Re},\qquad\tau=3\nu_{lb}+\tfrac12,\qquad\Delta t=\frac{U_{lb}}{U}\Delta x.$$
+Keep $U_{lb}\lesssim0.1$, since $Ma=\sqrt3\,U_{lb}$, and compressibility errors grow as $Ma^2$. Keep $\tau$ above about 0.51 for stability with BGK. Multiple-relaxation-time (MRT) and cumulant collisions allow lower viscosity.
+
+```python
+import numpy as np
+e = np.array([[0,0],[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]])
+w = np.array([4/9] + [1/9]*4 + [1/36]*4); opp = [0,3,4,1,2,7,8,5,6]
+def feq(r, u): eu = np.einsum("id,d...->i...", e, u); return w[:, None, None]*r*(1 + 3*eu + 4.5*eu**2 - 1.5*(u**2).sum(0))
+def channel(H, tau=0.9, umax=0.05, steps=None):          # force-driven flow between two walls
+    nu = (tau - .5)/3; g = 8*nu*umax/H**2; nx = 3
+    f = feq(np.ones((nx, H)), np.zeros((2, nx, H)))
+    for _ in range(steps or int(6*H*H/nu/8)):
+        r = f.sum(0); u = np.einsum("id,i...->d...", e, f)/r; u[0] += g/2/r
+        eu = np.einsum("id,d...->i...", e, u)
+        S = (1 - .5/tau)*w[:, None, None]*(3*(e[:, 0, None, None] - u[0]) + 9*eu*e[:, 0, None, None])*g
+        post = f - (f - feq(r, u))/tau + S
+        f = np.array([np.roll(post[i], e[i], (0, 1)) for i in range(9)])
+        for i in (2, 5, 6): f[i][:, 0] = post[opp[i]][:, 0]        # bounce-back, bottom
+        for i in (4, 7, 8): f[i][:, -1] = post[opp[i]][:, -1]      # bounce-back, top
+    y = np.arange(H) + .5; return u[0, 1], 4*umax*y*(H - y)/H**2
+for H in (5, 10, 20):
+    a, b = channel(H); print(f"{H:2d} cells across: max error {100*abs(a - b).max()/0.05:.2f} % of the peak")
+```
+===py
+import math
+===problem Equilibrium populations
+For $\rho=1$ and $\mathbf u=(0.1,0)$, compute all nine $f_i^{eq}$ and check density and momentum.
+---
+$\frac32u^2=0.015$. For directions with $e_x=1$: $1+0.3+0.045-0.015=1.33$. With $e_x=-1$: $1-0.3+0.045-0.015=0.73$. With $e_x=0$: $0.985$.
+
+«tab(['Direction','$w_i$','Bracket','$f_i^{eq}$'],[('Rest',4/9,.985,4/9*.985),('East',1/9,1.33,1.33/9),('North, south (each)',1/9,.985,.985/9),('West',1/9,.73,.73/9),('NE, SE (each)',1/36,1.33,1.33/36),('NW, SW (each)',1/36,.73,.73/36)],['','.5f','.3f','.6f'])»
+
+**Density:** $0.437778+0.147778+2(0.109444)+0.081111+2(0.036944)+2(0.020278)=1.000000$.
+
+**Momentum:** $(0.147778-0.081111)+2(0.036944-0.020278)=0.066667+0.033333=0.1=\rho u_x$. Both are exact.
+===problem One collision
+A node has $\rho=1$, $\mathbf u=(0.1,0)$ and $f_{east}=0.160$. With $\tau=0.8$, find the value after collision, and the viscosity.
+---
+$f_{east}^{eq}=0.147778$ from the previous problem.
+$$f^*=0.160-\frac{0.160-0.147778}{0.8}=0.160-0.015278=0.144722.$$
+Since $\frac1\tau=1.25>1$, the population overshoots its equilibrium: over-relaxation, normal for small viscosity.
+
+$\nu=\frac13(0.8-0.5)=0.1$ in lattice units. As $\tau\to\frac12$ the viscosity tends to zero, each collision nearly reflects $f$ about equilibrium, and the scheme becomes unstable.
+===problem From physical to lattice units
+Air ($\nu=1.5\times10^{-5}$ m²/s) flows at 0.3 m/s past a 1 cm cylinder. Use 40 cells across the diameter and $U_{lb}=0.08$. Find $Re$, $\tau$, $\Delta t$ and the steps for 2 s.
+---
+$Re=\dfrac{0.3\times0.01}{1.5\times10^{-5}}=200$.
+
+$\nu_{lb}=\dfrac{0.08\times40}{200}=0.016$ and $\tau=3(0.016)+0.5=0.548$: safe.
+
+$\Delta x=\dfrac{0.01}{40}=0.25$ mm and $\Delta t=\dfrac{0.08}{0.3}(2.5\times10^{-4})=6.67\times10^{-5}$ s.
+
+Steps: $2/6.67\times10^{-5}=30\,000$.
+
+$Ma=\sqrt3(0.08)=0.139$, so compressibility errors are around $Ma^2=1.9\%$.
+
+At $Re=200$ the wake sheds vortices with Strouhal number near 0.2, so $f\approx0.2\times0.3/0.01=6$ Hz. Two seconds covers about 12 cycles, enough to measure it.
+===quiz Concepts
+Q Pressure in LBM is found from
+- a Poisson equation
++ the local density
+- the momentum equation
+- the wall shear
+E $p=\rho/3$, so no global solve is needed.
+Q Lowering $\tau$ towards 0.5
+- raises the viscosity
++ lowers the viscosity and threatens stability
+- has no effect on viscosity
+- makes the flow compressible
+E $\nu=\frac13(\tau-\frac12)$.
+Q Full-way or half-way bounce-back models
+- a free-slip wall
++ a no-slip wall
+- an inlet
+- a symmetry plane
+E Reversing every population gives zero mean velocity at the wall.
+Q Lattice velocities are kept below about 0.1 because
+- the lattice is small
++ the errors grow with $Ma^2$
+- of memory limits
+- $\tau$ would be negative
+E The equilibrium is a low-Mach expansion.
+===quiz Calculations
+Q What is the lattice viscosity for $\tau=1.1$?
+= .2 ; .001 ; .2f
+E $(1.1-0.5)/3=0.2$.
+Q $Re=1000$, $N=100$, $U_{lb}=0.1$. What is $\tau$?
+= .53 ; .001 ; .3f
+E $\nu=0.01$, so $\tau=0.53$.
+Q What is $f^{eq}$ for the rest population with $\rho=1$ and $\mathbf u=(0.1,0.1)$?
+= 4/9*.97 ; .001 ; .5f
+E $\frac49(1-1.5\cdot0.02)=0.43111$.
+Q D3Q19 in single precision with two copies: how many gigabytes for $300^3$ cells?
+= 27e6*19*4*2/1e9 ; .005 ; .3f
+E $2.7\times10^7\times19\times8=4.1\times10^9$ bytes.

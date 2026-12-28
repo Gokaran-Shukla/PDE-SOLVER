@@ -1,0 +1,155 @@
+{
+"id": "fem-1d",
+"title": "The finite element idea in one dimension",
+"part": 6,
+"time": 60,
+"goals": [
+"Turn a differential equation into a weak form",
+"Assemble element matrices",
+"Apply essential and natural boundary conditions",
+"Use Galerkin orthogonality to bound the error"
+],
+"books": [
+"hughes",
+"reddy",
+"strang-fix",
+"johnson",
+"larson",
+"zienkiewicz",
+"brenner"
+],
+"text": [
+{
+"t": "From strong form to weak form",
+"h": "<p>Take <span class=\"m\">-(k u&#x27;)&#x27;=f</span> on <span class=\"m\">(0,L)</span> with <span class=\"m\">u(0)=0</span> and <span class=\"m\">ku&#x27;(L)=q</span>. Multiply by a <strong>test function</strong> <span class=\"m\">v</span> that vanishes where <span class=\"m\">u</span> is prescribed, integrate, and move one derivative by parts:</p>\n<div class=\"eq\"><span class=\"m d\">\\int_0^Lk\\,u&#x27;v&#x27;\\,dx=\\int_0^Lfv\\,dx+q\\,v(L)\\qquad\\text{for every test function }v.</span></div>\n<p>This <strong>weak form</strong> has three advantages. It needs only one derivative, so straight-line pieces are allowed. The flux condition appears by itself, which is why it is called <strong>natural</strong>; the condition on <span class=\"m\">u</span> must be built into the space and is called <strong>essential</strong>. And it still makes sense when <span class=\"m\">k</span> jumps or <span class=\"m\">f</span> is a point load.</p>\n<p>In short: find <span class=\"m\">u\\in V</span> with <span class=\"m\">a(u,v)=\\ell(v)</span> for all <span class=\"m\">v\\in V</span>.</p>\n"
+},
+{
+"t": "Galerkin's method",
+"h": "<p>Replace <span class=\"m\">V</span> by a finite-dimensional subspace <span class=\"m\">V_h</span> with basis <span class=\"m\">\\phi_1,\\dots,\\phi_n</span>. Write <span class=\"m\">u_h=\\sum U_j\\phi_j</span> and test with each <span class=\"m\">\\phi_i</span>:</p>\n<div class=\"eq\"><span class=\"m d\">KU=F,\\qquad K_{ij}=\\int k\\phi_i&#x27;\\phi_j&#x27;\\,dx,\\quad F_i=\\int f\\phi_i\\,dx+q\\phi_i(L).</span></div>\n<p>With <strong>hat functions</strong>, <span class=\"m\">\\phi_i=1</span> at node <span class=\"m\">i</span> and 0 at all others. Then <span class=\"m\">U_i</span> is the value at node <span class=\"m\">i</span>, and <span class=\"m\">K</span> is tridiagonal because only neighbours overlap.</p>\n<div class=\"lab\" data-lab=\"fem1d\"></div>\n"
+},
+{
+"t": "Assembly, element by element",
+"h": "<p>On an element of length <span class=\"m\">h</span> with shape functions <span class=\"m\">N_1=1-\\xi</span>, <span class=\"m\">N_2=\\xi</span>, where <span class=\"m\">\\xi=(x-x_1)/h</span>:</p>\n<div class=\"eq\"><span class=\"m d\">K^e=\\frac kh\\begin{pmatrix}1&amp;-1\\\\-1&amp;1\\end{pmatrix},\\qquad F^e=\\frac{fh}2\\begin{pmatrix}1\\\\1\\end{pmatrix},\\qquad M^e=\\frac h6\\begin{pmatrix}2&amp;1\\\\1&amp;2\\end{pmatrix}.</span></div>\n<p>Loop over the elements and add each small matrix into the rows and columns of its nodes. That loop, with a table saying which nodes belong to which element, <em>is</em> the finite element method. The mesh may be irregular and the code does not change.</p>\n<p><strong>Essential conditions.</strong> For <span class=\"m\">u_1=g</span>, move the known column to the right-hand side and drop row 1.</p>\n"
+},
+{
+"t": "Why the answer is good",
+"h": "<p>Subtract the discrete problem from the exact one, for <span class=\"m\">v\\in V_h</span>:</p>\n<div class=\"eq\"><span class=\"m d\">a(u-u_h,v)=0.</span></div>\n<p>This is <strong>Galerkin orthogonality</strong>: in the energy inner product, <span class=\"m\">u_h</span> is the projection of <span class=\"m\">u</span> onto <span class=\"m\">V_h</span>. No other function in the space is closer in energy (<strong>Céa's lemma</strong>, in its symmetric form). So the error is bounded by that of interpolation:</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Element degree <span class=\"m\">p</span></th>\n<th>Error in energy norm</th>\n<th>Error in <span class=\"m\">u</span> (<span class=\"m\">L^2</span>)</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td><span class=\"m\">O(h)</span></td>\n<td><span class=\"m\">O(h^2)</span></td>\n</tr>\n<tr>\n<td>2</td>\n<td><span class=\"m\">O(h^2)</span></td>\n<td><span class=\"m\">O(h^3)</span></td>\n</tr>\n<tr>\n<td><span class=\"m\">p</span></td>\n<td><span class=\"m\">O(h^p)</span></td>\n<td><span class=\"m\">O(h^{p+1})</span></td>\n</tr>\n</tbody>\n</table></div>\n<p>In 1D with constant <span class=\"m\">k</span> and exact load integrals, linear elements give the <strong>exact solution at the nodes</strong>.</p>\n"
+},
+{
+"t": "Quadratic elements",
+"h": "<p>Add a midside node, with <span class=\"m\">N_1=(1-\\xi)(1-2\\xi)</span>, <span class=\"m\">N_2=4\\xi(1-\\xi)</span>, <span class=\"m\">N_3=\\xi(2\\xi-1)</span> and</p>\n<div class=\"eq\"><span class=\"m d\">K^e=\\frac k{3h}\\begin{pmatrix}7&amp;-8&amp;1\\\\-8&amp;16&amp;-8\\\\1&amp;-8&amp;7\\end{pmatrix}.</span></div>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\ndef fem1d(nodes, p, k, f, uL, uR):\n    &quot;&quot;&quot;-(k u&#x27;)&#x27; = f with u fixed at both ends; p = 1 or 2.&quot;&quot;&quot;\n    ne = len(nodes) - 1; n = p*ne + 1; K = np.zeros((n, n)); F = np.zeros(n); x = np.zeros(n)\n    g, w = np.polynomial.legendre.leggauss(4); g, w = (g + 1)/2, w/2\n    N  = [1 - g, g] if p == 1 else [(1-g)*(1-2*g), 4*g*(1-g), g*(2*g-1)]\n    dN = [-1+0*g, 1+0*g] if p == 1 else [4*g-3, 4-8*g, 4*g-1]\n    for e in range(ne):\n        a, h = nodes[e], nodes[e+1] - nodes[e]; dof = p*e + np.arange(p + 1)\n        x[dof] = a + h*np.linspace(0, 1, p + 1); xq = a + h*g\n        for i in range(p + 1):\n            F[dof[i]] += h*np.sum(w*f(xq)*N[i])\n            for j in range(p + 1): K[dof[i], dof[j]] += np.sum(w*k(xq)*dN[i]*dN[j])/h\n    U = np.zeros(n); U[0], U[-1] = uL, uR; F -= K @ U\n    U[1:-1] = np.linalg.solve(K[1:-1, 1:-1], F[1:-1]); return x, U\nk = lambda x: 1 + x; u = lambda x: np.sin(np.pi*x)\nf = lambda x: (1 + x)*np.pi**2*np.sin(np.pi*x) - np.pi*np.cos(np.pi*x)\nfor p in (1, 2):\n    e = []\n    for ne in (8, 16, 32):\n        x, U = fem1d(np.linspace(0, 1, ne + 1), p, k, f, 0, 0); s = np.linspace(0, 1, 2001)\n        if p == 1: uh = np.interp(s, x, U)\n        else:\n            i = np.minimum((s*ne).astype(int), ne-1); t = s*ne - i\n            uh = U[2*i]*(1-t)*(1-2*t) + U[2*i+1]*4*t*(1-t) + U[2*i+2]*t*(2*t-1)\n        e.append(np.sqrt(np.mean((uh - u(s))**2)))\n    print(f&quot;p={p}: L2 errors {e[0]:.2e} {e[1]:.2e} {e[2]:.2e}  order {np.log2(e[1]/e[2]):.2f}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">p=1: L2 errors 9.81e-03 2.46e-03 6.15e-04  order 2.00\np=2: L2 errors 2.46e-04 3.08e-05 3.85e-06  order 3.00</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Three elements by hand",
+"q": "<p>Solve <span class=\"m\">-u&#x27;&#x27;=2</span> on <span class=\"m\">(0,1)</span> with <span class=\"m\">u(0)=u(1)=0</span> using three equal linear elements.</p>\n",
+"a": "<p><span class=\"m\">h=\\frac13</span>, so <span class=\"m\">K^e=3\\begin{pmatrix}1&amp;-1\\\\-1&amp;1\\end{pmatrix}</span> and <span class=\"m\">F^e=\\frac{2\\cdot\\frac13}2\\begin{pmatrix}1\\\\1\\end{pmatrix}=\\begin{pmatrix}\\frac13\\\\\\frac13\\end{pmatrix}</span>.</p>\n<p><strong>Assemble</strong> the four nodes:</p>\n<div class=\"eq\"><span class=\"m d\">K=\\begin{pmatrix}3&amp;-3&amp;0&amp;0\\\\-3&amp;6&amp;-3&amp;0\\\\0&amp;-3&amp;6&amp;-3\\\\0&amp;0&amp;-3&amp;3\\end{pmatrix},\\qquad F=\\begin{pmatrix}\\frac13\\\\\\frac23\\\\\\frac23\\\\\\frac13\\end{pmatrix}.</span></div>\n<p><strong>Remove</strong> rows and columns 1 and 4: <span class=\"m\">6U_2-3U_3=\\frac23</span> and <span class=\"m\">-3U_2+6U_3=\\frac23</span>, so <span class=\"m\">U_2=U_3=\\frac29=0.2222</span>.</p>\n<p>The exact solution <span class=\"m\">u=x(1-x)</span> gives <span class=\"m\">\\frac13\\cdot\\frac23=\\frac29</span> at both nodes: exact at the nodes, as promised. In the middle, the straight line gives <span class=\"m\">0.2222</span> against the exact <span class=\"m\">0.25</span>.</p>\n<p><strong>Reaction.</strong> The unused first row gives the flux: <span class=\"m\">3(0)-3(\\frac29)-\\frac13=-1</span>, and the exact flux into the support is <span class=\"m\">-u&#x27;(0)=-1</span>.</p>\n"
+},
+{
+"t": "A bar in tension with two materials",
+"q": "<p>A bar fixed at the left has <span class=\"m\">EA=4\\times10^6</span> N over 1 m, then <span class=\"m\">EA=2\\times10^6</span> N over 1 m. A 10 kN axial force pulls the free end. Find the displacements and forces.</p>\n",
+"a": "<p>Each element gives <span class=\"m\">K^e=\\frac{EA}h\\begin{pmatrix}1&amp;-1\\\\-1&amp;1\\end{pmatrix}</span>, so in units of <span class=\"m\">10^6</span> N/m:</p>\n<div class=\"eq\"><span class=\"m d\">\\begin{pmatrix}4+2&amp;-2\\\\-2&amp;2\\end{pmatrix}\\begin{pmatrix}u_2\\\\u_3\\end{pmatrix}=\\begin{pmatrix}0\\\\0.01\\end{pmatrix}.</span></div>\n<p>Adding the rows: <span class=\"m\">4u_2=0.01</span>, so <span class=\"m\">u_2=2.5</span> mm. Then <span class=\"m\">2u_3=0.01+0.005</span>, so <span class=\"m\">u_3=7.5</span> mm.</p>\n<p><strong>Element forces:</strong> <span class=\"m\">N_1=4\\times10^6(0.0025)=10</span> kN and <span class=\"m\">N_2=2\\times10^6(0.005)=10</span> kN. Equilibrium holds in both. The end load entered as a natural condition, simply as an entry in <span class=\"m\">F</span>.</p>\n"
+},
+{
+"t": "One quadratic element",
+"q": "<p>Solve <span class=\"m\">-u&#x27;&#x27;=12x</span> on <span class=\"m\">(0,1)</span> with <span class=\"m\">u(0)=u(1)=0</span> using a single quadratic element.</p>\n",
+"a": "<p>Only the middle node is free, with <span class=\"m\">N_2=4x(1-x)</span>.</p>\n<p><span class=\"m\">K_{22}=\\frac{16}3</span> from the element matrix, with <span class=\"m\">h=k=1</span>.</p>\n<p><span class=\"m\">F_2=\\int_0^112x\\cdot4x(1-x)\\,dx=48\\left(\\frac13-\\frac14\\right)=4</span>.</p>\n<p><span class=\"m\">U_2=\\dfrac4{16/3}=0.75</span>.</p>\n<p>The exact solution is <span class=\"m\">u=2x-2x^3</span>, with <span class=\"m\">u(\\frac12)=1-\\frac14=0.75</span>. Nodal values are exact. In between, <span class=\"m\">u_h=3x(1-x)</span> gives <span class=\"m\">0.5625</span> at <span class=\"m\">x=\\frac14</span>, against the exact <span class=\"m\">0.46875</span>.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Integration by parts in the weak form mainly",
+"o": [
+"makes the matrix larger",
+"lowers the smoothness needed from the trial functions",
+"removes the source term",
+"makes the problem nonlinear"
+],
+"c": 1,
+"e": "One derivative moves to <span class=\"m\">v</span>, so continuous piecewise linears are enough."
+},
+{
+"q": "A prescribed heat flux at a boundary is",
+"o": [
+"an essential condition",
+"a natural condition that enters the load vector",
+"ignored",
+"applied by deleting a row"
+],
+"c": 1,
+"e": "It appears as the boundary term of the integration by parts."
+},
+{
+"q": "Céa's lemma says the Galerkin solution is",
+"o": [
+"exact at every point",
+"the best approximation in <span class=\"m\">V_h</span> in the energy norm (for symmetric problems)",
+"the interpolant of <span class=\"m\">u</span>",
+"always second order"
+],
+"c": 1,
+"e": "Orthogonality makes <span class=\"m\">u_h</span> the energy projection."
+},
+{
+"q": "Halving <span class=\"m\">h</span> with quadratic elements cuts the <span class=\"m\">L^2</span> error of a smooth solution by about",
+"o": [
+"2",
+"4",
+"8",
+"16"
+],
+"c": 2,
+"e": "<span class=\"m\">O(h^{p+1})=O(h^3)</span>."
+},
+{
+"q": "The global stiffness matrix before boundary conditions is singular because",
+"o": [
+"of rounding",
+"a constant <span class=\"m\">u</span> has zero strain energy",
+"the mesh is too coarse",
+"the load is zero"
+],
+"c": 1,
+"e": "Rigid motion costs nothing, so it lies in the null space."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "What is <span class=\"m\">K^e_{11}</span> for <span class=\"m\">k=6</span> and <span class=\"m\">h=0.25</span>?",
+"n": 24.0,
+"tol": 0.001,
+"show": "24",
+"e": "<span class=\"m\">k/h=6/0.25=24</span>."
+},
+{
+"q": "<span class=\"m\">-u&#x27;&#x27;=8</span>, <span class=\"m\">u(0)=u(1)=0</span> with two linear elements. What is <span class=\"m\">u(0.5)</span>?",
+"n": 1.0,
+"tol": 0.001,
+"show": "1.00",
+"e": "<span class=\"m\">K=4</span>, <span class=\"m\">F=8\\cdot0.5=4</span>, so <span class=\"m\">U=1</span>. The exact <span class=\"m\">4x(1-x)</span> gives 1."
+},
+{
+"q": "The load <span class=\"m\">f=6x</span> on one linear element from 0 to 1. What is the load on the right node?",
+"n": 2.0,
+"tol": 0.001,
+"show": "2.0",
+"e": "<span class=\"m\">\\int_06x\\cdot x\\,dx</span> from 0 to 1 is 2."
+},
+{
+"q": "Consistent mass matrix, <span class=\"m\">h=0.3</span>: what is the sum of all entries of <span class=\"m\">M^e</span>?",
+"n": 0.3,
+"tol": 0.001,
+"show": "0.30",
+"e": "The shape functions add up to 1, so the sum is <span class=\"m\">\\int1\\,dx=h</span>."
+}
+]
+}
+]
+}

@@ -10,6 +10,7 @@
 "Balance truncation error against rounding error"
 ],
 "books": [
+"dahlquist",
 "higham",
 "overton",
 "muller",

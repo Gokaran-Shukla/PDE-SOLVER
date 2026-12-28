@@ -1,0 +1,148 @@
+id: fem-2d
+title: Finite elements in two and three dimensions
+part: 6
+time: 65
+goals: Derive the matrices of a linear triangle | Map curved elements with isoparametric shape functions | Integrate with Gauss points | Write an assembly loop for an unstructured mesh
+books: hughes zienkiewicz larson braess brenner ciarlet bathe elman
+===text
+## The weak form in 2D
+For $-\nabla\cdot(k\nabla u)=f$ in $\Omega$, with $u=g$ on $\Gamma_D$ and $k\,\partial u/\partial n=q$ on $\Gamma_N$, Green's identity gives
+$$\int_\Omega k\nabla u\cdot\nabla v\,dA=\int_\Omega fv\,dA+\int_{\Gamma_N}qv\,ds.$$
+Everything from the 1D chapter carries over. Only the element matrices change.
+
+## The linear triangle
+With vertices $(x_i,y_i)$ numbered anticlockwise, the shape functions are the area coordinates $\lambda_i$. Their gradients are constant:
+$$\nabla\lambda_i=\frac1{2A}\begin{pmatrix}b_i\\c_i\end{pmatrix},\quad b_1=y_2-y_3,\ c_1=x_3-x_2\ \text{(and cyclic)},\quad2A=\det\begin{pmatrix}x_2-x_1&x_3-x_1\\y_2-y_1&y_3-y_1\end{pmatrix}.$$
+So the element matrices need no quadrature:
+$$K^e_{ij}=\frac k{4A}(b_ib_j+c_ic_j),\qquad F^e_i=\frac{fA}3,\qquad M^e=\frac A{12}\begin{pmatrix}2&1&1\\1&2&1\\1&1&2\end{pmatrix}.$$
+
+## Isoparametric elements
+Define shape functions once on a reference square $(\xi,\eta)\in[-1,1]^2$ and use them for the geometry as well: $x=\sum N_ix_i$, $u=\sum N_iu_i$. For the bilinear quadrilateral
+$$N_i=\tfrac14(1+\xi_i\xi)(1+\eta_i\eta).$$
+Derivatives go through the **Jacobian** $J=\begin{pmatrix}x_\xi&y_\xi\\x_\eta&y_\eta\end{pmatrix}$, as $\nabla_xN=J^{-1}\nabla_\xi N$ and $dA=\det J\,d\xi\,d\eta$. If $\det J\le0$ anywhere, the element is folded over and the mesh must be repaired.
+
+## Numerical integration
+$$K^e=\sum_qw_q\,k\,(\nabla N)^T(\nabla N)\,\det J\Big|_{\xi_q}.$$
+A bilinear quad needs $2\times2$ Gauss points and a quadratic quad $3\times3$. Too few points (**reduced integration**) can leave zero-energy **hourglass** modes. Too many only waste time.
+
+## Which element?
+| Element | Nodes | Strength | Weakness |
+|---|---|---|---|
+| Linear triangle, tetrahedron | 3, 4 | Meshes any shape | Stiff in bending, needs many |
+| Quadratic triangle, tetrahedron | 6, 10 | Good general choice | More work per element |
+| Bilinear quad, trilinear brick | 4, 8 | Accurate when regular | Hard to mesh automatically |
+| Quadratic quad, brick | 8 or 9, 20 or 27 | Very accurate | As above |
+
+**Mesh quality.** For triangles the interpolation error involves the largest angle. Angles near 180° ruin accuracy, and thin elements raise the condition number, which is $O(h^{-2})$ even on a good mesh.
+
+{{lab:fem2d}}
+
+```python
+import numpy as np, scipy.sparse as sp
+from scipy.sparse.linalg import spsolve
+from scipy.spatial import Delaunay
+def solve(P, T, f, fixed):
+    """Linear triangles for -lap(u) = f, with u = 0 on the nodes in `fixed`."""
+    x, y = P[T, 0], P[T, 1]
+    b = np.roll(y, -1, 1) - np.roll(y, -2, 1); c = np.roll(x, -2, 1) - np.roll(x, -1, 1)
+    A = abs((b*x).sum(1))/2
+    Ke = (b[:, :, None]*b[:, None] + c[:, :, None]*c[:, None])/(4*A)[:, None, None]
+    I = np.repeat(T, 3, 1).ravel(); J = np.tile(T, (1, 3)).ravel(); n = len(P)
+    K = sp.csr_matrix((Ke.ravel(), (I, J)), shape=(n, n))      # duplicates are summed: assembly
+    F = np.bincount(T.ravel(), np.repeat(f*A/3, 3), n)
+    free = np.setdiff1d(np.arange(n), fixed); u = np.zeros(n)
+    u[free] = spsolve(K[free][:, free], F[free]); return u
+for m in (4, 8, 16, 32):                       # unit disk, exact u = (1 - r^2)/4
+    P = np.vstack([[0, 0]] + [np.c_[np.cos(a), np.sin(a)]*r/m
+                   for r in range(1, m + 1) for a in [np.arange(6*r)*2*np.pi/(6*r)]])
+    r2 = (P**2).sum(1); u = solve(P, Delaunay(P).simplices, 1.0, np.where(r2 > 1 - 1e-9)[0])
+    print(f"{len(P):5d} nodes: largest nodal error {abs(u - (1 - r2)/4).max():.2e}")
+```
+===py
+import math
+X=np.array([[0.,0],[2,0],[0,1]])
+b=np.array([X[1,1]-X[2,1],X[2,1]-X[0,1],X[0,1]-X[1,1]]);c=np.array([X[2,0]-X[1,0],X[0,0]-X[2,0],X[1,0]-X[0,0]])
+Kt=(np.outer(b,b)+np.outer(c,c))/4
+Q=np.array([[0.,0],[4,0],[5,3],[1,2]])
+def jac(s,t):
+    d=np.array([[-(1-t),(1-t),(1+t),-(1+t)],[-(1-s),-(1+s),(1+s),(1-s)]])/4; return d@Q
+g=3**-.5; dets=[np.linalg.det(jac(s,t)) for s in(-g,g) for t in(-g,g)]
+===problem Stiffness matrix of a triangle
+Find $K^e$ with $k=1$ for the triangle $(0,0),(2,0),(0,1)$, and check it.
+---
+$2A=2\cdot1-0=2$, so $A=1$.
+
+$b=(y_2-y_3,\,y_3-y_1,\,y_1-y_2)=(-1,\,1,\,0)$
+
+$c=(x_3-x_2,\,x_1-x_3,\,x_2-x_1)=(-2,\,0,\,2)$
+
+$$K^e=\frac14\begin{pmatrix}1+4&-1&-4\\-1&1&0\\-4&0&4\end{pmatrix}=\begin{pmatrix}«Kt[0,0]::g»&«Kt[0,1]::g»&«Kt[0,2]::g»\\«Kt[1,0]::g»&«Kt[1,1]::g»&0\\«Kt[2,0]::g»&0&«Kt[2,2]::g»\end{pmatrix}.$$
+**Checks.** Symmetric. Every row adds to zero, because a constant field has no gradient. For $u=x$ the nodal values are $(0,2,0)$ and the energy is $U^TKU=4(0.25)=1=\int|\nabla x|^2dA=A$. Correct.
+===problem Mapping a distorted quadrilateral
+For the quad $(0,0),(4,0),(5,3),(1,2)$, find the Jacobian at the centre, the area by $2\times2$ Gauss integration, and check that the element is valid.
+---
+At $\xi=\eta=0$ the derivatives are $\partial N/\partial\xi=\frac14(-1,1,1,-1)$ and $\partial N/\partial\eta=\frac14(-1,-1,1,1)$.
+
+$x_\xi=\frac14(0+4+5-1)=2$, $\ y_\xi=\frac14(0+0+3-2)=0.25$
+
+$x_\eta=\frac14(0-4+5+1)=0.5$, $\ y_\eta=\frac14(0-0+3+2)=1.25$
+
+$\det J=2(1.25)-0.25(0.5)=«np.linalg.det(jac(0,0))::.3f»$.
+
+At the four Gauss points $\det J=«', '.join(f'{d:.4f}' for d in dets)»$, all positive, so the element is valid. The area is their sum, $«sum(dets)::.3f»$.
+
+**Check with the shoelace formula:** $\frac12[(0)+(12-0)+(10-3)+(0)]=9.5$. They agree, since $\det J$ is linear in $\xi,\eta$ and Gauss is exact for it.
+===problem Heat source in a triangle, assembled by hand
+A unit square is split by its diagonals into four triangles that meet at the centre node. Solve $-\nabla^2u=1$ with $u=0$ on the boundary.
+---
+Only the centre node is free. By symmetry, compute one triangle, $(0,0),(1,0),(\frac12,\frac12)$, with $A=\frac14$.
+
+For the centre vertex $b_3=y_1-y_2=0$ and $c_3=x_2-x_1=1$, so $K^e_{33}=\dfrac{0+1}{4A}=1$ and $F^e_3=\dfrac A3=\dfrac1{12}$.
+
+Adding the four triangles: $4U=\frac4{12}$, so $U=\frac1{12}=0.08333$.
+
+The exact value is $0.07367$, so a single unknown lands within 13%. The five-point difference scheme with one node gave $0.0625$ in Chapter 18.
+===quiz Concepts
+Q The gradient of $u_h$ inside a linear triangle is
+- zero
++ constant
+- linear
+- quadratic
+E So flux and stress jump between elements, and are most accurate at the centroid.
+Q A negative $\det J$ in an element means
+- the load is negative
++ the element is inverted or badly distorted
+- the material is soft
+- more Gauss points are needed
+E The mapping folds over itself.
+Q "Isoparametric" means that
+- all elements have equal size
++ geometry and solution use the same shape functions
+- the material is isotropic
+- the matrix is symmetric
+E That lets elements have curved edges.
+Q Hourglass modes appear because of
+- too fine a mesh
++ too few integration points
+- too many Gauss points
+- a wrong time step
+E Some deformation patterns give zero strain at the single point and cost no energy.
+Q During assembly, entries for a node shared by six triangles are
+- averaged
++ added
+- overwritten
+- multiplied
+E The integral over the domain is the sum over the elements.
+===quiz Calculations
+Q What is the area of the triangle $(1,1),(4,2),(2,5)$?
+= 5.5 ; .001 ; .2f
+E $\frac12|3\cdot4-1\cdot1|=5.5$.
+Q For the right isosceles triangle with legs $h$, $k=1$: what is $K_{11}$ at the right angle?
+= 1 ; .001 ; .1f
+E $b_1=c_1=-h$ and $4A=2h^2$, so $K_{11}=1$, whatever $h$ is.
+Q Bilinear shape function $N_3$ at $\xi=\eta=0.5$ (node 3 at $(1,1)$)?
+= .5625 ; .001 ; .4f
+E $\frac14(1.5)(1.5)=0.5625$.
+Q Nodal values 10, 20, 60 on a linear triangle. What is $u$ at the centroid?
+= 30 ; .001 ; .1f
+E Each $\lambda_i=\frac13$, so the average.

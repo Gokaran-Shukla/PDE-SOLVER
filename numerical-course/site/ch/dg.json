@@ -1,0 +1,142 @@
+{
+"id": "dg",
+"title": "Discontinuous Galerkin methods",
+"part": 7,
+"time": 50,
+"goals": [
+"Derive the DG weak form with numerical fluxes",
+"Relate DG to finite volumes and finite elements",
+"Choose stable time steps",
+"Treat diffusion with interior penalties"
+],
+"books": [
+"hesthaven",
+"leveque-fvm",
+"larson",
+"canuto",
+"toro"
+],
+"text": [
+{
+"t": "Between finite volumes and finite elements",
+"h": "<p>Let the approximation be a polynomial of degree <span class=\"m\">p</span> in each element, with <strong>no continuity</strong> required between elements. For <span class=\"m\">u_t+f(u)_x=0</span>, multiply by a test function on element <span class=\"m\">I_j</span> and integrate by parts:</p>\n<div class=\"eq\"><span class=\"m d\">\\int_{I_j}u_t\\,v\\,dx-\\int_{I_j}f(u)\\,v_x\\,dx+\\hat f_{j+1/2}\\,v(x_{j+1/2}^-)-\\hat f_{j-1/2}\\,v(x_{j-1/2}^+)=0.</span></div>\n<p>At each face <span class=\"m\">u</span> has two values, so the flux is ambiguous. Replace it by a <strong>numerical flux</strong> <span class=\"m\">\\hat f(u^-,u^+)</span>: exactly the Riemann solvers of Chapter 21.</p>\n<p>With <span class=\"m\">p=0</span> and <span class=\"m\">v=1</span>, the volume term disappears and what is left is the first-order finite volume method. DG is its high-order extension, with the high order coming from inside the cell instead of from wide stencils.</p>\n"
+},
+{
+"t": "What it offers",
+"h": "<ul>\n<li>Order <span class=\"m\">p+1</span> on any mesh, for smooth solutions.</li>\n<li>Conservation in every element (take <span class=\"m\">v=1</span>).</li>\n<li>Elements talk only to face neighbours, which suits GPUs and parallel machines.</li>\n<li>Different degrees and hanging nodes are allowed side by side.</li>\n</ul>\n<p>The cost is more unknowns, since face nodes are duplicated, and a tighter time step.</p>\n"
+},
+{
+"t": "In matrix form",
+"h": "<p>Map <span class=\"m\">I_j</span> to <span class=\"m\">[-1,1]</span> and use Legendre polynomials <span class=\"m\">P_0=1</span>, <span class=\"m\">P_1=\\xi</span>, … The mass matrix is then diagonal: <span class=\"m\">M_{kk}=\\frac h2\\cdot\\frac2{2k+1}</span>. For <span class=\"m\">u_t+au_x=0</span> with <span class=\"m\">a&gt;0</span> and an upwind flux, writing <span class=\"m\">u=u_0+u_1\\xi</span>:</p>\n<div class=\"eq\"><span class=\"m d\">h\\,\\dot u_0=-a\\big[(u_0+u_1)-(u_0+u_1)_{left}\\big],</span></div>\n<div class=\"eq\"><span class=\"m d\">\\tfrac h3\\,\\dot u_1=2au_0-a\\big[(u_0+u_1)+(u_0+u_1)_{left}\\big].</span></div>\n<p>Here &quot;left&quot; means the element upstream. Everything needed is in these two lines.</p>\n<div class=\"lab\" data-lab=\"dg\"></div>\n"
+},
+{
+"t": "Time stepping",
+"h": "<p>Pair DG with a strong-stability-preserving Runge–Kutta method. The limit is about</p>\n<div class=\"eq\"><span class=\"m d\">\\frac{a\\,\\Delta t}h\\le\\frac1{2p+1}.</span></div>\n<p>Near shocks a limiter must act on the slope <span class=\"m\">u_1</span>, as in Chapter 21.</p>\n"
+},
+{
+"t": "Diffusion",
+"h": "<p>Applying the same idea directly to <span class=\"m\">-u&#x27;&#x27;=f</span> is unstable. The <strong>symmetric interior penalty</strong> method uses averages <span class=\"m\">\\{\\cdot\\}</span> and jumps <span class=\"m\">[\\cdot]</span> at the faces:</p>\n<div class=\"eq\"><span class=\"m d\">\\sum_K\\int_Ku&#x27;v&#x27;-\\sum_F\\big(\\{u&#x27;\\}[v]+\\{v&#x27;\\}[u]\\big)+\\sum_F\\frac{\\sigma}{h}[u][v]=\\int fv,</span></div>\n<p>with <span class=\"m\">\\sigma</span> of order <span class=\"m\">p^2</span> and large enough. The three face terms bring consistency, symmetry and stability in that order.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nfrom numpy.polynomial import legendre as Lg\ndef dg_advect(ne, p, T=1.0):                       # u_t + u_x = 0, periodic, upwind flux\n    h = 1/ne; xc = (np.arange(ne) + .5)*h; g, w = Lg.leggauss(p + 3); k = np.arange(p + 1)\n    P = Lg.legvander(g, p); Minv = (2*k + 1)/h\n    S = np.array([[np.sum(w*Lg.legval(g, Lg.legder(np.eye(p+1)[i]))*P[:, j]) for j in k] for i in k])\n    f = lambda x: np.exp(np.sin(2*np.pi*x))\n    U = (f(xc[:, None] + h/2*g)*w) @ P*(2*k + 1)/2\n    def rhs(U):\n        right = U.sum(1); left = np.roll(right, 1)       # upwind trace at both faces\n        return Minv*(U @ S.T - right[:, None] + left[:, None]*(-1.)**k)\n    n = int(np.ceil(T/(.2*h/(2*p + 1)))); dt = T/n\n    for _ in range(n):                                    # classical RK4\n        a = rhs(U); b = rhs(U + dt/2*a); c = rhs(U + dt/2*b); U = U + dt/6*(a + 2*b + 2*c + rhs(U + dt*c))\n    return np.sqrt(((U @ P.T - f(xc[:, None] + h/2*g))**2 @ w).sum()*h/2)\nfor p in (0, 1, 2, 3):\n    e = [dg_advect(n, p) for n in (10, 20, 40)]\n    print(f&quot;p={p}: &quot; + &quot;  &quot;.join(f&quot;{v:.2e}&quot; for v in e) + f&quot;   order {np.log2(e[1]/e[2]):.2f}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">p=0: 7.23e-01  5.40e-01  3.56e-01   order 0.60\np=1: 6.40e-02  1.21e-02  2.19e-03   order 2.47\np=2: 3.10e-03  3.04e-04  3.68e-05   order 3.04\np=3: 1.99e-04  1.22e-05  7.65e-07   order 4.00</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "One element, one step",
+"q": "<p>An element of width <span class=\"m\">h=0.5</span> holds <span class=\"m\">u=2+0.5\\xi</span>. The upstream trace is <span class=\"m\">u_{left}=1</span> and <span class=\"m\">a=1</span>. Find <span class=\"m\">\\dot u_0</span>, <span class=\"m\">\\dot u_1</span>, then take an Euler step of <span class=\"m\">\\Delta t=0.05</span>.</p>\n",
+"a": "<p>Right trace: <span class=\"m\">u_0+u_1=2.5</span>.</p>\n<p><span class=\"m\">\\dot u_0=-\\dfrac{1}{0.5}(2.5-1)=-3.0</span></p>\n<p><span class=\"m\">\\dot u_1=\\dfrac3{0.5}\\big[2(2)-(2.5+1)\\big]=3.0</span></p>\n<p>After the step: <span class=\"m\">u_0=2-0.15=1.85</span> and <span class=\"m\">u_1=0.5+0.15=0.65</span>.</p>\n<p>The left end of the element moves from <span class=\"m\">1.5</span> to <span class=\"m\">1.20</span>, towards the incoming value 1. The CFL number is <span class=\"m\">0.1</span>, below the limit of <span class=\"m\">\\frac13</span> for <span class=\"m\">p=1</span>.</p>\n"
+},
+{
+"t": "Projection onto an element",
+"q": "<p>Project <span class=\"m\">u=x^2</span> onto linear polynomials on the element <span class=\"m\">[0,1]</span>, and find the values at both ends.</p>\n",
+"a": "<p><span class=\"m\">x=\\frac{1+\\xi}2</span>, so <span class=\"m\">u=\\frac14(1+2\\xi+\\xi^2)</span>.</p>\n<p><span class=\"m\">u_0=\\frac12\\int_{-1}^1u\\,d\\xi=\\frac14\\left(1+\\frac13\\right)=\\frac13</span></p>\n<p><span class=\"m\">u_1=\\frac32\\int_{-1}^1u\\,\\xi\\,d\\xi=\\frac32\\cdot\\frac14\\cdot2\\cdot\\frac23=\\frac12</span></p>\n<p>So <span class=\"m\">u_h=\\frac13+\\frac12\\xi</span>, with end values <span class=\"m\">-\\frac16</span> and <span class=\"m\">\\frac56</span>, against the true 0 and 1. The mean is exact. The jumps at the faces, here <span class=\"m\">\\frac16</span>, are of the size of the approximation error, so they serve as an error indicator.</p>\n"
+},
+{
+"t": "Counting unknowns and steps",
+"q": "<p>A 3D brick mesh has <span class=\"m\">10^6</span> elements. Compare unknowns and time steps for DG with <span class=\"m\">p=1</span> and <span class=\"m\">p=3</span> (tensor-product), and find the coarser <span class=\"m\">p=3</span> mesh with as many unknowns as <span class=\"m\">p=1</span>.</p>\n",
+"a": "<p>Unknowns per element: <span class=\"m\">(p+1)^3</span>, so <span class=\"m\">8</span> and <span class=\"m\">64</span>. That gives <span class=\"m\">8\\times10^6</span> and <span class=\"m\">64\\times10^6</span>.</p>\n<p>Time-step limits <span class=\"m\">\\frac1{2p+1}</span> are <span class=\"m\">\\frac13</span> and <span class=\"m\">\\frac17</span>, so <span class=\"m\">p=3</span> needs <span class=\"m\">7/3=2.33</span> times as many steps on the same mesh.</p>\n<p>Equal unknowns: <span class=\"m\">64n=8\\times10^6</span> gives <span class=\"m\">n=125\\,000</span> elements, twice as wide in each direction. The step ratio is then <span class=\"m\">\\frac{7}{3}\\cdot\\frac12=1.17</span>. For about the same cost, the error falls as <span class=\"m\">h^4</span> in place of <span class=\"m\">h^2</span>. That is the case for high order when the solution is smooth.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "DG with <span class=\"m\">p=0</span> is the same as",
+"o": [
+"linear finite elements",
+"the first-order finite volume method",
+"a spectral method",
+"central differences"
+],
+"c": 1,
+"e": "Constant cells with a numerical flux at the faces."
+},
+{
+"q": "The numerical flux in DG is needed because",
+"o": [
+"the mass matrix is singular",
+"<span class=\"m\">u</span> has two values at each face",
+"the mesh is unstructured",
+"time is discretised"
+],
+"c": 1,
+"e": "It also brings in upwinding, which stabilises the method."
+},
+{
+"q": "Raising <span class=\"m\">p</span> at a fixed mesh makes the explicit time step",
+"o": [
+"larger",
+"smaller, roughly as <span class=\"m\">1/(2p+1)</span>",
+"independent of <span class=\"m\">p</span>",
+"infinite"
+],
+"c": 1,
+"e": "Higher polynomials contain shorter waves."
+},
+{
+"q": "In the interior penalty method, the penalty term provides",
+"o": [
+"consistency",
+"symmetry",
+"stability",
+"conservation"
+],
+"c": 2,
+"e": "Without enough penalty the bilinear form is not coercive."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "How many unknowns per tetrahedron does DG use for <span class=\"m\">p=2</span>, that is <span class=\"m\">\\frac{(p+1)(p+2)(p+3)}6</span>?",
+"n": 10.0,
+"tol": 0.001,
+"show": "10",
+"e": "<span class=\"m\">3\\cdot4\\cdot5/6=10</span>."
+},
+{
+"q": "<span class=\"m\">h=0.02</span>, <span class=\"m\">a=5</span>, <span class=\"m\">p=2</span>. What is the largest <span class=\"m\">\\Delta t</span>, in units of <span class=\"m\">10^{-4}</span>?",
+"n": 8.0,
+"tol": 0.005,
+"show": "8.0",
+"e": "<span class=\"m\">\\frac{0.02}{5\\cdot5}=8\\times10^{-4}</span>."
+},
+{
+"q": "An element holds <span class=\"m\">u=3-0.4\\xi</span>. What is its trace at the right face?",
+"n": 2.6,
+"tol": 0.001,
+"show": "2.60",
+"e": "At <span class=\"m\">\\xi=1</span>: <span class=\"m\">3-0.4=2.6</span>."
+},
+{
+"q": "The upwind flux with <span class=\"m\">a=-2</span>, <span class=\"m\">u^-=1</span>, <span class=\"m\">u^+=4</span>?",
+"n": -8.0,
+"tol": 0.001,
+"show": "-8.0",
+"e": "Information comes from the right: <span class=\"m\">\\hat f=au^+=-8</span>."
+}
+]
+}
+]
+}

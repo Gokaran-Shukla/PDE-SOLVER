@@ -3,7 +3,7 @@ title: Numerical integration
 part: 2
 time: 45
 goals: Derive the trapezoid and Simpson rules with their errors | Use Gauss quadrature and know why it is optimal | Integrate adaptively | Handle singular and infinite integrals
-books: davis-rab burden gautschi trefethen-atap press hildebrand atkinson
+books: greenbaum-chartier davis-rab burden gautschi trefethen-atap press hildebrand atkinson
 ===text
 ## Newton–Cotes rules
 Interpolate $f$ on equally spaced points and integrate the polynomial. With $n$ panels of width $h=(b-a)/n$:

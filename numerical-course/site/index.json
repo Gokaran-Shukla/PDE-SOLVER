@@ -314,6 +314,280 @@
 "np": 3,
 "nq": 8,
 "nz": 2
+},
+{
+"id": "fvm",
+"title": "Finite volumes for diffusion and convection",
+"part": 5,
+"time": 60,
+"sec": [
+"Conserve first, approximate second",
+"Diffusion in one dimension",
+"Convection and the choice of face value",
+"Four rules for a sound scheme",
+"Unstructured meshes"
+],
+"np": 3,
+"nq": 9,
+"nz": 2
+},
+{
+"id": "shocks",
+"title": "Conservation laws, shocks and Riemann solvers",
+"part": 5,
+"time": 60,
+"sec": [
+"Smooth data, broken solutions",
+"Shock speed",
+"Conservative schemes",
+"Godunov's method",
+"Second order without wiggles",
+"The Euler equations"
+],
+"np": 4,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "incompressible",
+"title": "Incompressible flow and pressure coupling",
+"part": 5,
+"time": 65,
+"sec": [
+"The equations and their difficulty",
+"Where to store the variables",
+"Projection methods for unsteady flow",
+"SIMPLE for steady flow",
+"A two-dimensional shortcut"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "cfd-practice",
+"title": "Turbulence modelling and CFD practice",
+"part": 5,
+"time": 60,
+"sec": [
+"The cost of resolving everything",
+"Reynolds averaging",
+"Two-equation models",
+"The wall",
+"Setting up a case"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "fem-1d",
+"title": "The finite element idea in one dimension",
+"part": 6,
+"time": 60,
+"sec": [
+"From strong form to weak form",
+"Galerkin's method",
+"Assembly, element by element",
+"Why the answer is good",
+"Quadratic elements"
+],
+"np": 3,
+"nq": 9,
+"nz": 2
+},
+{
+"id": "fem-2d",
+"title": "Finite elements in two and three dimensions",
+"part": 6,
+"time": 65,
+"sec": [
+"The weak form in 2D",
+"The linear triangle",
+"Isoparametric elements",
+"Numerical integration",
+"Which element?"
+],
+"np": 3,
+"nq": 9,
+"nz": 2
+},
+{
+"id": "structures",
+"title": "Finite elements for solids and structures",
+"part": 6,
+"time": 60,
+"sec": [
+"Virtual work",
+"Bars and trusses",
+"Beams",
+"Plane stress and plane strain",
+"Locking",
+"Vibration"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "fem-advanced",
+"title": "Time, nonlinearity, mixed problems and adaptivity",
+"part": 6,
+"time": 60,
+"sec": [
+"Marching in time",
+"Nonlinear problems",
+"Convection-dominated problems",
+"Mixed problems and the inf–sup condition",
+"Knowing the error and fixing it"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "spectral",
+"title": "Spectral methods",
+"part": 7,
+"time": 50,
+"sec": [
+"Global functions instead of local ones",
+"Periodic problems: Fourier",
+"Nonperiodic problems: Chebyshev",
+"Three ways to impose the equation",
+"Aliasing",
+"Limits"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "dg",
+"title": "Discontinuous Galerkin methods",
+"part": 7,
+"time": 50,
+"sec": [
+"Between finite volumes and finite elements",
+"What it offers",
+"In matrix form",
+"Time stepping",
+"Diffusion"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "bem",
+"title": "Boundary element methods",
+"part": 7,
+"time": 45,
+"sec": [
+"Solving on the surface only",
+"The fundamental solution",
+"The boundary integral equation",
+"Discretisation",
+"Costs and trade-offs"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "meshfree",
+"title": "Meshfree and particle methods",
+"part": 7,
+"time": 45,
+"sec": [
+"Why drop the mesh",
+"Radial basis functions",
+"Solving PDEs",
+"Smoothed particle hydrodynamics"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "lbm",
+"title": "The lattice Boltzmann method",
+"part": 7,
+"time": 45,
+"sec": [
+"Fluid as moving populations",
+"Two steps",
+"Walls",
+"Choosing parameters"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "montecarlo",
+"title": "Monte Carlo and stochastic differential equations",
+"part": 7,
+"time": 55,
+"sec": [
+"Averages of random samples",
+"Reducing the variance",
+"Sampling a complicated density",
+"Stochastic differential equations",
+"Random walks solve PDEs"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "multigrid",
+"title": "Multigrid and domain decomposition",
+"part": 8,
+"time": 55,
+"sec": [
+"Two halves of the error",
+"The two-grid correction",
+"Why it costs O(n)",
+"When it needs care",
+"Domain decomposition"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "verification",
+"title": "Verification, validation and uncertainty",
+"part": 8,
+"time": 50,
+"sec": [
+"Two different questions",
+"The method of manufactured solutions",
+"Observed order and Richardson extrapolation",
+"The grid convergence index",
+"Validation",
+"Uncertain inputs"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
+},
+{
+"id": "scale",
+"title": "Computing at scale and learning from data",
+"part": 8,
+"time": 50,
+"sec": [
+"Memory is the bottleneck",
+"Sparse storage",
+"Parallel speed-up",
+"Reduced-order models",
+"Physics-informed neural networks"
+],
+"np": 3,
+"nq": 8,
+"nz": 2
 }
 ],
 "books": [
@@ -361,7 +635,9 @@
 "a": "Quarteroni, Sacco & Saleri",
 "t": "Numerical Mathematics",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"interpolation"
+]
 },
 {
 "a": "David Kincaid & Ward Cheney",
@@ -379,7 +655,8 @@
 "s": "General numerical analysis",
 "c": [
 "roots",
-"parabolic"
+"parabolic",
+"structures"
 ]
 },
 {
@@ -388,7 +665,9 @@
 "s": "General numerical analysis",
 "c": [
 "errors",
-"systems"
+"systems",
+"montecarlo",
+"scale"
 ]
 },
 {
@@ -407,14 +686,20 @@
 "roots",
 "fourier",
 "differentiation",
-"integration"
+"integration",
+"meshfree",
+"montecarlo",
+"verification",
+"scale"
 ]
 },
 {
 "a": "Germund Dahlquist & Åke Björck",
 "t": "Numerical Methods",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"errors"
+]
 },
 {
 "a": "Richard Hamming",
@@ -453,21 +738,26 @@
 "a": "Anne Greenbaum & Timothy Chartier",
 "t": "Numerical Methods: Design, Analysis, and Computer Implementation of Algorithms",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"integration"
+]
 },
 {
 "a": "Francis Hildebrand",
 "t": "Introduction to Numerical Analysis",
 "s": "General numerical analysis",
 "c": [
-"integration"
+"integration",
+"bem"
 ]
 },
 {
 "a": "Rainer Kress",
 "t": "Numerical Analysis",
 "s": "General numerical analysis",
-"c": []
+"c": [
+"bem"
+]
 },
 {
 "a": "Walter Gautschi",
@@ -485,7 +775,10 @@
 "c": [
 "direct",
 "least-squares",
-"fourier"
+"fourier",
+"bem",
+"montecarlo",
+"scale"
 ]
 },
 {
@@ -494,7 +787,8 @@
 "s": "Errors and floating point",
 "c": [
 "errors",
-"direct"
+"direct",
+"verification"
 ]
 },
 {
@@ -541,7 +835,8 @@
 "iterative",
 "krylov",
 "least-squares",
-"eigen"
+"eigen",
+"scale"
 ]
 },
 {
@@ -552,7 +847,9 @@
 "direct",
 "krylov",
 "least-squares",
-"eigen"
+"eigen",
+"multigrid",
+"scale"
 ]
 },
 {
@@ -561,7 +858,9 @@
 "s": "Linear algebra",
 "c": [
 "iterative",
-"krylov"
+"krylov",
+"multigrid",
+"scale"
 ]
 },
 {
@@ -603,7 +902,8 @@
 "t": "Direct Methods for Sparse Linear Systems",
 "s": "Linear algebra",
 "c": [
-"direct"
+"direct",
+"scale"
 ]
 },
 {
@@ -701,7 +1001,8 @@
 "c": [
 "interpolation",
 "fourier",
-"integration"
+"integration",
+"spectral"
 ]
 },
 {
@@ -718,7 +1019,8 @@
 "s": "Approximation, interpolation, quadrature",
 "c": [
 "interpolation",
-"integration"
+"integration",
+"montecarlo"
 ]
 },
 {
@@ -760,7 +1062,8 @@
 "t": "Geometric Numerical Integration",
 "s": "Ordinary differential equations",
 "c": [
-"ivp"
+"ivp",
+"meshfree"
 ]
 },
 {
@@ -806,7 +1109,8 @@
 "c": [
 "ivp",
 "stiff",
-"bvp"
+"bvp",
+"spectral"
 ]
 },
 {
@@ -860,7 +1164,8 @@
 "s": "Finite differences and PDEs in general",
 "c": [
 "fd-theory",
-"hyperbolic"
+"hyperbolic",
+"shocks"
 ]
 },
 {
@@ -886,7 +1191,10 @@
 "t": "Numerical Approximation of Partial Differential Equations",
 "s": "Finite differences and PDEs in general",
 "c": [
-"fd-theory"
+"fd-theory",
+"fem-advanced",
+"bem",
+"meshfree"
 ]
 },
 {
@@ -902,44 +1210,71 @@
 "a": "Suhas Patankar",
 "t": "Numerical Heat Transfer and Fluid Flow",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"fvm",
+"incompressible"
+]
 },
 {
 "a": "H. K. Versteeg & W. Malalasekera",
 "t": "An Introduction to Computational Fluid Dynamics: The Finite Volume Method",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"fvm",
+"incompressible",
+"cfd-practice",
+"verification"
+]
 },
 {
 "a": "Randall LeVeque",
 "t": "Finite Volume Methods for Hyperbolic Problems",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"shocks",
+"dg"
+]
 },
 {
 "a": "Eleuterio Toro",
 "t": "Riemann Solvers and Numerical Methods for Fluid Dynamics",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"shocks",
+"dg"
+]
 },
 {
 "a": "Joel Ferziger & Milovan Perić",
 "t": "Computational Methods for Fluid Dynamics",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"fvm",
+"incompressible",
+"cfd-practice",
+"lbm",
+"verification"
+]
 },
 {
 "a": "Charles Hirsch",
 "t": "Numerical Computation of Internal and External Flows",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"fvm",
+"shocks",
+"lbm",
+"verification"
+]
 },
 {
 "a": "John D. Anderson",
 "t": "Computational Fluid Dynamics: The Basics with Applications",
 "s": "Finite volumes and computational fluid dynamics",
 "c": [
-"hyperbolic"
+"hyperbolic",
+"incompressible",
+"cfd-practice"
 ]
 },
 {
@@ -947,100 +1282,150 @@
 "t": "Computational Fluid Mechanics and Heat Transfer",
 "s": "Finite volumes and computational fluid dynamics",
 "c": [
-"parabolic"
+"parabolic",
+"shocks"
 ]
 },
 {
 "a": "Moukalled, Mangani & Darwish",
 "t": "The Finite Volume Method in Computational Fluid Dynamics",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"fvm",
+"incompressible"
+]
 },
 {
 "a": "Jiri Blazek",
 "t": "Computational Fluid Dynamics: Principles and Applications",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"fvm",
+"shocks",
+"cfd-practice"
+]
 },
 {
 "a": "David Wilcox",
 "t": "Turbulence Modeling for CFD",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"cfd-practice"
+]
 },
 {
 "a": "Stephen Pope",
 "t": "Turbulent Flows",
 "s": "Finite volumes and computational fluid dynamics",
-"c": []
+"c": [
+"cfd-practice"
+]
 },
 {
 "a": "Zienkiewicz, Taylor & Zhu",
 "t": "The Finite Element Method: Its Basis and Fundamentals",
 "s": "Finite elements",
-"c": []
+"c": [
+"fem-1d",
+"fem-2d",
+"structures"
+]
 },
 {
 "a": "Thomas J. R. Hughes",
 "t": "The Finite Element Method: Linear Static and Dynamic Finite Element Analysis",
 "s": "Finite elements",
-"c": []
+"c": [
+"fem-1d",
+"fem-2d",
+"structures",
+"fem-advanced"
+]
 },
 {
 "a": "Klaus-Jürgen Bathe",
 "t": "Finite Element Procedures",
 "s": "Finite elements",
-"c": []
+"c": [
+"fem-2d",
+"structures"
+]
 },
 {
 "a": "Gilbert Strang & George Fix",
 "t": "An Analysis of the Finite Element Method",
 "s": "Finite elements",
-"c": []
+"c": [
+"fem-1d"
+]
 },
 {
 "a": "Susanne Brenner & Ridgway Scott",
 "t": "The Mathematical Theory of Finite Element Methods",
 "s": "Finite elements",
-"c": []
+"c": [
+"fem-1d",
+"fem-2d",
+"fem-advanced"
+]
 },
 {
 "a": "Philippe Ciarlet",
 "t": "The Finite Element Method for Elliptic Problems",
 "s": "Finite elements",
-"c": []
+"c": [
+"fem-2d"
+]
 },
 {
 "a": "Dietrich Braess",
 "t": "Finite Elements: Theory, Fast Solvers, and Applications in Solid Mechanics",
 "s": "Finite elements",
-"c": []
+"c": [
+"fem-2d",
+"structures",
+"fem-advanced"
+]
 },
 {
 "a": "Claes Johnson",
 "t": "Numerical Solution of Partial Differential Equations by the Finite Element Method",
 "s": "Finite elements",
 "c": [
-"elliptic"
+"elliptic",
+"fem-1d",
+"fem-advanced"
 ]
 },
 {
 "a": "J. N. Reddy",
 "t": "An Introduction to the Finite Element Method",
 "s": "Finite elements",
-"c": []
+"c": [
+"fem-1d",
+"structures"
+]
 },
 {
 "a": "Mats Larson & Fredrik Bengzon",
 "t": "The Finite Element Method: Theory, Implementation, and Applications",
 "s": "Finite elements",
-"c": []
+"c": [
+"fem-1d",
+"fem-2d",
+"fem-advanced",
+"dg"
+]
 },
 {
 "a": "Jean Donea & Antonio Huerta",
 "t": "Finite Element Methods for Flow Problems",
 "s": "Finite elements",
-"c": []
+"c": [
+"incompressible",
+"fem-advanced",
+"meshfree"
+]
 },
 {
 "a": "Howard Elman, David Silvester & Andrew Wathen",
@@ -1048,76 +1433,104 @@
 "s": "Finite elements",
 "c": [
 "krylov",
-"elliptic"
+"elliptic",
+"incompressible",
+"fem-2d",
+"fem-advanced",
+"multigrid"
 ]
 },
 {
 "a": "Lloyd N. Trefethen",
 "t": "Spectral Methods in MATLAB",
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
-"c": []
+"c": [
+"spectral"
+]
 },
 {
 "a": "John P. Boyd",
 "t": "Chebyshev and Fourier Spectral Methods",
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
 "c": [
-"fourier"
+"fourier",
+"spectral"
 ]
 },
 {
 "a": "Canuto, Hussaini, Quarteroni & Zang",
 "t": "Spectral Methods: Fundamentals in Single Domains",
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
-"c": []
+"c": [
+"spectral",
+"dg"
+]
 },
 {
 "a": "Jan Hesthaven & Tim Warburton",
 "t": "Nodal Discontinuous Galerkin Methods",
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
-"c": []
+"c": [
+"dg",
+"scale"
+]
 },
 {
 "a": "C. A. Brebbia & J. Dominguez",
 "t": "Boundary Elements: An Introductory Course",
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
-"c": []
+"c": [
+"bem"
+]
 },
 {
 "a": "Gregory Fasshauer",
 "t": "Meshfree Approximation Methods with MATLAB",
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
-"c": []
+"c": [
+"meshfree"
+]
 },
 {
 "a": "Timm Krüger et al.",
 "t": "The Lattice Boltzmann Method: Principles and Practice",
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
-"c": []
+"c": [
+"lbm"
+]
 },
 {
 "a": "Briggs, Henson & McCormick",
 "t": "A Multigrid Tutorial",
 "s": "Multilevel, stochastic and verification",
-"c": []
+"c": [
+"multigrid"
+]
 },
 {
 "a": "Trottenberg, Oosterlee & Schüller",
 "t": "Multigrid",
 "s": "Multilevel, stochastic and verification",
-"c": []
+"c": [
+"multigrid"
+]
 },
 {
 "a": "Peter Kloeden & Eckhard Platen",
 "t": "Numerical Solution of Stochastic Differential Equations",
 "s": "Multilevel, stochastic and verification",
-"c": []
+"c": [
+"montecarlo"
+]
 },
 {
 "a": "Patrick Roache",
 "t": "Verification and Validation in Computational Science and Engineering",
 "s": "Multilevel, stochastic and verification",
-"c": []
+"c": [
+"cfd-practice",
+"verification"
+]
 }
 ]
 }

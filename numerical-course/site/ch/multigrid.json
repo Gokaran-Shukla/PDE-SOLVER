@@ -1,0 +1,142 @@
+{
+"id": "multigrid",
+"title": "Multigrid and domain decomposition",
+"part": 8,
+"time": 55,
+"goals": [
+"Explain why coarse grids remove smooth error",
+"Write a V-cycle",
+"Show that the cost is proportional to the number of unknowns",
+"Split a problem across processors with Schwarz methods"
+],
+"books": [
+"briggs-mg",
+"trottenberg",
+"saad",
+"elman",
+"demmel"
+],
+"text": [
+{
+"t": "Two halves of the error",
+"h": "<p>Chapter 4 ended with a complaint: relaxation removes jagged error in a few sweeps and hardly touches smooth error. Multigrid rests on two observations.</p>\n<ol>\n<li>Smooth error can be represented well on a <strong>coarser grid</strong>, at a fraction of the cost.</li>\n<li>On that coarser grid the same error looks <strong>more jagged</strong>, so relaxation works on it again.</li>\n</ol>\n<p>Apply this recursively, down to a grid with a handful of points.</p>\n"
+},
+{
+"t": "The two-grid correction",
+"h": "<p>To solve <span class=\"m\">A_hu=f</span>:</p>\n<ol>\n<li><strong>Smooth</strong> <span class=\"m\">\\nu_1</span> times. Weighted Jacobi with <span class=\"m\">\\omega=\\frac23</span> (1D) or <span class=\"m\">\\frac45</span> (2D), or Gauss–Seidel.</li>\n<li><strong>Residual:</strong> <span class=\"m\">r=f-A_hu</span>.</li>\n<li><strong>Restrict:</strong> <span class=\"m\">r_{2h}=I_h^{2h}r</span>. Full weighting in 1D is <span class=\"m\">\\frac14(1,2,1)</span>.</li>\n<li><strong>Coarse solve:</strong> <span class=\"m\">A_{2h}e_{2h}=r_{2h}</span>.</li>\n<li><strong>Prolong and correct:</strong> <span class=\"m\">u\\leftarrow u+I_{2h}^he_{2h}</span>, by linear interpolation.</li>\n<li><strong>Smooth</strong> <span class=\"m\">\\nu_2</span> times.</li>\n</ol>\n<p>Replacing step 4 by a recursive call gives the <strong>V-cycle</strong>; two recursive calls give the <strong>W-cycle</strong>. <strong>Full multigrid</strong> starts on the coarsest grid and uses each solution as the first guess for the next, reaching the accuracy of the discretisation in about one pass.</p>\n<div class=\"lab\" data-lab=\"mg\"></div>\n"
+},
+{
+"t": "Why it costs O(n)",
+"h": "<p>A V-cycle works on grids with <span class=\"m\">n,\\ n/2^d,\\ n/4^d,\\dots</span> points, so the total work is at most <span class=\"m\">\\frac{2^d}{2^d-1}</span> times that on the finest: a factor of 2 in 1D, <span class=\"m\">\\frac43</span> in 2D and <span class=\"m\">\\frac87</span> in 3D. And each cycle cuts the error by a factor of about 0.1 to 0.2 <strong>whatever the mesh size</strong>. A fixed number of cycles at <span class=\"m\">O(n)</span> each is the best any solver can do.</p>\n<p><em>Smoothing factor.</em> For weighted Jacobi in 1D, the mode <span class=\"m\">\\theta</span> is multiplied by <span class=\"m\">1-2\\omega\\sin^2\\frac\\theta2</span>. Over the high half, <span class=\"m\">\\frac\\pi2\\le\\theta\\le\\pi</span>, the largest value is <span class=\"m\">\\max(|1-\\omega|,|1-2\\omega|)</span>, least at <span class=\"m\">\\omega=\\frac23</span>, where it is <span class=\"m\">\\frac13</span>.</p>\n"
+},
+{
+"t": "When it needs care",
+"h": "<p>Strong anisotropy, large jumps in the coefficients and dominant convection all break pointwise smoothing. Use line relaxation, coarsen only in the strongly coupled direction, or use <strong>algebraic multigrid</strong> (AMG), which builds the coarse levels from the matrix entries and needs no grid at all. AMG is the default pressure solver in several commercial flow codes. Multigrid is also an excellent preconditioner for CG.</p>\n"
+},
+{
+"t": "Domain decomposition",
+"h": "<p>To use many processors, split the domain. <strong>Schwarz methods</strong> solve on overlapping pieces and swap boundary values: <em>alternating</em> takes the pieces in turn, <em>additive</em> does all at once and serves as a preconditioner. The convergence factor improves with overlap. With many subdomains, information crosses only one piece per iteration, so a small <strong>coarse problem</strong> is needed to keep iteration counts constant. <strong>Schur complement</strong> methods (FETI, BDDC) use non-overlapping pieces and iterate on the interface unknowns alone.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\ndef smooth(u, f, h, n):\n    for _ in range(n):\n        u[1:-1, 1:-1] += 0.8*((u[:-2, 1:-1] + u[2:, 1:-1] + u[1:-1, :-2] + u[1:-1, 2:] + h*h*f[1:-1, 1:-1])/4 - u[1:-1, 1:-1])\ndef residual(u, f, h):\n    r = np.zeros_like(u)\n    r[1:-1, 1:-1] = f[1:-1, 1:-1] + (u[:-2, 1:-1] + u[2:, 1:-1] + u[1:-1, :-2] + u[1:-1, 2:] - 4*u[1:-1, 1:-1])/h**2\n    return r\ndef vcycle(u, f, h):\n    if len(u) == 3: u[1, 1] = h*h*f[1, 1]/4; return u\n    smooth(u, f, h, 2); r = residual(u, f, h)\n    w = lambda a: (a[1:-2:2] + 2*a[2:-1:2] + a[3::2])/4                  # full weighting along axis 0\n    R = np.pad(w(w(r).T).T, 1)\n    e = vcycle(np.zeros_like(R), R, 2*h); E = np.zeros_like(u)\n    E[::2, ::2] = e; E[1::2, ::2] = (e[:-1] + e[1:])/2; E[:, 1::2] = (E[:, :-2:2] + E[:, 2::2])/2\n    u += E; smooth(u, f, h, 2); return u\nfor N in (32, 64, 128, 256, 512):\n    f = np.random.default_rng(0).random((N + 1, N + 1)); u = np.zeros_like(f); r0 = np.linalg.norm(residual(u, f, 1/N)); k = 0\n    while (r := np.linalg.norm(residual(u, f, 1/N))) &gt; 1e-8*r0: vcycle(u, f, 1/N); k += 1\n    print(f&quot;{N:4d} x {N:&lt;4d} {k} V-cycles, average factor {(r/r0)**(1/k):.3f}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">  32 x 32   11 V-cycles, average factor 0.186\n  64 x 64   11 V-cycles, average factor 0.186\n 128 x 128  11 V-cycles, average factor 0.187\n 256 x 256  12 V-cycles, average factor 0.188\n 512 x 512  12 V-cycles, average factor 0.188</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "A two-grid cycle by hand",
+"q": "<p>Solve <span class=\"m\">-u&#x27;&#x27;=0</span>, <span class=\"m\">u(0)=u(1)=0</span> on <span class=\"m\">h=\\frac14</span>. The current guess has error <span class=\"m\">(e_1,e_2,e_3)=(1,2,1)</span>. Apply one coarse-grid correction with full weighting and linear interpolation.</p>\n",
+"a": "<p><strong>Residual.</strong> <span class=\"m\">r=-A_he</span> in terms of the error in the guess, with <span class=\"m\">\\frac1{h^2}=16</span>:</p>\n<p><span class=\"m\">A_he=16\\,(2\\cdot1-2,\\ 2\\cdot2-1-1,\\ 2\\cdot1-2)=(0,32,0)</span>, so <span class=\"m\">r=(0,-32,0)</span>.</p>\n<p><strong>Restrict.</strong> The coarse grid has one interior point: <span class=\"m\">r_{2h}=\\frac14(0+2(-32)+0)=-16</span>.</p>\n<p><strong>Coarse solve.</strong> With <span class=\"m\">H=\\frac12</span>: <span class=\"m\">\\dfrac2{H^2}e_{2h}=8e_{2h}=-16</span>, so <span class=\"m\">e_{2h}=-2</span>.</p>\n<p><strong>Interpolate:</strong> correction <span class=\"m\">(-1,-2,-1)</span>. The new error is <span class=\"m\">(0,0,0)</span>.</p>\n<p>The error was a piecewise linear function that the coarse grid holds exactly, so it vanished in one step. Error of the form <span class=\"m\">(1,0,-1)</span> restricts to zero at the coarse point: this correction cannot see it, and the smoother must remove it. Each does what the other cannot.</p>\n"
+},
+{
+"t": "Total work of a solver",
+"q": "<p>A 3D Poisson problem has <span class=\"m\">256^3</span> unknowns. Each V-cycle uses 4 smoothing sweeps plus transfers worth 2 more sweeps, and cuts the error by 0.1. Compare the work for a <span class=\"m\">10^{-6}</span> reduction with that of Gauss–Seidel.</p>\n",
+"a": "<p>Work per cycle: <span class=\"m\">6\\times\\dfrac{1}{1-1/8}=6\\times\\frac87=6.86</span> sweeps. Six cycles give <span class=\"m\">10^{-6}</span>, for <strong>41 sweeps</strong>.</p>\n<p>Gauss–Seidel: <span class=\"m\">\\rho=\\cos^2\\!\\big(\\frac\\pi{257}\\big)</span> and <span class=\"m\">-\\ln\\rho=1.494e-04</span>. Sweeps: <span class=\"m\">\\dfrac{13.816}{1.494e-04}\\approx92453</span>.</p>\n<p>Multigrid is about 2249 times cheaper. At <span class=\"m\">512^3</span> the ratio becomes four times larger, because Gauss–Seidel slows down and multigrid does not.</p>\n"
+},
+{
+"t": "Alternating Schwarz in one dimension",
+"q": "<p>Solve <span class=\"m\">u&#x27;&#x27;=0</span> on <span class=\"m\">(0,1)</span>, <span class=\"m\">u(0)=0</span>, <span class=\"m\">u(1)=1</span> with subdomains <span class=\"m\">(0,0.6)</span> and <span class=\"m\">(0.4,1)</span>, starting from <span class=\"m\">u=0</span> at <span class=\"m\">x=0.6</span>. Find the convergence factor.</p>\n",
+"a": "<p>Each subdomain solution is a straight line. Let <span class=\"m\">a_k</span> be the value at <span class=\"m\">0.6</span> and <span class=\"m\">b_k</span> the value at <span class=\"m\">0.4</span>.</p>\n<p><strong>Left:</strong> <span class=\"m\">b_k=\\frac{0.4}{0.6}a_k=\\frac23a_k</span>. <strong>Right</strong>, from <span class=\"m\">b_k</span> at 0.4 to 1 at 1: <span class=\"m\">a_{k+1}=b_k+(1-b_k)\\frac{0.2}{0.6}=\\frac13+\\frac23b_k</span>.</p>\n<p>So <span class=\"m\">a_{k+1}=\\frac13+\\frac49a_k</span>: <span class=\"m\">a=0,\\ 0.3333,\\ 0.4815,\\ 0.5473,\\ 0.5766,\\dots\\to0.6</span>.</p>\n<p>The error is multiplied by <span class=\"m\">\\frac49</span> each round. In general the factor is <span class=\"m\">\\left(\\dfrac{1-\\delta}{1+\\delta}\\right)^2</span> for overlap <span class=\"m\">\\delta</span>, here <span class=\"m\">\\delta=0.2</span>. Doubling the overlap to <span class=\"m\">0.4</span> gives <span class=\"m\">0.184</span>. With no overlap the factor is 1 and nothing converges.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Coarse grids help because smooth error on a coarse grid",
+"o": [
+"vanishes",
+"looks more oscillatory relative to the spacing",
+"becomes random",
+"needs no equations"
+],
+"c": 1,
+"e": "Fewer points per wave means relaxation can act on it."
+},
+{
+"q": "The number of V-cycles needed for a fixed accuracy, as the mesh is refined,",
+"o": [
+"doubles each time",
+"grows like <span class=\"m\">\\log n</span>",
+"stays about constant",
+"falls to one"
+],
+"c": 2,
+"e": "That is what makes multigrid <span class=\"m\">O(n)</span>."
+},
+{
+"q": "With strong anisotropy, <span class=\"m\">u_{xx}+0.001u_{yy}</span>, pointwise smoothing fails because",
+"o": [
+"the matrix is singular",
+"error is smoothed only along the strong direction",
+"the coarse grid is too small",
+"interpolation is linear"
+],
+"c": 1,
+"e": "Use line relaxation, or coarsen only in <span class=\"m\">x</span>."
+},
+{
+"q": "One-level Schwarz methods slow down with many subdomains because",
+"o": [
+"the overlap vanishes",
+"information travels only one subdomain per iteration",
+"matrices become dense",
+"memory runs out"
+],
+"c": 1,
+"e": "A coarse problem carries it across the domain in one step."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "What is the work of a V-cycle in 2D relative to its finest level?",
+"n": 1.3333333,
+"tol": 0.005,
+"show": "1.3333",
+"e": "<span class=\"m\">1+\\frac14+\\frac1{16}+\\dots=\\frac43</span>."
+},
+{
+"q": "Full weighting <span class=\"m\">\\frac14(1,2,1)</span> of the residuals <span class=\"m\">4, 10, 8</span>?",
+"n": 8.0,
+"tol": 0.001,
+"show": "8.0",
+"e": "<span class=\"m\">(4+20+8)/4=8</span>."
+},
+{
+"q": "A cycle has factor 0.08. How many cycles reduce the error by <span class=\"m\">10^{-8}</span>? Round up.",
+"n": 8.0,
+"tol": 0.001,
+"show": "8",
+"e": "<span class=\"m\">18.42/2.526=7.3</span>, so 8."
+},
+{
+"q": "Weighted Jacobi in 1D with <span class=\"m\">\\omega=0.5</span>: by what factor is the mode <span class=\"m\">\\theta=\\frac\\pi2</span> multiplied?",
+"n": 0.5,
+"tol": 0.001,
+"show": "0.50",
+"e": "<span class=\"m\">1-2(0.5)\\sin^2\\frac\\pi4=0.5</span>."
+}
+]
+}
+]
+}

@@ -3,7 +3,7 @@ title: Interpolation and splines
 part: 2
 time: 50
 goals: Build Lagrange, Newton and barycentric interpolants | Bound the interpolation error | Explain Runge's phenomenon and cure it | Construct cubic splines
-books: deboor trefethen-atap powell davis-rab burden suli kincaid stoer
+books: quarteroni deboor trefethen-atap powell davis-rab burden suli kincaid stoer
 ===text
 ## Polynomial interpolation
 Through $n+1$ points with distinct $x_i$ passes exactly one polynomial $p_n$ of degree at most $n$. The polynomial is unique; the ways of writing it are not, and they differ in cost and stability.

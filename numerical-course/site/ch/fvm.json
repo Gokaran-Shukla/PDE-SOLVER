@@ -1,0 +1,154 @@
+{
+"id": "fvm",
+"title": "Finite volumes for diffusion and convection",
+"part": 5,
+"time": 60,
+"goals": [
+"Integrate a conservation law over a cell",
+"Assemble diffusion and convection fluxes",
+"Choose a convection scheme from the cell Peclet number",
+"Apply boundary conditions and sources"
+],
+"books": [
+"patankar",
+"versteeg",
+"moukalled",
+"ferziger",
+"hirsch",
+"blazek"
+],
+"text": [
+{
+"t": "Conserve first, approximate second",
+"h": "<p>Most physical laws say that what is stored in a region changes only through its surface or by a source:</p>\n<div class=\"eq\"><span class=\"m d\">\\frac{\\partial}{\\partial t}\\int_V\\rho\\phi\\,dV+\\oint_S\\mathbf n\\cdot(\\rho\\mathbf u\\phi)\\,dS=\\oint_S\\mathbf n\\cdot(\\Gamma\\nabla\\phi)\\,dS+\\int_VS_\\phi\\,dV.</span></div>\n<p>The finite volume method applies this balance to every cell. The flux leaving one cell is the same number that enters its neighbour, so mass, momentum and energy are conserved <strong>exactly on any grid</strong>, however coarse. The method also works on cells of any shape. Those two properties are why Fluent, STAR-CCM+ and OpenFOAM use it.</p>\n"
+},
+{
+"t": "Diffusion in one dimension",
+"h": "<p>Integrate <span class=\"m\">\\frac{d}{dx}\\big(\\Gamma\\frac{d\\phi}{dx}\\big)+S=0</span> over cell <span class=\"m\">P</span>, with faces <span class=\"m\">w</span>, <span class=\"m\">e</span> and neighbours <span class=\"m\">W</span>, <span class=\"m\">E</span>:</p>\n<div class=\"eq\"><span class=\"m d\">\\Big(\\Gamma A\\frac{d\\phi}{dx}\\Big)_e-\\Big(\\Gamma A\\frac{d\\phi}{dx}\\Big)_w+\\bar S\\,V=0.</span></div>\n<p>A central difference for each face gradient gives the standard algebraic form</p>\n<div class=\"eq\"><span class=\"m d\">a_P\\phi_P=a_W\\phi_W+a_E\\phi_E+S_u,\\qquad a_W=\\frac{\\Gamma_wA}{\\delta x_{WP}},\\quad a_E=\\frac{\\Gamma_eA}{\\delta x_{PE}},\\quad a_P=a_W+a_E-S_P.</span></div>\n<p><strong>Sources</strong> are linearised as <span class=\"m\">\\bar SV=S_u+S_P\\phi_P</span> with <span class=\"m\">S_P\\le0</span>, which strengthens the diagonal.</p>\n<p><strong>Jumps in material.</strong> Use the harmonic mean at a face, <span class=\"m\">\\Gamma_f=\\dfrac{2\\Gamma_P\\Gamma_E}{\\Gamma_P+\\Gamma_E}</span>, because thermal resistances in series add. The arithmetic mean would let heat leak into an insulator.</p>\n<p><strong>Boundaries.</strong> With a fixed value <span class=\"m\">\\phi_B</span> half a cell away, the face coefficient doubles to <span class=\"m\">2\\Gamma A/\\delta x</span>, and it moves into <span class=\"m\">S_u</span> and <span class=\"m\">S_P</span>. A fixed flux simply enters <span class=\"m\">S_u</span>.</p>\n"
+},
+{
+"t": "Convection and the choice of face value",
+"h": "<p>With <span class=\"m\">F=\\rho uA</span> and <span class=\"m\">D=\\Gamma A/\\delta x</span>, the balance needs <span class=\"m\">\\phi</span> at the faces.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Scheme</th>\n<th><span class=\"m\">\\phi_e</span> for <span class=\"m\">u&gt;0</span></th>\n<th>Order</th>\n<th>Bounded</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Central</td>\n<td><span class=\"m\">\\frac12(\\phi_P+\\phi_E)</span></td>\n<td>2</td>\n<td>Only if <span class=\"m\">\\mathrm{Pe}&lt;2</span></td>\n</tr>\n<tr>\n<td>Upwind</td>\n<td><span class=\"m\">\\phi_P</span></td>\n<td>1</td>\n<td>Always</td>\n</tr>\n<tr>\n<td>Second-order upwind</td>\n<td><span class=\"m\">\\frac32\\phi_P-\\frac12\\phi_W</span></td>\n<td>2</td>\n<td>No</td>\n</tr>\n<tr>\n<td>QUICK</td>\n<td><span class=\"m\">\\frac38\\phi_E+\\frac68\\phi_P-\\frac18\\phi_W</span></td>\n<td>2–3</td>\n<td>No</td>\n</tr>\n<tr>\n<td>Limited (TVD)</td>\n<td><span class=\"m\">\\phi_P+\\frac12\\psi(r)(\\phi_E-\\phi_P)</span></td>\n<td>2 where smooth</td>\n<td>Always</td>\n</tr>\n</tbody>\n</table></div>\n<p>The <strong>cell Peclet number</strong> <span class=\"m\">\\mathrm{Pe}=F/D=\\rho u\\,\\delta x/\\Gamma</span> compares convection with diffusion. Central differencing gives <span class=\"m\">a_E=D-\\frac F2</span>, which turns negative when <span class=\"m\">\\mathrm{Pe}&gt;2</span>. Then the solution oscillates. Upwinding is always bounded but adds false diffusion <span class=\"m\">\\Gamma_{num}=\\frac12\\rho u\\,\\delta x</span>, and more when the flow crosses the grid at an angle.</p>\n<div class=\"lab\" data-lab=\"convdiff\"></div>\n"
+},
+{
+"t": "Four rules for a sound scheme",
+"h": "<p>Patankar's rules: fluxes must match at shared faces; all coefficients must have the same sign; <span class=\"m\">S_P</span> must not be positive; and <span class=\"m\">a_P=\\sum a_{nb}-S_P</span>, so that a uniform field satisfies a source-free equation.</p>\n"
+},
+{
+"t": "Unstructured meshes",
+"h": "<p>On a general polyhedral mesh, the diffusive flux through face <span class=\"m\">f</span> with area vector <span class=\"m\">\\mathbf S_f</span> is</p>\n<div class=\"eq\"><span class=\"m d\">\\Gamma_f\\nabla\\phi\\cdot\\mathbf S_f\\approx\\Gamma_f|\\boldsymbol\\Delta|\\frac{\\phi_N-\\phi_P}{|\\mathbf d|}+\\Gamma_f\\overline{\\nabla\\phi}\\cdot(\\mathbf S_f-\\boldsymbol\\Delta).</span></div>\n<p>The first part acts along the line <span class=\"m\">\\mathbf d</span> between centres and is implicit. The second corrects for <strong>non-orthogonality</strong> and is lagged. Cell gradients come from Green–Gauss, <span class=\"m\">\\nabla\\phi_P=\\frac1V\\sum_f\\phi_f\\mathbf S_f</span>, or from least squares.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\ndef convdiff(n, u, gamma, scheme):              # phi(0)=1, phi(1)=0, rho=1\n    dx = 1/n; F, D = u, gamma/dx\n    A, b = np.zeros((n, n)), np.zeros(n)\n    aW, aE = {&quot;central&quot;: (D + F/2, D - F/2), &quot;upwind&quot;: (D + max(F, 0), D + max(-F, 0))}[scheme]\n    for i in range(n):\n        if i &gt; 0:     A[i, i-1] = -aW; A[i, i] += aW\n        else:         A[i, i] += 2*D + F; b[i] += (2*D + F)*1.0      # left boundary\n        if i &lt; n - 1: A[i, i+1] = -aE; A[i, i] += aE\n        else:         A[i, i] += 2*D - (F if scheme == &quot;central&quot; else 0)\n    return np.linalg.solve(A, b)\nx = (np.arange(5) + 0.5)/5\nfor u in (0.1, 2.5):\n    exact = (np.exp(u/0.1) - np.exp(u*x/0.1))/(np.exp(u/0.1) - 1)\n    print(f&quot;u={u}, Pe={u*0.2/0.1:g}\\n  central&quot;, convdiff(5, u, 0.1, &quot;central&quot;).round(4),\n          &quot;\\n  upwind &quot;, convdiff(5, u, 0.1, &quot;upwind&quot;).round(4), &quot;\\n  exact  &quot;, exact.round(4))</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">u=0.1, Pe=0.2\n  central [0.9421 0.8006 0.6276 0.4163 0.1579] \n  upwind  [0.9337 0.7879 0.613  0.4031 0.1512] \n  exact   [0.9388 0.7964 0.6225 0.41   0.1505]\nu=2.5, Pe=5\n  central [1.0356 0.8694 1.2573 0.3521 2.4644] \n  upwind  [0.9998 0.9987 0.9921 0.9524 0.7143] \n  exact   [1.     1.     1.     0.9994 0.9179]</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Heat conduction in a rod",
+"q": "<p>A 0.5 m rod with <span class=\"m\">k=1000</span> W/mK and <span class=\"m\">A=0.01</span> m² has ends at 100 °C and 500 °C. Use five equal cells.</p>\n",
+"a": "<p><span class=\"m\">\\delta x=0.1</span> m and <span class=\"m\">\\dfrac{kA}{\\delta x}=\\dfrac{1000\\times0.01}{0.1}=100</span> W/K.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Cell</th>\n<th style=\"text-align:right\"><span class=\"m\">a_W</span></th>\n<th style=\"text-align:right\"><span class=\"m\">a_E</span></th>\n<th style=\"text-align:right\"><span class=\"m\">S_u</span></th>\n<th style=\"text-align:right\"><span class=\"m\">S_P</span></th>\n<th style=\"text-align:right\"><span class=\"m\">a_P</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">100</td>\n<td style=\"text-align:right\"><span class=\"m\">200\\cdot100</span></td>\n<td style=\"text-align:right\"><span class=\"m\">-200</span></td>\n<td style=\"text-align:right\">300</td>\n</tr>\n<tr>\n<td>2, 3, 4</td>\n<td style=\"text-align:right\">100</td>\n<td style=\"text-align:right\">100</td>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">200</td>\n</tr>\n<tr>\n<td>5</td>\n<td style=\"text-align:right\">100</td>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\"><span class=\"m\">200\\cdot500</span></td>\n<td style=\"text-align:right\"><span class=\"m\">-200</span></td>\n<td style=\"text-align:right\">300</td>\n</tr>\n</tbody>\n</table></div>\n<p>The end cells use <span class=\"m\">2kA/\\delta x=200</span>, because the boundary is half a cell away.</p>\n<p>Solving gives <span class=\"m\">T=(140, 220, 300, 380, 460)</span> °C. These lie on the exact line <span class=\"m\">T=100+800x</span>. The heat flow through every face is <span class=\"m\">100\\times80=8000</span> W, the same everywhere: conservation in action.</p>\n"
+},
+{
+"t": "A cooling fin",
+"q": "<p>A fin obeys <span class=\"m\">\\dfrac{d^2T}{dx^2}-25(T-20)=0</span> on <span class=\"m\">0\\le x\\le1</span> m, with <span class=\"m\">T(0)=100</span> °C and an insulated tip. Use five cells.</p>\n",
+"a": "<p><span class=\"m\">\\delta x=0.2</span>, so each internal coefficient is <span class=\"m\">1/\\delta x=5</span>. The loss over a cell is <span class=\"m\">25(T_P-20)(0.2)</span>, so <span class=\"m\">S_P=-5</span> and <span class=\"m\">S_u=100</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Cell</th>\n<th style=\"text-align:right\"><span class=\"m\">a_W</span></th>\n<th style=\"text-align:right\"><span class=\"m\">a_E</span></th>\n<th style=\"text-align:right\"><span class=\"m\">S_u</span></th>\n<th style=\"text-align:right\"><span class=\"m\">S_P</span></th>\n<th style=\"text-align:right\"><span class=\"m\">a_P</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\"><span class=\"m\">100+1000</span></td>\n<td style=\"text-align:right\"><span class=\"m\">-5-10</span></td>\n<td style=\"text-align:right\">20</td>\n</tr>\n<tr>\n<td>2, 3, 4</td>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\">100</td>\n<td style=\"text-align:right\"><span class=\"m\">-5</span></td>\n<td style=\"text-align:right\">15</td>\n</tr>\n<tr>\n<td>5</td>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">100</td>\n<td style=\"text-align:right\"><span class=\"m\">-5</span></td>\n<td style=\"text-align:right\">10</td>\n</tr>\n</tbody>\n</table></div>\n<p>The tip face has zero flux, so its coefficient is simply dropped.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">x</span> (m)</th>\n<th style=\"text-align:right\">FVM (°C)</th>\n<th style=\"text-align:right\">Exact (°C)</th>\n<th style=\"text-align:right\">Error (%)</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0.1</td>\n<td style=\"text-align:right\">64.23</td>\n<td style=\"text-align:right\">68.53</td>\n<td style=\"text-align:right\">-6.27</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.3</td>\n<td style=\"text-align:right\">36.91</td>\n<td style=\"text-align:right\">37.87</td>\n<td style=\"text-align:right\">-2.52</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.5</td>\n<td style=\"text-align:right\">26.50</td>\n<td style=\"text-align:right\">26.61</td>\n<td style=\"text-align:right\">-0.40</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.7</td>\n<td style=\"text-align:right\">22.60</td>\n<td style=\"text-align:right\">22.54</td>\n<td style=\"text-align:right\">0.29</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.9</td>\n<td style=\"text-align:right\">21.30</td>\n<td style=\"text-align:right\">21.22</td>\n<td style=\"text-align:right\">0.40</td>\n</tr>\n</tbody>\n</table></div>\n<p>The largest error is 6.3 %, near the hot end where the curvature is greatest. Halving the cells cuts it by about four.</p>\n"
+},
+{
+"t": "Central against upwind at high Peclet number",
+"q": "<p>Transport <span class=\"m\">\\phi</span> from <span class=\"m\">\\phi(0)=1</span> to <span class=\"m\">\\phi(1)=0</span> with <span class=\"m\">\\rho=1</span>, <span class=\"m\">u=2.5</span>, <span class=\"m\">\\Gamma=0.1</span> and five cells. Compare the two schemes.</p>\n",
+"a": "<p><span class=\"m\">F=2.5</span>, <span class=\"m\">D=0.1/0.2=0.5</span> and <span class=\"m\">\\mathrm{Pe}=F/D=5&gt;2</span>.</p>\n<p><strong>Central:</strong> <span class=\"m\">a_W=D+\\frac F2=1.75</span>, <span class=\"m\">a_E=D-\\frac F2=-0.75</span>. The negative coefficient warns of trouble.</p>\n<p><strong>Upwind:</strong> <span class=\"m\">a_W=D+F=3</span>, <span class=\"m\">a_E=D=0.5</span>. All positive.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">x</span></th>\n<th style=\"text-align:right\">Central</th>\n<th style=\"text-align:right\">Upwind</th>\n<th style=\"text-align:right\">Exact</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0.1</td>\n<td style=\"text-align:right\">1.0356</td>\n<td style=\"text-align:right\">0.9998</td>\n<td style=\"text-align:right\">1.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.3</td>\n<td style=\"text-align:right\">0.8694</td>\n<td style=\"text-align:right\">0.9987</td>\n<td style=\"text-align:right\">1.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.5</td>\n<td style=\"text-align:right\">1.2573</td>\n<td style=\"text-align:right\">0.9921</td>\n<td style=\"text-align:right\">1.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.7</td>\n<td style=\"text-align:right\">0.3521</td>\n<td style=\"text-align:right\">0.9524</td>\n<td style=\"text-align:right\">0.9994</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">0.9</td>\n<td style=\"text-align:right\">2.4644</td>\n<td style=\"text-align:right\">0.7143</td>\n<td style=\"text-align:right\">0.9179</td>\n</tr>\n</tbody>\n</table></div>\n<p>Central differencing swings above 1, the largest value the physics allows. Upwind is bounded, but it smears the thin layer at the right. To make central safe, use <span class=\"m\">\\delta x&lt;2\\Gamma/u=0.08</span>, which means 13 cells or more.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "The main strength of the finite volume method is that",
+"o": [
+"it is always second order",
+"it conserves the transported quantity exactly on any mesh",
+"it needs no boundary conditions",
+"it gives symmetric matrices for flows"
+],
+"c": 1,
+"e": "Each face flux is shared by two cells, so nothing is lost between them."
+},
+{
+"q": "Central differencing of convection oscillates when",
+"o": [
+"<span class=\"m\">\\mathrm{Pe}&lt;2</span>",
+"<span class=\"m\">\\mathrm{Pe}&gt;2</span>",
+"the mesh is uniform",
+"the source is negative"
+],
+"c": 1,
+"e": "<span class=\"m\">a_E=D-F/2</span> becomes negative."
+},
+{
+"q": "At a face between copper and an insulator, use",
+"o": [
+"the arithmetic mean of the conductivities",
+"the harmonic mean",
+"the larger one",
+"the smaller one squared"
+],
+"c": 1,
+"e": "Resistances in series add, which gives the harmonic mean."
+},
+{
+"q": "False diffusion of the upwind scheme is worst when",
+"o": [
+"flow is aligned with the grid",
+"flow crosses the grid at 45°",
+"the Peclet number is small",
+"<span class=\"m\">\\phi</span> is uniform"
+],
+"c": 1,
+"e": "Upwinding along grid lines smears gradients that lie across the flow."
+},
+{
+"q": "The source <span class=\"m\">S=10-4\\phi</span> should be linearised as",
+"o": [
+"<span class=\"m\">S_u=10-4\\phi,\\ S_P=0</span>",
+"<span class=\"m\">S_u=10,\\ S_P=-4</span>",
+"<span class=\"m\">S_u=10,\\ S_P=4</span>",
+"<span class=\"m\">S_u=0,\\ S_P=10</span>"
+],
+"c": 1,
+"e": "A negative <span class=\"m\">S_P</span> adds to the diagonal and helps convergence."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "<span class=\"m\">\\rho=1.2</span>, <span class=\"m\">u=3</span> m/s, <span class=\"m\">\\delta x=0.01</span> m and <span class=\"m\">\\Gamma=0.02</span>. What is the cell Peclet number?",
+"n": 1.8,
+"tol": 0.005,
+"show": "1.80",
+"e": "<span class=\"m\">1.2\\cdot3\\cdot0.01/0.02=1.8</span>: just safe for central differencing."
+},
+{
+"q": "What is the harmonic mean of conductivities 400 and 0.4?",
+"n": 0.7992008,
+"tol": 0.005,
+"show": "0.7992",
+"e": "<span class=\"m\">\\frac{2\\cdot400\\cdot0.4}{400.4}=0.7992</span>. The insulator controls the flux."
+},
+{
+"q": "<span class=\"m\">a_W=3,\\ a_E=1,\\ \\phi_W=10,\\ \\phi_E=2,\\ S_u=4,\\ S_P=0</span>. What is <span class=\"m\">\\phi_P</span>?",
+"n": 9.0,
+"tol": 0.001,
+"show": "9.0",
+"e": "<span class=\"m\">(30+2+4)/4=9</span>."
+},
+{
+"q": "QUICK face value for <span class=\"m\">\\phi_W=1,\\ \\phi_P=2,\\ \\phi_E=4</span> with <span class=\"m\">u&gt;0</span>?",
+"n": 2.875,
+"tol": 0.001,
+"show": "2.875",
+"e": "<span class=\"m\">\\frac38(4)+\\frac68(2)-\\frac18(1)=2.875</span>."
+}
+]
+}
+]
+}

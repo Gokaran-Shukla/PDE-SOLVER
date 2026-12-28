@@ -1,0 +1,144 @@
+{
+"id": "cfd-practice",
+"title": "Turbulence modelling and CFD practice",
+"part": 5,
+"time": 60,
+"goals": [
+"Choose between DNS, LES and RANS",
+"Size a near-wall mesh from y plus",
+"Set up inlet turbulence values",
+"Judge whether a CFD result can be trusted"
+],
+"books": [
+"wilcox",
+"pope",
+"versteeg",
+"ferziger",
+"blazek",
+"anderson",
+"roache"
+],
+"text": [
+{
+"t": "The cost of resolving everything",
+"h": "<p>Turbulence holds eddies from the size of the object, <span class=\"m\">L</span>, down to the <strong>Kolmogorov scale</strong> <span class=\"m\">\\eta=(\\nu^3/\\varepsilon)^{1/4}\\sim L\\,Re^{-3/4}</span>. Resolving them in 3D takes about <span class=\"m\">Re^{9/4}</span> points and <span class=\"m\">Re^{3/4}</span> time steps, so the total grows like <span class=\"m\">Re^3</span>. At <span class=\"m\">Re=10^6</span> that is out of reach for design work.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Approach</th>\n<th>What is computed</th>\n<th>What is modelled</th>\n<th>Typical use</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>DNS</td>\n<td>Every eddy</td>\n<td>Nothing</td>\n<td>Research at low <span class=\"m\">Re</span></td>\n</tr>\n<tr>\n<td>LES</td>\n<td>Large eddies in time</td>\n<td>Small ones</td>\n<td>Mixing, noise, wakes</td>\n</tr>\n<tr>\n<td>DES, hybrid</td>\n<td>LES away from walls</td>\n<td>RANS near walls</td>\n<td>Massively separated flow</td>\n</tr>\n<tr>\n<td>RANS</td>\n<td>Mean flow only</td>\n<td>All turbulence</td>\n<td>Most engineering work</td>\n</tr>\n</tbody>\n</table></div>\n"
+},
+{
+"t": "Reynolds averaging",
+"h": "<p>Split <span class=\"m\">u=\\bar u+u&#x27;</span> and average. The equations for the mean gain the <strong>Reynolds stresses</strong> <span class=\"m\">-\\rho\\overline{u_i&#x27;u_j&#x27;}</span>: six new unknowns and no new equations. This is the closure problem. The <strong>Boussinesq hypothesis</strong> models them as extra viscous stress,</p>\n<div class=\"eq\"><span class=\"m d\">-\\rho\\overline{u_i&#x27;u_j&#x27;}=\\mu_t\\Big(\\frac{\\partial\\bar u_i}{\\partial x_j}+\\frac{\\partial\\bar u_j}{\\partial x_i}\\Big)-\\tfrac23\\rho k\\,\\delta_{ij}.</span></div>\n<p>What remains is to find the eddy viscosity <span class=\"m\">\\mu_t</span>.</p>\n"
+},
+{
+"t": "Two-equation models",
+"h": "<p><strong>Standard <span class=\"m\">k</span>–<span class=\"m\">\\varepsilon</span></strong>, with <span class=\"m\">\\mu_t=\\rho C_\\mu\\dfrac{k^2}\\varepsilon</span> and <span class=\"m\">C_\\mu=0.09</span>:</p>\n<div class=\"eq\"><span class=\"m d\">\\frac{Dk}{Dt}=\\nabla\\cdot\\Big[\\big(\\nu+\\tfrac{\\nu_t}{\\sigma_k}\\big)\\nabla k\\Big]+P_k-\\varepsilon,\\qquad\\frac{D\\varepsilon}{Dt}=\\nabla\\cdot\\Big[\\big(\\nu+\\tfrac{\\nu_t}{\\sigma_\\varepsilon}\\big)\\nabla\\varepsilon\\Big]+C_1\\frac\\varepsilon kP_k-C_2\\frac{\\varepsilon^2}k,</span></div>\n<p>with <span class=\"m\">C_1=1.44</span>, <span class=\"m\">C_2=1.92</span>, <span class=\"m\">\\sigma_k=1</span>, <span class=\"m\">\\sigma_\\varepsilon=1.3</span>. It is robust for free shear flows and poor for separation and strong swirl.</p>\n<p><strong><span class=\"m\">k</span>–<span class=\"m\">\\omega</span> SST</strong> uses <span class=\"m\">k</span>–<span class=\"m\">\\omega</span> near walls and <span class=\"m\">k</span>–<span class=\"m\">\\varepsilon</span> outside, and limits <span class=\"m\">\\mu_t</span> in adverse pressure gradients. It is the usual first choice for external aerodynamics. <strong>Spalart–Allmaras</strong> solves one equation and suits attached boundary layers.</p>\n"
+},
+{
+"t": "The wall",
+"h": "<p>Near a wall, use the friction velocity <span class=\"m\">u_\\tau=\\sqrt{\\tau_w/\\rho}</span> and set <span class=\"m\">u^+=u/u_\\tau</span>, <span class=\"m\">y^+=yu_\\tau/\\nu</span>.</p>\n<ul>\n<li><strong>Viscous sublayer</strong>, <span class=\"m\">y^+&lt;5</span>: <span class=\"m\">u^+=y^+</span>.</li>\n<li><strong>Buffer layer</strong>, <span class=\"m\">5&lt;y^+&lt;30</span>: neither law holds. Avoid placing the first cell here.</li>\n<li><strong>Log layer</strong>, <span class=\"m\">30&lt;y^+&lt;300</span>: <span class=\"m\">u^+=\\dfrac1\\kappa\\ln y^++B</span>, with <span class=\"m\">\\kappa\\approx0.41</span>, <span class=\"m\">B\\approx5.0</span>.</li>\n</ul>\n<p>Either resolve the sublayer, with the first cell at <span class=\"m\">y^+\\approx1</span> and growth ratio below 1.2, or use <strong>wall functions</strong> with the first cell at <span class=\"m\">y^+</span> between 30 and 300.</p>\n<div class=\"lab\" data-lab=\"wall\"></div>\n"
+},
+{
+"t": "Setting up a case",
+"h": "<ol>\n<li><strong>Define</strong> the question: which number, and to what accuracy?</li>\n<li><strong>Domain:</strong> for external flow, about 10 lengths upstream and to the sides and 20 downstream.</li>\n<li><strong>Inlet turbulence:</strong> <span class=\"m\">k=\\frac32(UI)^2</span> and <span class=\"m\">\\varepsilon=C_\\mu^{3/4}\\dfrac{k^{3/2}}\\ell</span>, with intensity <span class=\"m\">I</span> (1% for a quiet tunnel, 5% for a duct) and <span class=\"m\">\\ell\\approx0.07D_h</span>.</li>\n<li><strong>Mesh:</strong> skewness below 0.85, smooth growth, and cells aligned with the flow in boundary layers.</li>\n<li><strong>Schemes:</strong> start with first-order upwind if you must. Report second order only.</li>\n<li><strong>Converge:</strong> residuals down three to six orders, monitored forces steady, and mass and energy balances closed to within 0.1–1%.</li>\n<li><strong>Refine</strong> the mesh at least twice and estimate the error (Chapter 35).</li>\n<li><strong>Validate</strong> against measurements for a similar flow.</li>\n</ol>\n<p>A converged residual says that the algebra was solved. It says nothing about the mesh or the turbulence model.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import math\ndef first_cell(U, L, nu, yplus=1.0, growth=1.2):\n    Re = U*L/nu; Cf = 0.026/Re**(1/7)          # flat-plate estimate\n    ut = U*math.sqrt(Cf/2); y = yplus*nu/ut\n    delta = 0.37*L/Re**0.2                      # boundary layer thickness\n    n = math.ceil(math.log(1 + delta*(growth - 1)/(2*y))/math.log(growth))\n    return Re, ut, y, delta, n\nfor name, U, L, nu in ((&quot;car, air&quot;, 30, 4, 1.5e-5), (&quot;wing, air&quot;, 70, 1.5, 1.5e-5), (&quot;ship model, water&quot;, 2, 3, 1e-6)):\n    Re, ut, y, d, n = first_cell(U, L, nu)\n    print(f&quot;{name:18s} Re={Re:.1e}  first centre {y*1e6:6.1f} um  layer {d*1e3:5.1f} mm  {n} prism layers&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">car, air           Re=8.0e+06  first centre   13.6 um  layer  61.6 mm  34 prism layers\nwing, air          Re=7.0e+06  first centre    5.8 um  layer  23.7 mm  34 prism layers\nship model, water  Re=6.0e+06  first centre   13.4 um  layer  48.9 mm  33 prism layers</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Size the first cell",
+"q": "<p>Air (<span class=\"m\">\\nu=1.5\\times10^{-5}</span> m²/s) flows at 20 m/s over a 1 m plate. Where should the first cell centre be for <span class=\"m\">y^+=1</span>, and for a wall function at <span class=\"m\">y^+=50</span>?</p>\n",
+"a": "<p><span class=\"m\">Re=\\dfrac{20\\times1}{1.5\\times10^{-5}}=1.333\\times10^6</span>.</p>\n<p><span class=\"m\">C_f\\approx0.026\\,Re^{-1/7}=0.00347</span>.</p>\n<p><span class=\"m\">u_\\tau=U\\sqrt{C_f/2}=20\\sqrt{0.001734}=0.8327</span> m/s.</p>\n<p><span class=\"m\">y=\\dfrac{y^+\\nu}{u_\\tau}=\\dfrac{1.5\\times10^{-5}}{0.8327}=18.0</span> µm for <span class=\"m\">y^+=1</span>.</p>\n<p>For <span class=\"m\">y^+=50</span>: <span class=\"m\">y=0.90</span> mm.</p>\n<p>This is an estimate. Check the real <span class=\"m\">y^+</span> after the first run and adjust the mesh.</p>\n"
+},
+{
+"t": "Wall shear from one velocity",
+"q": "<p>In water (<span class=\"m\">\\nu=10^{-6}</span>, <span class=\"m\">\\rho=1000</span>), the velocity 2 mm from a wall is 1.0 m/s. Use the log law to find <span class=\"m\">\\tau_w</span>.</p>\n",
+"a": "<p>Solve <span class=\"m\">\\dfrac{1.0}{u_\\tau}=\\dfrac1{0.41}\\ln\\dfrac{0.002\\,u_\\tau}{10^{-6}}+5.0</span> by iteration.</p>\n<p>Try <span class=\"m\">u_\\tau=0.05</span>: the right side is <span class=\"m\">\\frac{\\ln100}{0.41}+5=16.23</span>, giving <span class=\"m\">u_\\tau=1/16.23=0.0616</span>. Repeating with the new value converges quickly to <span class=\"m\">u_\\tau=0.05997</span> m/s.</p>\n<p><span class=\"m\">\\tau_w=\\rho u_\\tau^2=1000\\times0.05997^2=3.60</span> Pa.</p>\n<p><strong>Check:</strong> <span class=\"m\">y^+=2000\\times0.0600=120</span>, inside the log layer, so using the log law was justified. This is the calculation a wall function does in every wall cell.</p>\n"
+},
+{
+"t": "Inlet conditions for k and epsilon",
+"q": "<p>Air enters a 0.2 m by 0.1 m duct at 10 m/s with 5% turbulence intensity. Find <span class=\"m\">k</span>, <span class=\"m\">\\varepsilon</span>, <span class=\"m\">\\omega</span> and the viscosity ratio.</p>\n",
+"a": "<p><span class=\"m\">D_h=\\dfrac{4A}P=\\dfrac{4(0.02)}{0.6}=0.1333</span> m and <span class=\"m\">\\ell=0.07D_h=0.00933</span> m.</p>\n<p><span class=\"m\">k=\\frac32(10\\times0.05)^2=0.375</span> m²/s².</p>\n<p><span class=\"m\">\\varepsilon=0.09^{3/4}\\dfrac{0.375^{1.5}}{0.00933}=4.04</span> m²/s³.</p>\n<p><span class=\"m\">\\omega=\\dfrac\\varepsilon{C_\\mu k}=120</span> s⁻¹.</p>\n<p><span class=\"m\">\\nu_t=0.09\\dfrac{k^2}\\varepsilon=3.13e-03</span> m²/s, so <span class=\"m\">\\dfrac{\\nu_t}\\nu\\approx209</span>. For a duct, values from tens to a few hundred are reasonable. A ratio in the tens of thousands usually means a wrong length scale.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "RANS equations need a turbulence model because averaging",
+"o": [
+"removes the pressure",
+"creates unknown Reynolds stresses",
+"makes the flow laminar",
+"removes the time derivative"
+],
+"c": 1,
+"e": "The nonlinear term leaves <span class=\"m\">\\overline{u_i&#x27;u_j&#x27;}</span>, for which there is no equation."
+},
+{
+"q": "The first cell centre is at <span class=\"m\">y^+=12</span>. This is",
+"o": [
+"ideal for low-Reynolds models",
+"ideal for wall functions",
+"in the buffer layer, where neither law is accurate",
+"outside the boundary layer"
+],
+"c": 2,
+"e": "Aim for about 1 or above 30."
+},
+{
+"q": "All residuals fell by six orders. You can conclude that",
+"o": [
+"the drag is correct",
+"the mesh is fine enough",
+"the discrete equations are solved well",
+"the turbulence model is right"
+],
+"c": 2,
+"e": "Discretisation and model errors need separate checks."
+},
+{
+"q": "For flow separating from an aerofoil at high incidence, a sensible first RANS choice is",
+"o": [
+"standard <span class=\"m\">k</span>–<span class=\"m\">\\varepsilon</span> with wall functions",
+"<span class=\"m\">k</span>–<span class=\"m\">\\omega</span> SST with a resolved sublayer",
+"laminar flow",
+"no model on a coarse mesh"
+],
+"c": 1,
+"e": "SST was designed for adverse pressure gradients and separation."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "<span class=\"m\">\\tau_w=0.5</span> Pa and <span class=\"m\">\\rho=1.25</span> kg/m³. What is <span class=\"m\">u_\\tau</span> in m/s?",
+"n": 0.63245553,
+"tol": 0.005,
+"show": "0.6325",
+"e": "<span class=\"m\">\\sqrt{0.5/1.25}=0.632</span>."
+},
+{
+"q": "Log law with <span class=\"m\">\\kappa=0.41</span>, <span class=\"m\">B=5</span>. What is <span class=\"m\">u^+</span> at <span class=\"m\">y^+=100</span>?",
+"n": 16.232122,
+"tol": 0.005,
+"show": "16.23",
+"e": "<span class=\"m\">\\ln100/0.41+5=16.23</span>."
+},
+{
+"q": "<span class=\"m\">U=40</span> m/s with 1% intensity. What is <span class=\"m\">k</span> in m²/s²?",
+"n": 0.24,
+"tol": 0.005,
+"show": "0.240",
+"e": "<span class=\"m\">\\frac32(0.4)^2=0.24</span>."
+},
+{
+"q": "By what factor does DNS cost (<span class=\"m\">\\sim Re^3</span>) grow if <span class=\"m\">Re</span> rises from 5000 to 20 000?",
+"n": 64.0,
+"tol": 0.001,
+"show": "64",
+"e": "<span class=\"m\">4^3=64</span>."
+}
+]
+}
+]
+}

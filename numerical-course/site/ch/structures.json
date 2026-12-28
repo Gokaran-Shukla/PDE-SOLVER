@@ -1,0 +1,147 @@
+{
+"id": "structures",
+"title": "Finite elements for solids and structures",
+"part": 6,
+"time": 60,
+"goals": [
+"Analyse trusses and beams",
+"Build the plane stress stiffness matrix",
+"Recognise and avoid locking",
+"Find natural frequencies"
+],
+"books": [
+"bathe",
+"zienkiewicz",
+"hughes",
+"reddy",
+"braess",
+"chapra"
+],
+"text": [
+{
+"t": "Virtual work",
+"h": "<p>A body in equilibrium does zero net work in any small virtual displacement <span class=\"m\">\\mathbf v</span>:</p>\n<div class=\"eq\"><span class=\"m d\">\\int_\\Omega\\boldsymbol\\varepsilon(\\mathbf v)^T\\mathbf D\\,\\boldsymbol\\varepsilon(\\mathbf u)\\,d\\Omega=\\int_\\Omega\\mathbf v\\cdot\\mathbf b\\,d\\Omega+\\int_{\\Gamma_t}\\mathbf v\\cdot\\mathbf t\\,ds.</span></div>\n<p>That is the weak form of elasticity. With <span class=\"m\">\\mathbf u=\\mathbf N\\mathbf d</span> and <span class=\"m\">\\boldsymbol\\varepsilon=\\mathbf B\\mathbf d</span>,</p>\n<div class=\"eq\"><span class=\"m d\">\\mathbf K^e=\\int\\mathbf B^T\\mathbf D\\,\\mathbf B\\,d\\Omega,\\qquad\\mathbf K\\mathbf d=\\mathbf F.</span></div>\n"
+},
+{
+"t": "Bars and trusses",
+"h": "<p>A bar at angle <span class=\"m\">\\theta</span>, with <span class=\"m\">c=\\cos\\theta</span>, <span class=\"m\">s=\\sin\\theta</span>, has in global coordinates</p>\n<div class=\"eq\"><span class=\"m d\">K^e=\\frac{EA}L\\begin{pmatrix}c^2&amp;cs&amp;-c^2&amp;-cs\\\\cs&amp;s^2&amp;-cs&amp;-s^2\\\\-c^2&amp;-cs&amp;c^2&amp;cs\\\\-cs&amp;-s^2&amp;cs&amp;s^2\\end{pmatrix},\\qquad N=\\frac{EA}L\\big[c(u_2-u_1)+s(v_2-v_1)\\big].</span></div>\n"
+},
+{
+"t": "Beams",
+"h": "<p>Bending energy involves <span class=\"m\">w&#x27;&#x27;</span>, so deflection <strong>and slope</strong> must be continuous. Cubic Hermite functions with unknowns <span class=\"m\">(w_1,\\theta_1,w_2,\\theta_2)</span> give</p>\n<div class=\"eq\"><span class=\"m d\">K^e=\\frac{EI}{L^3}\\begin{pmatrix}12&amp;6L&amp;-12&amp;6L\\\\6L&amp;4L^2&amp;-6L&amp;2L^2\\\\-12&amp;-6L&amp;12&amp;-6L\\\\6L&amp;2L^2&amp;-6L&amp;4L^2\\end{pmatrix}.</span></div>\n<p>A uniform load <span class=\"m\">q</span> becomes <span class=\"m\">\\big(\\frac{qL}2,\\frac{qL^2}{12},\\frac{qL}2,-\\frac{qL^2}{12}\\big)</span>. For point loads at nodes the results are exact.</p>\n<div class=\"lab\" data-lab=\"beam\"></div>\n"
+},
+{
+"t": "Plane stress and plane strain",
+"h": "<p>In 2D, <span class=\"m\">\\boldsymbol\\varepsilon=(\\varepsilon_x,\\varepsilon_y,\\gamma_{xy})^T</span>. For thin plates (<strong>plane stress</strong>),</p>\n<div class=\"eq\"><span class=\"m d\">\\mathbf D=\\frac E{1-\\nu^2}\\begin{pmatrix}1&amp;\\nu&amp;0\\\\\\nu&amp;1&amp;0\\\\0&amp;0&amp;\\frac{1-\\nu}2\\end{pmatrix}.</span></div>\n<p>For long bodies (<strong>plane strain</strong>) replace <span class=\"m\">E</span> by <span class=\"m\">\\frac E{1-\\nu^2}</span> and <span class=\"m\">\\nu</span> by <span class=\"m\">\\frac\\nu{1-\\nu}</span>.</p>\n"
+},
+{
+"t": "Locking",
+"h": "<p>Two failures make an element far too stiff:</p>\n<ul>\n<li><strong>Shear locking.</strong> A linear element cannot bend without false shear strain. A slender beam of linear quads may show only a few percent of the true deflection.</li>\n<li><strong>Volumetric locking.</strong> As <span class=\"m\">\\nu\\to\\frac12</span> the material hardly changes volume, and low-order elements cannot follow that constraint without locking up.</li>\n</ul>\n<p>Cures: quadratic elements, reduced or selective integration, enhanced strain elements, or a mixed displacement–pressure formulation.</p>\n"
+},
+{
+"t": "Vibration",
+"h": "<p>Adding inertia gives <span class=\"m\">\\mathbf M\\ddot{\\mathbf d}+\\mathbf K\\mathbf d=\\mathbf F</span>. Free vibration <span class=\"m\">\\mathbf d=\\boldsymbol\\phi e^{i\\omega t}</span> leads to the eigenproblem <span class=\"m\">\\mathbf K\\boldsymbol\\phi=\\omega^2\\mathbf M\\boldsymbol\\phi</span> of Chapter 7. With a consistent mass matrix the computed frequencies are always too <strong>high</strong>.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nfrom scipy.linalg import eigh\ndef cantilever(ne, L=1., EI=1., m=1.):\n    h = L/ne; n = 2*(ne + 1); K = np.zeros((n, n)); M = np.zeros((n, n))\n    k = EI/h**3*np.array([[12,6*h,-12,6*h],[6*h,4*h*h,-6*h,2*h*h],[-12,-6*h,12,-6*h],[6*h,2*h*h,-6*h,4*h*h]])\n    g = m*h/420*np.array([[156,22*h,54,-13*h],[22*h,4*h*h,13*h,-3*h*h],[54,13*h,156,-22*h],[-13*h,-3*h*h,-22*h,4*h*h]])\n    for e in range(ne):\n        s = slice(2*e, 2*e + 4); K[s, s] += k; M[s, s] += g\n    return np.sqrt(eigh(K[2:, 2:], M[2:, 2:], eigvals_only=True)[:3])\nprint(&quot;exact      [ 3.5160 22.0345 61.6972]&quot;)\nfor ne in (2, 4, 8): print(f&quot;{ne} elements&quot;, cantilever(ne).round(4))</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">exact      [ 3.5160 22.0345 61.6972]\n2 elements [ 3.5177 22.2215 75.1571]\n4 elements [ 3.5161 22.0602 62.1749]\n8 elements [ 3.516  22.0363 61.7347]</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "A two-bar truss",
+"q": "<p>Bars run from supports at <span class=\"m\">(0,0)</span> and <span class=\"m\">(6,0)</span> to a joint at <span class=\"m\">(3,4)</span> m, each with <span class=\"m\">EA=2\\times10^7</span> N. The joint carries 10 kN to the right and 50 kN down. Find its movement and the bar forces.</p>\n",
+"a": "<p>Both lengths are 5 m, so <span class=\"m\">EA/L=4\\times10^6</span> N/m. Direction cosines towards the joint are <span class=\"m\">(0.6,0.8)</span> and <span class=\"m\">(-0.6,0.8)</span>.</p>\n<p>Only the joint's two components are free. Adding the two bars, the off-diagonal terms cancel:</p>\n<div class=\"eq\"><span class=\"m d\">K=4\\times10^6\\begin{pmatrix}2(0.36)&amp;0\\\\0&amp;2(0.64)\\end{pmatrix}=\\begin{pmatrix}2.88&amp;0\\\\0&amp;5.12\\end{pmatrix}\\times10^6.</span></div>\n<p><span class=\"m\">u=\\dfrac{10^4}{2.88\\times10^6}=3.472</span> mm and <span class=\"m\">v=\\dfrac{-5\\times10^4}{5.12\\times10^6}=-9.766</span> mm.</p>\n<p><strong>Forces:</strong> <span class=\"m\">N_1=4\\times10^6[0.6u+0.8v]=-22.92</span> kN and <span class=\"m\">N_2=4\\times10^6[-0.6u+0.8v]=-39.58</span> kN. Both are in compression.</p>\n<p><strong>Check:</strong> the bars push on the joint with <span class=\"m\">x</span>-force <span class=\"m\">-0.6N_1+0.6N_2=-10.0</span> kN, balancing the 10 kN load, and <span class=\"m\">y</span>-force <span class=\"m\">-0.8(N_1+N_2)=50</span> kN, balancing the 50 kN.</p>\n"
+},
+{
+"t": "Cantilever with one element",
+"q": "<p>A steel cantilever has <span class=\"m\">L=2</span> m, <span class=\"m\">E=200</span> GPa, <span class=\"m\">I=8\\times10^{-6}</span> m⁴. Find the tip deflection for (a) 5 kN at the tip and (b) 3 kN/m along the beam.</p>\n",
+"a": "<p>Fixing <span class=\"m\">w_1=\\theta_1=0</span> leaves</p>\n<div class=\"eq\"><span class=\"m d\">\\frac{EI}{L^3}\\begin{pmatrix}12&amp;-6L\\\\-6L&amp;4L^2\\end{pmatrix}\\begin{pmatrix}w_2\\\\\\theta_2\\end{pmatrix}=\\begin{pmatrix}F\\\\M\\end{pmatrix},\\qquad EI=1.6\\times10^6\\ \\text{N m}^2.</span></div>\n<p><strong>(a)</strong> <span class=\"m\">F=-5000</span>, <span class=\"m\">M=0</span>. The second row gives <span class=\"m\">\\theta_2=\\dfrac{3w_2}{2L}</span>, and the first gives <span class=\"m\">\\dfrac{3EI}{L^3}w_2=F</span>:</p>\n<div class=\"eq\"><span class=\"m d\">w_2=\\frac{-5000\\cdot8}{3(1.6\\times10^6)}=-8.33\\text{ mm},</span></div>\n<p>the exact <span class=\"m\">-FL^3/3EI</span>.</p>\n<p><strong>(b)</strong> Equivalent loads: <span class=\"m\">F=-\\frac{qL}2=-3000</span> N and <span class=\"m\">M=+\\frac{qL^2}{12}=1000</span> N m. Solving, <span class=\"m\">w_2=-\\dfrac{qL^4}{8EI}=-3.75</span> mm, exact at the tip again.</p>\n<p>Between the nodes, (b) is only approximate: the true curve is a quartic and the element is cubic.</p>\n"
+},
+{
+"t": "Stress in a constant strain triangle",
+"q": "<p>The triangle <span class=\"m\">(0,0),(2,0),(0,1)</span> m of steel (<span class=\"m\">E=200</span> GPa, <span class=\"m\">\\nu=0.3</span>, plane stress) has node 2 moved 1 mm in <span class=\"m\">x</span>, with the others fixed. Find the strains and stresses.</p>\n",
+"a": "<p>From Chapter 25, <span class=\"m\">2A=2</span>, <span class=\"m\">b=(-1,1,0)</span>, <span class=\"m\">c=(-2,0,2)</span>. The strain is <span class=\"m\">\\boldsymbol\\varepsilon=\\mathbf B\\mathbf d</span> with</p>\n<div class=\"eq\"><span class=\"m d\">\\varepsilon_x=\\frac{b_2u_2}{2A}=\\frac{1(0.001)}2=5\\times10^{-4},\\qquad\\varepsilon_y=0,\\qquad\\gamma_{xy}=\\frac{c_2u_2}{2A}=0.</span></div>\n<p><span class=\"m\">\\dfrac E{1-\\nu^2}=\\dfrac{200}{0.91}=219.78</span> GPa, so</p>\n<div class=\"eq\"><span class=\"m d\">\\sigma_x=109.9\\text{ MPa},\\qquad\\sigma_y=\\nu\\sigma_x=33.0\\text{ MPa},\\qquad\\tau_{xy}=0.</span></div>\n<p><span class=\"m\">\\sigma_y</span> is not zero although <span class=\"m\">\\varepsilon_y</span> is: the plate is stopped from contracting sideways.</p>\n<p>Von Mises stress: <span class=\"m\">\\sqrt{\\sigma_x^2-\\sigma_x\\sigma_y+\\sigma_y^2}=97.7</span> MPa.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Beam elements use cubic functions because",
+"o": [
+"the load is cubic",
+"both deflection and slope must be continuous between elements",
+"cubic functions are exact for all loads",
+"the matrix must be <span class=\"m\">3\\times3</span>"
+],
+"c": 1,
+"e": "The energy contains <span class=\"m\">w&#x27;&#x27;</span>, which requires <span class=\"m\">C^1</span> continuity."
+},
+{
+"q": "A slender cantilever modelled with one layer of fully integrated linear quads gives a tip deflection that is",
+"o": [
+"far too small",
+"exact",
+"far too large",
+"random"
+],
+"c": 0,
+"e": "That is shear locking."
+},
+{
+"q": "Rubber with <span class=\"m\">\\nu=0.4999</span> should be modelled with",
+"o": [
+"linear triangles",
+"a mixed displacement–pressure element",
+"a finer mesh of the same linear element only",
+"plane stress in all cases"
+],
+"c": 1,
+"e": "Low-order displacement elements lock in volume as <span class=\"m\">\\nu\\to0.5</span>."
+},
+{
+"q": "With consistent mass, finite element frequencies converge",
+"o": [
+"from below",
+"from above",
+"in alternation",
+"not at all"
+],
+"c": 1,
+"e": "The Rayleigh quotient over a smaller space can only be larger."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "<span class=\"m\">E=70</span> GPa, <span class=\"m\">A=300</span> mm², <span class=\"m\">L=1.5</span> m. What is the axial stiffness in kN/mm?",
+"n": 14.0,
+"tol": 0.005,
+"show": "14.0",
+"e": "<span class=\"m\">70000\\times300/1500=14\\,000</span> N/mm."
+},
+{
+"q": "A cantilever with <span class=\"m\">EI=2\\times10^6</span> N m² and <span class=\"m\">L=3</span> m carries 4 kN at the tip. What is the tip deflection in mm?",
+"n": 18.0,
+"tol": 0.005,
+"show": "18.0",
+"e": "<span class=\"m\">FL^3/3EI=4000\\cdot27/(6\\times10^6)=0.018</span> m."
+},
+{
+"q": "A simply supported beam with 6 kN/m over 4 m. What are the equivalent end moments (<span class=\"m\">qL^2/12</span>) in kN m?",
+"n": 8.0,
+"tol": 0.001,
+"show": "8.0",
+"e": "<span class=\"m\">6\\cdot16/12=8</span>."
+},
+{
+"q": "<span class=\"m\">K=5\\times10^5</span> N/m and <span class=\"m\">M=20</span> kg. What is the natural frequency in Hz?",
+"n": 25.164606,
+"tol": 0.005,
+"show": "25.16",
+"e": "<span class=\"m\">\\omega=\\sqrt{25\\,000}=158.1</span> rad/s, so <span class=\"m\">f=25.2</span> Hz."
+}
+]
+}
+]
+}

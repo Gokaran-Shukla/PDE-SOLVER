@@ -1,0 +1,130 @@
+id: meshfree
+title: Meshfree and particle methods
+part: 7
+time: 45
+goals: Interpolate scattered data with radial basis functions | Solve PDEs without a mesh | Compute densities and pressures with SPH | Choose the shape parameter or smoothing length
+books: fasshauer donea press hairer-gni quarteroni-pde
+===text
+## Why drop the mesh
+Meshing a complex 3D shape can take longer than solving on it. When material splashes, breaks or flows round moving parts, the mesh tangles. Meshfree methods need only points, plus a rule for which points interact.
+
+## Radial basis functions
+For points $\mathbf x_1,\dots,\mathbf x_N$ in any dimension, set
+$$s(\mathbf x)=\sum_jc_j\,\varphi(\|\mathbf x-\mathbf x_j\|),\qquad A\mathbf c=\mathbf f,\quad A_{ij}=\varphi(\|\mathbf x_i-\mathbf x_j\|).$$
+
+| Name | $\varphi(r)$ | Smoothness |
+|---|---|---|
+| Gaussian | $e^{-(\epsilon r)^2}$ | Infinite |
+| Multiquadric | $\sqrt{1+(\epsilon r)^2}$ | Infinite |
+| Inverse multiquadric | $1/\sqrt{1+(\epsilon r)^2}$ | Infinite |
+| Thin plate spline | $r^2\ln r$ | Limited, no parameter |
+
+For Gaussians and inverse multiquadrics $A$ is positive definite for any set of distinct points. Polynomials cannot promise that in 2D.
+
+**The trade-off.** A small shape parameter $\epsilon$ gives flat functions: accurate, but with $\kappa(A)$ exploding towards $10^{16}$ and beyond. A large $\epsilon$ gives narrow spikes, well conditioned and inaccurate.
+
+{{lab:rbf}}
+
+## Solving PDEs
+**Kansa's method** applies the operator to the basis: rows $\mathcal L\varphi(\|\mathbf x_i-\mathbf x_j\|)$ at interior points and $\varphi$ itself at boundary points. It takes a few lines, in any geometry, but the matrix is dense. **RBF-FD** uses the same idea on 10 to 30 nearest neighbours to get finite-difference weights on scattered points. The matrix is then sparse, and the method scales.
+
+## Smoothed particle hydrodynamics
+SPH follows moving blobs of fluid with mass $m_j$. A field is a weighted sum over neighbours:
+$$\langle A\rangle_i=\sum_j\frac{m_j}{\rho_j}A_jW(r_{ij},h),\qquad\rho_i=\sum_jm_jW(r_{ij},h).$$
+The kernel $W$ integrates to 1 and vanishes beyond about $2h$. The momentum equation
+$$\frac{d\mathbf v_i}{dt}=-\sum_jm_j\Big(\frac{p_i}{\rho_i^2}+\frac{p_j}{\rho_j^2}\Big)\nabla_iW_{ij}+\mathbf g$$
+is symmetric in $i$ and $j$, so momentum is conserved exactly. Advection costs nothing and causes no numerical diffusion. Free surfaces need no tracking. The price is lower accuracy, trouble at walls, and 50 to 100 neighbours per particle in 3D. Verlet stepping (Chapter 13) is the usual partner.
+
+Relatives: the **material point method** (particles that borrow a grid each step), element-free Galerkin, and the discrete element method for grains.
+
+```python
+import numpy as np
+rng = np.random.default_rng(1)
+def kansa(n, eps=3.0):                      # -lap(u) = f in the unit disk, u given on the rim
+    r, a = np.sqrt(rng.random(n)), 2*np.pi*rng.random(n); X = np.c_[r*np.cos(a), r*np.sin(a)]*0.97
+    b = 2*np.pi*np.arange(4*int(np.sqrt(n)))/(4*int(np.sqrt(n))); X = np.r_[X, np.c_[np.cos(b), np.sin(b)]]
+    u = lambda X: np.sin(2*X[:, 0])*np.exp(X[:, 1]); f = lambda X: 3*u(X)      # -(-4 + 1) u
+    phi = lambda R2: np.sqrt(1 + eps**2*R2)
+    neglap = lambda R2: -eps**2*(2 + eps**2*R2)/(1 + eps**2*R2)**1.5
+    D2 = ((X[:, None] - X[None])**2).sum(-1); inner = np.arange(len(X)) < n
+    A = np.where(inner[:, None], neglap(D2), phi(D2)); c = np.linalg.solve(A, np.where(inner, f(X), u(X)))
+    s = np.linspace(-.7, .7, 15); T = np.array([(p, q) for p in s for q in s])
+    return abs(phi(((T[:, None] - X[None])**2).sum(-1)) @ c - u(T)).max(), np.linalg.cond(A)
+for n in (25, 100, 400):
+    e, k = kansa(n); print(f"{n:4d} random points: max error {e:.1e}, condition number {k:.0e}")
+```
+===py
+import math
+g=lambda r:math.exp(-r*r)
+Ar=np.array([[g(abs(i-j)) for j in range(3)] for i in range(3)]);cr=np.linalg.solve(Ar,[1.,2,0])
+def W(q,h=1.):
+    s=2/3/h; return s*(1-1.5*q*q+.75*q**3) if q<1 else (s*.25*(2-q)**3 if q<2 else 0.)
+hs=.12;rh=.1*(W(0,hs)+2*W(.1/hs,hs)+2*W(.2/hs,hs))*1000
+===problem Gaussian interpolation on three points
+Interpolate $(0,1),(1,2),(2,0)$ with $\varphi=e^{-r^2}$ and evaluate at $x=0.5$.
+---
+With $e^{-1}=0.36788$ and $e^{-4}=0.01832$,
+$$\begin{pmatrix}1&0.36788&0.01832\\0.36788&1&0.36788\\0.01832&0.36788&1\end{pmatrix}\mathbf c=\begin{pmatrix}1\\2\\0\end{pmatrix}\ \Rightarrow\ \mathbf c=(«cr[0]::.4f»,\ «cr[1]::.4f»,\ «cr[2]::.4f»).$$
+At $x=0.5$ the distances are $0.5,0.5,1.5$:
+$$s=«g(.5)::.4f»(c_1+c_2)+«g(1.5)::.4f»\,c_3=«g(.5)*(cr[0]+cr[1])+g(1.5)*cr[2]::.4f».$$
+The parabola through the same points gives 1.875 at $x=0.5$. Both are legitimate; between the data, the basis decides.
+===problem Density from particles
+In 1D, water particles of mass $m=\rho_0\Delta x$ sit at spacing $\Delta x=0.1$ m, with $\rho_0=1000$ and $h=0.12$ m. Find the SPH density of an interior particle and of one at a free end. Use the cubic spline kernel $W=\frac{2}{3h}\big(1-\frac32q^2+\frac34q^3\big)$ for $q<1$, $\frac{1}{6h}(2-q)^3$ for $1\le q<2$.
+---
+$m=100$ kg per unit area. Neighbours lie at $q=0,\ 0.8333,\ 1.6667$.
+
+$W(0)=\dfrac2{0.36}=«W(0,hs)::.4f»$, $\ W(0.8333)=«W(.1/hs,hs)::.4f»$, $\ W(1.6667)=«W(.2/hs,hs)::.4f»$.
+
+**Interior:** $\rho=100\,[«W(0,hs)::.4f»+2(«W(.1/hs,hs)::.4f»)+2(«W(.2/hs,hs)::.4f»)]=«rh::.1f»$ kg/m³, within «abs(rh/10-100)::.1f» % of 1000.
+
+**At a free end,** one side is missing: $\rho=100\,[«W(0,hs)::.4f»+«W(.1/hs,hs)::.4f»+«W(.2/hs,hs)::.4f»]=«100*(W(0,hs)+W(.1/hs,hs)+W(.2/hs,hs))::.1f»$ kg/m³.
+
+That false drop near surfaces is a known weakness of SPH. Common fixes are ghost particles, renormalised kernels, or evolving density from $\dot\rho=-\rho\nabla\cdot\mathbf v$ instead of summing.
+===problem Time step for a dam break
+A dam-break simulation has water depth 0.6 m and particle spacing 1 cm, with $h=1.2$ cm. SPH uses an artificial sound speed $c=10\,v_{max}$ to keep density changes near 1%. Estimate $\Delta t$ and the steps for 2 s.
+---
+$v_{max}\approx2\sqrt{gH}=2\sqrt{9.81\times0.6}=«2*math.sqrt(9.81*.6)::.2f»$ m/s for the front, so $c\approx«20*math.sqrt(9.81*.6)::.1f»$ m/s.
+
+Density variation is about $(v/c)^2=1\%$, as intended.
+
+$\Delta t\approx0.25\dfrac h{c+v_{max}}=0.25\dfrac{0.012}{«22*math.sqrt(9.81*.6)::.1f»}=«.25*.012/(22*math.sqrt(9.81*.6))*1e6::.0f»$ µs, so 2 s takes about «round(2/(.25*.012/(22*math.sqrt(9.81*.6)))/1000)» thousand steps.
+
+Using water's real sound speed, 1480 m/s, would take about «1480/(22*math.sqrt(9.81*.6))::.0f» times more. The artificial compressibility is what makes the method affordable.
+===quiz Concepts
+Q Lowering the shape parameter $\epsilon$ of Gaussian RBFs usually
+- improves both accuracy and conditioning
++ improves accuracy but worsens conditioning
+- worsens both
+- has no effect
+E Flat functions look alike, so the rows of $A$ become nearly dependent.
+Q SPH conserves momentum exactly because
+- the kernel is a Gaussian
++ the force of $i$ on $j$ is minus the force of $j$ on $i$
+- the time step is small
+- density is constant
+E The pressure term is symmetric in $i,j$ and $\nabla W$ is antisymmetric.
+Q Which problem suits SPH best?
+- Steady heat conduction in a plate
++ A breaking wave hitting a structure
+- Laminar flow in a pipe
+- Vibration of a beam
+E Large deformation and a fragmenting free surface.
+Q RBF-FD improves on global RBF collocation mainly by
+- using higher precision
++ producing a sparse matrix from local neighbours
+- needing a mesh
+- avoiding boundary conditions
+E Local stencils cost $O(N)$ storage.
+===quiz Calculations
+Q What is the multiquadric $\sqrt{1+(\epsilon r)^2}$ for $\epsilon=2$ and $r=1.5$?
+= math.sqrt(10) ; .005 ; .4f
+E $\sqrt{1+9}=3.1623$.
+Q Cubic spline kernel in 1D with $h=0.5$. What is $W(0)$?
+= 4/3 ; .005 ; .4f
+E $\frac2{3h}=1.3333$.
+Q Two points at distance 1 with $\varphi=e^{-r^2}$. What is $\kappa_2$ of the $2\times2$ matrix?
+= (1+math.exp(-1))/(1-math.exp(-1)) ; .005 ; .4f
+E The eigenvalues are $1\pm e^{-1}$.
+Q Water at spacing 5 mm in 3D: what is the mass of one particle in milligrams?
+= 125 ; .001 ; .0f
+E $1000\times(0.005)^3=1.25\times10^{-4}$ kg.

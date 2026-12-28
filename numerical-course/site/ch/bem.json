@@ -1,0 +1,142 @@
+{
+"id": "bem",
+"title": "Boundary element methods",
+"part": 7,
+"time": 45,
+"goals": [
+"Turn a PDE into a boundary integral equation",
+"Assemble the influence matrices",
+"Decide when a boundary method pays off",
+"Explain fast multipole acceleration"
+],
+"books": [
+"brebbia",
+"hildebrand",
+"kress",
+"quarteroni-pde",
+"strang-cse"
+],
+"text": [
+{
+"t": "Solving on the surface only",
+"h": "<p>If the equation is linear with constant coefficients, the solution inside is fixed by what happens on the boundary. The <strong>boundary element method</strong> (BEM) meshes only the boundary: curves for 2D problems, surfaces for 3D. Infinite domains cause no trouble, which makes it popular in acoustics, electrostatics, ship waves and fracture.</p>\n"
+},
+{
+"t": "The fundamental solution",
+"h": "<p>A unit point source at <span class=\"m\">\\mathbf y</span> produces, for <span class=\"m\">-\\nabla^2G=\\delta</span>,</p>\n<div class=\"eq\"><span class=\"m d\">G=-\\frac1{2\\pi}\\ln r\\ \\ (2D),\\qquad G=\\frac1{4\\pi r}\\ \\ (3D),\\qquad r=|\\mathbf x-\\mathbf y|.</span></div>\n"
+},
+{
+"t": "The boundary integral equation",
+"h": "<p>Apply Green's second identity to <span class=\"m\">u</span> and <span class=\"m\">G</span>. With <span class=\"m\">q=\\partial u/\\partial n</span> and <span class=\"m\">\\nabla^2u=0</span>,</p>\n<div class=\"eq\"><span class=\"m d\">c(\\mathbf y)\\,u(\\mathbf y)+\\int_\\Gamma\\frac{\\partial G}{\\partial n}u\\,ds=\\int_\\Gamma G\\,q\\,ds,</span></div>\n<p>where <span class=\"m\">c=1</span> inside, <span class=\"m\">\\frac12</span> on a smooth boundary, and <span class=\"m\">\\frac{\\theta}{2\\pi}</span> at a corner of interior angle <span class=\"m\">\\theta</span>. On the boundary, half the data (<span class=\"m\">u</span> or <span class=\"m\">q</span> at each point) are given, and this equation supplies the other half.</p>\n"
+},
+{
+"t": "Discretisation",
+"h": "<p>Split <span class=\"m\">\\Gamma</span> into <span class=\"m\">N</span> elements with constant <span class=\"m\">u</span> and <span class=\"m\">q</span> on each, and collocate at the midpoints:</p>\n<div class=\"eq\"><span class=\"m d\">\\mathbf H\\mathbf u=\\mathbf G\\mathbf q,\\qquad G_{ij}=\\int_{\\Gamma_j}G\\,ds,\\quad H_{ij}=\\tfrac12\\delta_{ij}+\\int_{\\Gamma_j}\\frac{\\partial G}{\\partial n}ds.</span></div>\n<p>Gauss quadrature serves for <span class=\"m\">i\\ne j</span>. The diagonal has a singular integrand but a closed form. For a straight element of length <span class=\"m\">L</span>,</p>\n<div class=\"eq\"><span class=\"m d\">G_{ii}=\\frac L{2\\pi}\\Big(1-\\ln\\frac L2\\Big),\\qquad H_{ii}=\\tfrac12.</span></div>\n<p>A constant <span class=\"m\">u</span> has no flux, so every row of <span class=\"m\">\\mathbf H</span> must add to zero: a very useful check.</p>\n<div class=\"lab\" data-lab=\"bem\"></div>\n"
+},
+{
+"t": "Costs and trade-offs",
+"h": "<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th></th>\n<th>FEM</th>\n<th>BEM</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Unknowns in 3D</td>\n<td><span class=\"m\">O(n^3)</span></td>\n<td><span class=\"m\">O(n^2)</span></td>\n</tr>\n<tr>\n<td>Matrix</td>\n<td>Sparse, symmetric</td>\n<td>Dense, unsymmetric</td>\n</tr>\n<tr>\n<td>Infinite domain</td>\n<td>Needs truncation</td>\n<td>Natural</td>\n</tr>\n<tr>\n<td>Nonlinear or varying material</td>\n<td>Natural</td>\n<td>Hard</td>\n</tr>\n</tbody>\n</table></div>\n<p>The dense matrix is the drawback: <span class=\"m\">N^2</span> storage. The <strong>fast multipole method</strong> groups distant sources and replaces them by a short series, so a matrix–vector product costs <span class=\"m\">O(N)</span> or <span class=\"m\">O(N\\log N)</span>. Combined with GMRES, it handles millions of unknowns.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\ndef bem(P, known_u, u, q):\n    &quot;&quot;&quot;Laplace inside polygon P (anticlockwise), constant elements.&quot;&quot;&quot;\n    A, B = P, np.roll(P, -1, 0); M = (A + B)/2; d = B - A; L = np.hypot(*d.T)\n    n = np.c_[d[:, 1], -d[:, 0]]/L[:, None]; g, w = np.polynomial.legendre.leggauss(8)\n    X = M[:, None] + d[:, None]/2*g[None, :, None]            # quadrature points\n    R = X[None] - M[:, None, None]; r2 = (R**2).sum(-1)\n    G = (-np.log(r2)/(4*np.pi) @ w)*L/2\n    H = -((R*n[None, :, None]).sum(-1)/(2*np.pi*r2) @ w)*L/2\n    i = np.arange(len(P)); G[i, i] = L/(2*np.pi)*(1 - np.log(L/2)); H[i, i] = 0.5\n    K = np.where(known_u, -G, H); rhs = np.where(known_u, -H, G) @ np.where(known_u, u, q)\n    s = np.linalg.solve(K, rhs)\n    return M, np.where(known_u, u, s), np.where(known_u, s, q), H\nfor m in (4, 8, 16):                                          # unit square, u = x^2 - y^2\n    t = np.arange(m)/m; o = np.zeros(m)\n    P = np.r_[np.c_[t, o], np.c_[o + 1, t], np.c_[1 - t, o + 1], np.c_[o, 1 - t]]\n    M = (P + np.roll(P, -1, 0))/2; u = M[:, 0]**2 - M[:, 1]**2\n    side = np.repeat([0, 1, 2, 3], m); q = np.choose(side, [0*u, 2 + 0*u, -2 + 0*u, 0*u])\n    _, U, Q, H = bem(P, side % 2 == 0, u, q)                  # u given on two sides, q on two\n    print(f&quot;{4*m:3d} elements: max error in u {abs(U - u).max():.4f}, row sums of H {abs(H.sum(1)).max():.0e}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\"> 16 elements: max error in u 0.0335, row sums of H 5e-09\n 32 elements: max error in u 0.0177, row sums of H 5e-09\n 64 elements: max error in u 0.0091, row sums of H 5e-09</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Influence coefficients on a square",
+"q": "<p>The boundary of the unit square is split into four elements, one a side. Find <span class=\"m\">G_{11}</span> and <span class=\"m\">H_{12},H_{13},H_{14}</span> for the bottom element, and check the row sum.</p>\n",
+"a": "<p><strong>Diagonal:</strong> <span class=\"m\">L=1</span>, so <span class=\"m\">G_{11}=\\dfrac1{2\\pi}\\left(1-\\ln\\frac12\\right)=\\dfrac{1.69315}{6.28319}=0.26947</span>.</p>\n<p><strong>Off-diagonal <span class=\"m\">H</span>.</strong> The integral of <span class=\"m\">\\partial G/\\partial n</span> along a segment equals <span class=\"m\">-\\dfrac{\\text{angle subtended}}{2\\pi}</span>. From the midpoint of the bottom side, <span class=\"m\">(0.5,0)</span>:</p>\n<ul>\n<li>the right side subtends <span class=\"m\">\\arctan\\frac1{0.5}=1.10715</span> rad, so <span class=\"m\">H_{12}=-0.17621</span>. The left side is the same: <span class=\"m\">H_{14}=H_{12}</span>.</li>\n<li>the top side subtends <span class=\"m\">2\\arctan\\frac{0.5}1=0.92730</span> rad, so <span class=\"m\">H_{13}=-0.14758</span>.</li>\n</ul>\n<p><strong>Row sum:</strong> <span class=\"m\">0.5-2(0.17621)-0.14758=0</span>. The angles seen from a boundary point add up to <span class=\"m\">\\pi</span>, so the check always works.</p>\n"
+},
+{
+"t": "Heat flow through a square",
+"q": "<p>On the same four elements, set <span class=\"m\">u=0</span> on the left side, <span class=\"m\">u=100</span> on the right, and insulate top and bottom. Compare with the exact solution <span class=\"m\">u=100x</span>.</p>\n",
+"a": "<p>Unknown: <span class=\"m\">u</span> on the bottom and top, <span class=\"m\">q</span> on the right and left. Solving <span class=\"m\">\\mathbf{Hu}=\\mathbf{Gq}</span> gives</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\">Side</th>\n<th style=\"text-align:right\"><span class=\"m\">u</span></th>\n<th style=\"text-align:right\"><span class=\"m\">q</span></th>\n<th style=\"text-align:right\">Exact <span class=\"m\">u</span></th>\n<th style=\"text-align:right\">Exact <span class=\"m\">q</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">Bottom</td>\n<td style=\"text-align:right\">50.00</td>\n<td style=\"text-align:right\">0.00</td>\n<td style=\"text-align:right\">50</td>\n<td style=\"text-align:right\">0</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">Right</td>\n<td style=\"text-align:right\">100.00</td>\n<td style=\"text-align:right\">117.46</td>\n<td style=\"text-align:right\">100</td>\n<td style=\"text-align:right\">100</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">Top</td>\n<td style=\"text-align:right\">50.00</td>\n<td style=\"text-align:right\">0.00</td>\n<td style=\"text-align:right\">50</td>\n<td style=\"text-align:right\">0</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">Left</td>\n<td style=\"text-align:right\">0.00</td>\n<td style=\"text-align:right\">-117.46</td>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">-100</td>\n</tr>\n</tbody>\n</table></div>\n<p>The insulated sides get exactly 50, by symmetry. The fluxes balance, <span class=\"m\">q_R+q_L=0</span>, and miss the exact 100 by 17%. Constant elements treat <span class=\"m\">u</span> along the top as uniform when it really varies from 0 to 100, so four elements are very few. The code sample above shows the error falling as the elements shrink.</p>\n"
+},
+{
+"t": "When is BEM worth it?",
+"q": "<p>A 3D acoustic problem needs 100 points along each edge of a cube. Compare the unknowns and matrix storage of FEM with 27 nonzeros per row and of dense BEM.</p>\n",
+"a": "<p><strong>FEM:</strong> <span class=\"m\">100^3=10^6</span> unknowns and <span class=\"m\">2.7\\times10^7</span> nonzeros, about 0.32 GB at 12 bytes each (value and column index).</p>\n<p><strong>BEM:</strong> six faces give <span class=\"m\">6\\times10^4</span> unknowns. The dense matrix has <span class=\"m\">3.6\\times10^9</span> entries, or 29 GB in real double precision and 58 GB for the complex numbers that acoustics needs.</p>\n<p>Dense BEM has 17 times fewer unknowns and needs about 90 times more memory. With fast multipole, storage falls to a few hundred numbers per unknown, well under 1 GB. If the domain is the open air <em>outside</em> the cube, FEM would also need a large truncated region with an absorbing layer, and BEM is the clear choice.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "BEM needs a mesh of",
+"o": [
+"the whole domain",
+"the boundary only",
+"the time axis",
+"the frequency range"
+],
+"c": 1,
+"e": "For linear, homogeneous equations the interior follows from the boundary data."
+},
+{
+"q": "The BEM matrix is",
+"o": [
+"sparse and symmetric",
+"dense and usually unsymmetric",
+"diagonal",
+"tridiagonal"
+],
+"c": 1,
+"e": "Every boundary element influences every other."
+},
+{
+"q": "Each row of <span class=\"m\">\\mathbf H</span> adds to zero in an interior Laplace problem because",
+"o": [
+"of rounding",
+"constant <span class=\"m\">u</span> has zero normal flux",
+"the source is zero",
+"<span class=\"m\">G</span> is symmetric"
+],
+"c": 1,
+"e": "Setting <span class=\"m\">u=1</span>, <span class=\"m\">q=0</span> must satisfy <span class=\"m\">\\mathbf{Hu}=\\mathbf{Gq}</span>."
+},
+{
+"q": "BEM is a poor choice for",
+"o": [
+"sound radiating into open air",
+"a crack in an elastic body",
+"a solid whose conductivity depends on temperature",
+"electrostatics between conductors"
+],
+"c": 2,
+"e": "No simple fundamental solution exists, and volume integrals come back."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "What is <span class=\"m\">c(\\mathbf y)</span> at a 90° interior corner?",
+"n": 0.25,
+"tol": 0.001,
+"show": "0.25",
+"e": "<span class=\"m\">\\frac{\\pi/2}{2\\pi}=\\frac14</span>."
+},
+{
+"q": "What is <span class=\"m\">G_{ii}</span> for a straight element of length 0.2?",
+"n": 0.10512455,
+"tol": 0.005,
+"show": "0.1051",
+"e": "<span class=\"m\">\\frac{0.2}{2\\pi}(1+2.3026)=0.1051</span>."
+},
+{
+"q": "An element subtends 0.6 rad at the collocation point. What is <span class=\"m\">|H_{ij}|</span>?",
+"n": 0.095492966,
+"tol": 0.005,
+"show": "0.0955",
+"e": "<span class=\"m\">0.6/2\\pi=0.0955</span>."
+},
+{
+"q": "How many gigabytes does a dense real matrix of 20 000 unknowns take, at 8 bytes a number?",
+"n": 3.2,
+"tol": 0.005,
+"show": "3.2",
+"e": "<span class=\"m\">4\\times10^8\\times8=3.2\\times10^9</span> bytes."
+}
+]
+}
+]
+}

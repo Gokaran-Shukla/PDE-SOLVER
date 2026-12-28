@@ -1,0 +1,152 @@
+{
+"id": "shocks",
+"title": "Conservation laws, shocks and Riemann solvers",
+"part": 5,
+"time": 60,
+"goals": [
+"Find shock speeds from the Rankine–Hugoniot condition",
+"Solve the Riemann problem for Burgers' equation",
+"Build Godunov-type schemes",
+"Sharpen them with TVD limiters"
+],
+"books": [
+"leveque-fvm",
+"toro",
+"hirsch",
+"blazek",
+"richtmyer",
+"tannehill"
+],
+"text": [
+{
+"t": "Smooth data, broken solutions",
+"h": "<p>The scalar conservation law <span class=\"m\">u_t+f(u)_x=0</span> carries each value at speed <span class=\"m\">f&#x27;(u)</span>. For <strong>Burgers' equation</strong>, <span class=\"m\">f=\\frac12u^2</span>, tall parts move faster and overtake low ones. The solution becomes multivalued at time <span class=\"m\">t_b=-1/\\min u_0&#x27;(x)</span>. After that a <strong>shock</strong> forms, derivatives no longer exist, and the integral form of the law is the only one that still makes sense.</p>\n"
+},
+{
+"t": "Shock speed",
+"h": "<p>Balance the flux across a moving jump:</p>\n<div class=\"eq\"><span class=\"m d\">s=\\frac{f(u_L)-f(u_R)}{u_L-u_R}\\qquad\\text{(Rankine–Hugoniot)}.</span></div>\n<p>For Burgers, <span class=\"m\">s=\\frac12(u_L+u_R)</span>. Integral solutions are not unique, so an <strong>entropy condition</strong> picks the physical one: characteristics must run into a shock, <span class=\"m\">f&#x27;(u_L)&gt;s&gt;f&#x27;(u_R)</span>. If they run apart, the jump opens into a <strong>rarefaction fan</strong>.</p>\n"
+},
+{
+"t": "Conservative schemes",
+"h": "<div class=\"eq\"><span class=\"m d\">U_i^{n+1}=U_i^n-\\frac{\\Delta t}{\\Delta x}\\big(F_{i+1/2}-F_{i-1/2}\\big).</span></div>\n<p>The <strong>Lax–Wendroff theorem</strong> says that if a conservative, consistent scheme converges, its limit is a weak solution, with the right shock speed. A nonconservative scheme can converge to a shock that moves at the wrong speed.</p>\n"
+},
+{
+"t": "Godunov's method",
+"h": "<p>Treat the cell averages as a staircase. At each face there is a <strong>Riemann problem</strong> with constant states left and right. Solve it, and evaluate the flux at the face. For convex <span class=\"m\">f</span>:</p>\n<div class=\"eq\"><span class=\"m d\">F(u_L,u_R)=\\begin{cases}\\min_{u_L\\le u\\le u_R}f(u)&amp;u_L\\le u_R\\\\\\max_{u_R\\le u\\le u_L}f(u)&amp;u_L&gt;u_R.\\end{cases}</span></div>\n<p>Approximate solvers cost less. The simplest is <strong>Rusanov</strong> (local Lax–Friedrichs):</p>\n<div class=\"eq\"><span class=\"m d\">F=\\tfrac12(f_L+f_R)-\\tfrac12\\,\\max(|f&#x27;_L|,|f&#x27;_R|)\\,(u_R-u_L).</span></div>\n<div class=\"lab\" data-lab=\"burgers\"></div>\n"
+},
+{
+"t": "Second order without wiggles",
+"h": "<p>Reconstruct a sloped profile in each cell: <span class=\"m\">u_{i+1/2}^L=U_i+\\frac12\\psi(r_i)(U_{i+1}-U_i)</span> with <span class=\"m\">r_i=\\dfrac{U_i-U_{i-1}}{U_{i+1}-U_i}</span>. The <strong>limiter</strong> <span class=\"m\">\\psi</span> switches the slope off near extremes and jumps.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Limiter</th>\n<th><span class=\"m\">\\psi(r)</span></th>\n<th>Character</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Minmod</td>\n<td><span class=\"m\">\\max(0,\\min(1,r))</span></td>\n<td>Most diffusive</td>\n</tr>\n<tr>\n<td>Van Leer</td>\n<td><span class=\"m\">\\dfrac{r+\\lvert r\\rvert}{1+\\lvert r\\rvert}</span></td>\n<td>Smooth</td>\n</tr>\n<tr>\n<td>Superbee</td>\n<td><span class=\"m\">\\max(0,\\min(2r,1),\\min(r,2))</span></td>\n<td>Sharpest, can square off smooth waves</td>\n</tr>\n</tbody>\n</table></div>\n<p>Each is <strong>TVD</strong>: total variation <span class=\"m\">\\sum|U_{i+1}-U_i|</span> never grows, so no new extremes appear. WENO schemes go further, to fifth order, by blending several stencils with weights that depend on smoothness.</p>\n"
+},
+{
+"t": "The Euler equations",
+"h": "<p>Gas dynamics is a system with <span class=\"m\">\\mathbf U=(\\rho,\\rho u,E)^T</span> and <span class=\"m\">\\mathbf F=(\\rho u,\\rho u^2+p,u(E+p))^T</span>. Its characteristic speeds are <span class=\"m\">u-c</span>, <span class=\"m\">u</span> and <span class=\"m\">u+c</span>, with <span class=\"m\">c=\\sqrt{\\gamma p/\\rho}</span>. A Riemann problem opens into three waves: a shock or fan on each side and a contact in the middle. <strong>HLLC</strong> models all three and is a common default in compressible codes. <strong>Roe's</strong> solver linearises the problem and needs an entropy fix.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\ndef euler(n=200, T=0.2, g=1.4):                 # Sod&#x27;s shock tube, HLL flux, minmod slopes\n    dx = 1/n; x = (np.arange(n) + .5)*dx; L = x &lt; .5\n    U = np.array([np.where(L, 1, .125), 0*x, np.where(L, 1, .1)/(g - 1)])\n    prim = lambda U: (U[0], U[1]/U[0], (g - 1)*(U[2] - .5*U[1]**2/U[0]))\n    def flux(U): r, u, p = prim(U); return np.array([r*u, r*u*u + p, u*(U[2] + p)])\n    def rhs(U):\n        V = np.pad(U, ((0, 0), (2, 2)), &quot;edge&quot;); d = np.diff(V, axis=1); a, b = d[:, :-1], d[:, 1:]\n        s = np.where(a*b &gt; 0, np.sign(a)*np.minimum(abs(a), abs(b)), 0); W = V[:, 1:-1]\n        A, B = (W + s/2)[:, :-1], (W - s/2)[:, 1:]\n        (ra, ua, pa), (rb, ub, pb) = prim(A), prim(B); ca, cb = np.sqrt(g*pa/ra), np.sqrt(g*pb/rb)\n        sl, sr = np.minimum(np.minimum(ua - ca, ub - cb), 0), np.maximum(np.maximum(ua + ca, ub + cb), 0)\n        F = (sr*flux(A) - sl*flux(B) + sl*sr*(B - A))/(sr - sl)\n        return -(F[:, 1:] - F[:, :-1])/dx\n    t = 0\n    while t &lt; T - 1e-12:\n        r, u, p = prim(U); dt = min(.4*dx/(abs(u) + np.sqrt(g*p/r)).max(), T - t)\n        V = U + dt*rhs(U); U = .5*(U + V + dt*rhs(V)); t += dt\n    return x, prim(U)\nx, (r, u, p) = euler()\ni = np.argmin(abs(x - .6)); j = np.argmin(abs(x - .75))\nprint(f&quot;between fan and contact: rho={r[i]:.4f} (exact 0.4263)  p={p[i]:.4f} (exact 0.3031)&quot;)\nprint(f&quot;behind the shock:        rho={r[j]:.4f} (exact 0.2656)  u={u[j]:.4f} (exact 0.9275)&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">between fan and contact: rho=0.4258 (exact 0.4263)  p=0.3030 (exact 0.3031)\nbehind the shock:        rho=0.2653 (exact 0.2656)  u=0.9275 (exact 0.9275)</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Breaking time and shock path",
+"q": "<p>For Burgers' equation with <span class=\"m\">u_0=1</span> for <span class=\"m\">x&lt;0</span>, <span class=\"m\">1-x</span> on <span class=\"m\">[0,1]</span> and <span class=\"m\">0</span> for <span class=\"m\">x&gt;1</span>, find when and where the shock forms and where it is at <span class=\"m\">t=3</span>.</p>\n",
+"a": "<p>On the ramp <span class=\"m\">u_0&#x27;=-1</span>, so <span class=\"m\">t_b=-1/(-1)=1</span>.</p>\n<p><strong>Before breaking,</strong> the characteristic from <span class=\"m\">x_0</span> follows <span class=\"m\">x=x_0+(1-x_0)t</span>. At <span class=\"m\">t=1</span> every one of them reaches <span class=\"m\">x=1</span>, so the whole ramp steepens into a jump at <span class=\"m\">(x,t)=(1,1)</span>.</p>\n<p><strong>After,</strong> <span class=\"m\">s=\\frac12(1+0)=\\frac12</span>, so <span class=\"m\">x_s(t)=1+\\frac12(t-1)</span> and <span class=\"m\">x_s(3)=2</span>.</p>\n<p><strong>Check by conservation.</strong> The amount of <span class=\"m\">u</span> to the right of <span class=\"m\">x=0</span> starts at <span class=\"m\">\\frac12</span> and grows by the inflow <span class=\"m\">f(1)=\\frac12</span> per unit time: <span class=\"m\">\\frac12+\\frac32=2</span> at <span class=\"m\">t=3</span>. The profile holds <span class=\"m\">1\\times x_s=2</span>. They agree.</p>\n"
+},
+{
+"t": "Godunov's method on a moving shock",
+"q": "<p>Apply Godunov's scheme to Burgers' equation with <span class=\"m\">U=(2,2,2,0,0,0)</span> and <span class=\"m\">\\Delta t/\\Delta x=0.25</span> for four steps.</p>\n",
+"a": "<p>The CFL number is <span class=\"m\">\\max|u|\\Delta t/\\Delta x=0.5</span>, so the scheme is stable. At the jump <span class=\"m\">u_L=2&gt;u_R=0</span>, so <span class=\"m\">F=\\max(f)=2</span>. The first cell past the jump becomes <span class=\"m\">0-0.25(0-2)=0.5</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\"><span class=\"m\">n</span></th>\n<th style=\"text-align:right\"><span class=\"m\">U_1</span></th>\n<th style=\"text-align:right\"><span class=\"m\">U_2</span></th>\n<th style=\"text-align:right\"><span class=\"m\">U_3</span></th>\n<th style=\"text-align:right\"><span class=\"m\">U_4</span></th>\n<th style=\"text-align:right\"><span class=\"m\">U_5</span></th>\n<th style=\"text-align:right\"><span class=\"m\">U_6</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">0</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">0.0000</td>\n<td style=\"text-align:right\">0.0000</td>\n<td style=\"text-align:right\">0.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">0.5000</td>\n<td style=\"text-align:right\">0.0000</td>\n<td style=\"text-align:right\">0.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">2</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">0.9688</td>\n<td style=\"text-align:right\">0.0312</td>\n<td style=\"text-align:right\">0.0000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">3</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">1.3514</td>\n<td style=\"text-align:right\">0.1484</td>\n<td style=\"text-align:right\">0.0001</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">4</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">2.0000</td>\n<td style=\"text-align:right\">1.6231</td>\n<td style=\"text-align:right\">0.3740</td>\n<td style=\"text-align:right\">0.0029</td>\n</tr>\n</tbody>\n</table></div>\n<p>Each step adds <span class=\"m\">0.25\\times2=0.5</span> to the total: <span class=\"m\">6,\\,6.5,\\,7,\\,7.5,\\,8</span>, whatever the shape of the profile. After four steps the amount to the right of the original jump is 2, equal to one full cell of height 2. So the shock moved one cell in four steps: speed <span class=\"m\">\\frac{\\Delta x}{4\\Delta t}=1=\\frac{2+0}2</span>, exactly the Rankine–Hugoniot value.</p>\n"
+},
+{
+"t": "Limited reconstruction",
+"q": "<p>Cell averages are <span class=\"m\">U=(1,2,5)</span>. Find the right face value of the middle cell with minmod, van Leer and superbee, and compare with the unlimited central value.</p>\n",
+"a": "<p><span class=\"m\">r=\\dfrac{2-1}{5-2}=\\dfrac13</span> and <span class=\"m\">U_{i+1}-U_i=3</span>.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\">Limiter</th>\n<th style=\"text-align:right\"><span class=\"m\">\\psi(1/3)</span></th>\n<th style=\"text-align:right\">Face value <span class=\"m\">2+1.5\\psi</span></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">Minmod</td>\n<td style=\"text-align:right\">0.3333</td>\n<td style=\"text-align:right\">2.500</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">Van Leer</td>\n<td style=\"text-align:right\">0.5000</td>\n<td style=\"text-align:right\">2.750</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">Superbee</td>\n<td style=\"text-align:right\">0.6667</td>\n<td style=\"text-align:right\">3.000</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">Central, no limiter</td>\n<td style=\"text-align:right\">1.0000</td>\n<td style=\"text-align:right\">3.500</td>\n</tr>\n</tbody>\n</table></div>\n<p>If the averages were <span class=\"m\">(1,2,0)</span>, then <span class=\"m\">r=-\\frac12</span>, and all three limiters give <span class=\"m\">\\psi=0</span>: a local maximum is kept flat, so no overshoot can grow.</p>\n"
+},
+{
+"t": "Jump across a normal shock",
+"q": "<p>Air (<span class=\"m\">\\gamma=1.4</span>) at Mach 2 passes through a normal shock. Find the pressure ratio, density ratio and downstream Mach number.</p>\n",
+"a": "<div class=\"eq\"><span class=\"m d\">\\frac{p_2}{p_1}=1+\\frac{2\\gamma}{\\gamma+1}(M_1^2-1)=1+\\frac{2.8}{2.4}(3)=4.500</span></div>\n<div class=\"eq\"><span class=\"m d\">\\frac{\\rho_2}{\\rho_1}=\\frac{(\\gamma+1)M_1^2}{(\\gamma-1)M_1^2+2}=\\frac{2.4\\times4}{0.4\\times4+2}=2.6667</span></div>\n<div class=\"eq\"><span class=\"m d\">M_2^2=\\frac{1+\\frac{\\gamma-1}2M_1^2}{\\gamma M_1^2-\\frac{\\gamma-1}2}=\\frac{1.8}{5.4}\\ \\Rightarrow\\ M_2=0.5774.</span></div>\n<p>Any compressible code should reproduce these three numbers. They are the standard first test case.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "A nonconservative scheme for a problem with shocks may",
+"o": [
+"fail to run",
+"converge to a shock with the wrong speed",
+"conserve mass exactly",
+"always overshoot"
+],
+"c": 1,
+"e": "Only the conservative form guarantees the Rankine–Hugoniot speed in the limit."
+},
+{
+"q": "For Burgers with <span class=\"m\">u_L=0</span> and <span class=\"m\">u_R=1</span>, the physical solution is",
+"o": [
+"a shock with speed 1/2",
+"a rarefaction fan",
+"constant",
+"undefined"
+],
+"c": 1,
+"e": "Characteristics spread apart, so a shock would violate the entropy condition."
+},
+{
+"q": "At a local maximum, a TVD limiter sets the slope to",
+"o": [
+"the central slope",
+"the largest one-sided slope",
+"zero",
+"infinity"
+],
+"c": 2,
+"e": "<span class=\"m\">r&lt;0</span> gives <span class=\"m\">\\psi=0</span>, which drops the scheme to first order there."
+},
+{
+"q": "In Sod's shock tube, across the contact discontinuity",
+"o": [
+"pressure jumps",
+"velocity jumps",
+"only density (and temperature) jumps",
+"nothing jumps"
+],
+"c": 2,
+"e": "Pressure and velocity are continuous at a contact."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "What is the shock speed for Burgers with <span class=\"m\">u_L=3</span> and <span class=\"m\">u_R=-1</span>?",
+"n": 1.0,
+"tol": 0.001,
+"show": "1.0",
+"e": "<span class=\"m\">\\frac12(3-1)=1</span>."
+},
+{
+"q": "Traffic flow has <span class=\"m\">f=u(1-u)</span>. A queue has <span class=\"m\">u_L=0.4</span> and <span class=\"m\">u_R=1</span>. What is the shock speed?",
+"n": -0.4,
+"tol": 0.003,
+"show": "-0.40",
+"e": "<span class=\"m\">s=\\frac{0.24-0}{0.4-1}=-0.4</span>: the queue grows backwards."
+},
+{
+"q": "What is the Rusanov flux for Burgers with <span class=\"m\">u_L=2</span> and <span class=\"m\">u_R=1</span>?",
+"n": 2.25,
+"tol": 0.001,
+"show": "2.250",
+"e": "<span class=\"m\">\\frac12(2+0.5)-\\frac12(2)(1-2)=1.25+1=2.25</span>."
+},
+{
+"q": "Air at 300 K has <span class=\"m\">c=347</span> m/s and flows at 200 m/s. With <span class=\"m\">\\Delta x=1</span> mm and CFL 0.8, what is <span class=\"m\">\\Delta t</span> in microseconds?",
+"n": 1.4625229,
+"tol": 0.005,
+"show": "1.463",
+"e": "<span class=\"m\">\\Delta t=0.8\\cdot10^{-3}/(200+347)=1.46</span> µs."
+}
+]
+}
+]
+}

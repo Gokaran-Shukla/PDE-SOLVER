@@ -1,0 +1,169 @@
+id: fvm
+title: Finite volumes for diffusion and convection
+part: 5
+time: 60
+goals: Integrate a conservation law over a cell | Assemble diffusion and convection fluxes | Choose a convection scheme from the cell Peclet number | Apply boundary conditions and sources
+books: patankar versteeg moukalled ferziger hirsch blazek
+===text
+## Conserve first, approximate second
+Most physical laws say that what is stored in a region changes only through its surface or by a source:
+$$\frac{\partial}{\partial t}\int_V\rho\phi\,dV+\oint_S\mathbf n\cdot(\rho\mathbf u\phi)\,dS=\oint_S\mathbf n\cdot(\Gamma\nabla\phi)\,dS+\int_VS_\phi\,dV.$$
+The finite volume method applies this balance to every cell. The flux leaving one cell is the same number that enters its neighbour, so mass, momentum and energy are conserved **exactly on any grid**, however coarse. The method also works on cells of any shape. Those two properties are why Fluent, STAR-CCM+ and OpenFOAM use it.
+
+## Diffusion in one dimension
+Integrate $\frac{d}{dx}\big(\Gamma\frac{d\phi}{dx}\big)+S=0$ over cell $P$, with faces $w$, $e$ and neighbours $W$, $E$:
+$$\Big(\Gamma A\frac{d\phi}{dx}\Big)_e-\Big(\Gamma A\frac{d\phi}{dx}\Big)_w+\bar S\,V=0.$$
+A central difference for each face gradient gives the standard algebraic form
+$$a_P\phi_P=a_W\phi_W+a_E\phi_E+S_u,\qquad a_W=\frac{\Gamma_wA}{\delta x_{WP}},\quad a_E=\frac{\Gamma_eA}{\delta x_{PE}},\quad a_P=a_W+a_E-S_P.$$
+**Sources** are linearised as $\bar SV=S_u+S_P\phi_P$ with $S_P\le0$, which strengthens the diagonal.
+
+**Jumps in material.** Use the harmonic mean at a face, $\Gamma_f=\dfrac{2\Gamma_P\Gamma_E}{\Gamma_P+\Gamma_E}$, because thermal resistances in series add. The arithmetic mean would let heat leak into an insulator.
+
+**Boundaries.** With a fixed value $\phi_B$ half a cell away, the face coefficient doubles to $2\Gamma A/\delta x$, and it moves into $S_u$ and $S_P$. A fixed flux simply enters $S_u$.
+
+## Convection and the choice of face value
+With $F=\rho uA$ and $D=\Gamma A/\delta x$, the balance needs $\phi$ at the faces.
+
+| Scheme | $\phi_e$ for $u>0$ | Order | Bounded |
+|---|---|---|---|
+| Central | $\frac12(\phi_P+\phi_E)$ | 2 | Only if $\mathrm{Pe}<2$ |
+| Upwind | $\phi_P$ | 1 | Always |
+| Second-order upwind | $\frac32\phi_P-\frac12\phi_W$ | 2 | No |
+| QUICK | $\frac38\phi_E+\frac68\phi_P-\frac18\phi_W$ | 2–3 | No |
+| Limited (TVD) | $\phi_P+\frac12\psi(r)(\phi_E-\phi_P)$ | 2 where smooth | Always |
+
+The **cell Peclet number** $\mathrm{Pe}=F/D=\rho u\,\delta x/\Gamma$ compares convection with diffusion. Central differencing gives $a_E=D-\frac F2$, which turns negative when $\mathrm{Pe}>2$. Then the solution oscillates. Upwinding is always bounded but adds false diffusion $\Gamma_{num}=\frac12\rho u\,\delta x$, and more when the flow crosses the grid at an angle.
+
+{{lab:convdiff}}
+
+## Four rules for a sound scheme
+Patankar's rules: fluxes must match at shared faces; all coefficients must have the same sign; $S_P$ must not be positive; and $a_P=\sum a_{nb}-S_P$, so that a uniform field satisfies a source-free equation.
+
+## Unstructured meshes
+On a general polyhedral mesh, the diffusive flux through face $f$ with area vector $\mathbf S_f$ is
+$$\Gamma_f\nabla\phi\cdot\mathbf S_f\approx\Gamma_f|\boldsymbol\Delta|\frac{\phi_N-\phi_P}{|\mathbf d|}+\Gamma_f\overline{\nabla\phi}\cdot(\mathbf S_f-\boldsymbol\Delta).$$
+The first part acts along the line $\mathbf d$ between centres and is implicit. The second corrects for **non-orthogonality** and is lagged. Cell gradients come from Green–Gauss, $\nabla\phi_P=\frac1V\sum_f\phi_f\mathbf S_f$, or from least squares.
+
+```python
+import numpy as np
+def convdiff(n, u, gamma, scheme):              # phi(0)=1, phi(1)=0, rho=1
+    dx = 1/n; F, D = u, gamma/dx
+    A, b = np.zeros((n, n)), np.zeros(n)
+    aW, aE = {"central": (D + F/2, D - F/2), "upwind": (D + max(F, 0), D + max(-F, 0))}[scheme]
+    for i in range(n):
+        if i > 0:     A[i, i-1] = -aW; A[i, i] += aW
+        else:         A[i, i] += 2*D + F; b[i] += (2*D + F)*1.0      # left boundary
+        if i < n - 1: A[i, i+1] = -aE; A[i, i] += aE
+        else:         A[i, i] += 2*D - (F if scheme == "central" else 0)
+    return np.linalg.solve(A, b)
+x = (np.arange(5) + 0.5)/5
+for u in (0.1, 2.5):
+    exact = (np.exp(u/0.1) - np.exp(u*x/0.1))/(np.exp(u/0.1) - 1)
+    print(f"u={u}, Pe={u*0.2/0.1:g}\n  central", convdiff(5, u, 0.1, "central").round(4),
+          "\n  upwind ", convdiff(5, u, 0.1, "upwind").round(4), "\n  exact  ", exact.round(4))
+```
+===py
+import math
+n=5;k=1000.;Ar=.01;dx=.1;a=k*Ar/dx
+M=np.zeros((5,5));bb=np.zeros(5)
+for i in range(5):
+    if i:M[i,i-1]-=a;M[i,i]+=a
+    else:M[i,i]+=2*a;bb[i]+=2*a*100
+    if i<4:M[i,i+1]-=a;M[i,i]+=a
+    else:M[i,i]+=2*a;bb[i]+=2*a*500
+Tr=np.linalg.solve(M,bb)
+hP,Tinf=25.,20.
+nf=5;df=.2;Mf=np.zeros((5,5));bf=np.zeros(5)
+for i in range(5):
+    Mf[i,i]+=25*df;bf[i]+=25*df*20
+    if i:Mf[i,i-1]-=1/df;Mf[i,i]+=1/df
+    else:Mf[i,i]+=2/df;bf[i]+=2/df*100
+    if i<4:Mf[i,i+1]-=1/df;Mf[i,i]+=1/df
+Tf=np.linalg.solve(Mf,bf);xf=(np.arange(5)+.5)*df;Te=20+80*np.cosh(5*(1-xf))/np.cosh(5)
+cc,cu=convdiff(5,2.5,.1,'central'),convdiff(5,2.5,.1,'upwind');xe5=(np.exp(25)-np.exp(25*x))/(np.exp(25)-1)
+===problem Heat conduction in a rod
+A 0.5 m rod with $k=1000$ W/mK and $A=0.01$ m² has ends at 100 °C and 500 °C. Use five equal cells.
+---
+$\delta x=0.1$ m and $\dfrac{kA}{\delta x}=\dfrac{1000\times0.01}{0.1}=100$ W/K.
+
+| Cell | $a_W$ | $a_E$ | $S_u$ | $S_P$ | $a_P$ |
+|---|---:|---:|---:|---:|---:|
+| 1 | 0 | 100 | $200\cdot100$ | $-200$ | 300 |
+| 2, 3, 4 | 100 | 100 | 0 | 0 | 200 |
+| 5 | 100 | 0 | $200\cdot500$ | $-200$ | 300 |
+
+The end cells use $2kA/\delta x=200$, because the boundary is half a cell away.
+
+Solving gives $T=(«', '.join(f'{v:.0f}' for v in Tr)»)$ °C. These lie on the exact line $T=100+800x$. The heat flow through every face is $100\times80=8000$ W, the same everywhere: conservation in action.
+===problem A cooling fin
+A fin obeys $\dfrac{d^2T}{dx^2}-25(T-20)=0$ on $0\le x\le1$ m, with $T(0)=100$ °C and an insulated tip. Use five cells.
+---
+$\delta x=0.2$, so each internal coefficient is $1/\delta x=5$. The loss over a cell is $25(T_P-20)(0.2)$, so $S_P=-5$ and $S_u=100$.
+
+| Cell | $a_W$ | $a_E$ | $S_u$ | $S_P$ | $a_P$ |
+|---|---:|---:|---:|---:|---:|
+| 1 | 0 | 5 | $100+1000$ | $-5-10$ | 20 |
+| 2, 3, 4 | 5 | 5 | 100 | $-5$ | 15 |
+| 5 | 5 | 0 | 100 | $-5$ | 10 |
+
+The tip face has zero flux, so its coefficient is simply dropped.
+
+«tab(['$x$ (m)','FVM (°C)','Exact (°C)','Error (%)'],[(xf[i],Tf[i],Te[i],100*(Tf[i]-Te[i])/Te[i]) for i in range(5)],['.1f','.2f','.2f','.2f'])»
+
+The largest error is «100*abs((Tf-Te)/Te).max()::.1f» %, near the hot end where the curvature is greatest. Halving the cells cuts it by about four.
+===problem Central against upwind at high Peclet number
+Transport $\phi$ from $\phi(0)=1$ to $\phi(1)=0$ with $\rho=1$, $u=2.5$, $\Gamma=0.1$ and five cells. Compare the two schemes.
+---
+$F=2.5$, $D=0.1/0.2=0.5$ and $\mathrm{Pe}=F/D=5>2$.
+
+**Central:** $a_W=D+\frac F2=1.75$, $a_E=D-\frac F2=-0.75$. The negative coefficient warns of trouble.
+
+**Upwind:** $a_W=D+F=3$, $a_E=D=0.5$. All positive.
+
+«tab(['$x$','Central','Upwind','Exact'],[(x[i],cc[i],cu[i],xe5[i]) for i in range(5)],['.1f','.4f','.4f','.4f'])»
+
+Central differencing swings above 1, the largest value the physics allows. Upwind is bounded, but it smears the thin layer at the right. To make central safe, use $\delta x<2\Gamma/u=0.08$, which means 13 cells or more.
+===quiz Concepts
+Q The main strength of the finite volume method is that
+- it is always second order
++ it conserves the transported quantity exactly on any mesh
+- it needs no boundary conditions
+- it gives symmetric matrices for flows
+E Each face flux is shared by two cells, so nothing is lost between them.
+Q Central differencing of convection oscillates when
+- $\mathrm{Pe}<2$
++ $\mathrm{Pe}>2$
+- the mesh is uniform
+- the source is negative
+E $a_E=D-F/2$ becomes negative.
+Q At a face between copper and an insulator, use
+- the arithmetic mean of the conductivities
++ the harmonic mean
+- the larger one
+- the smaller one squared
+E Resistances in series add, which gives the harmonic mean.
+Q False diffusion of the upwind scheme is worst when
+- flow is aligned with the grid
++ flow crosses the grid at 45°
+- the Peclet number is small
+- $\phi$ is uniform
+E Upwinding along grid lines smears gradients that lie across the flow.
+Q The source $S=10-4\phi$ should be linearised as
+- $S_u=10-4\phi,\ S_P=0$
++ $S_u=10,\ S_P=-4$
+- $S_u=10,\ S_P=4$
+- $S_u=0,\ S_P=10$
+E A negative $S_P$ adds to the diagonal and helps convergence.
+===quiz Calculations
+Q $\rho=1.2$, $u=3$ m/s, $\delta x=0.01$ m and $\Gamma=0.02$. What is the cell Peclet number?
+= 1.8 ; .005 ; .2f
+E $1.2\cdot3\cdot0.01/0.02=1.8$: just safe for central differencing.
+Q What is the harmonic mean of conductivities 400 and 0.4?
+= 2*400*.4/400.4 ; .005 ; .4f
+E $\frac{2\cdot400\cdot0.4}{400.4}=0.7992$. The insulator controls the flux.
+Q $a_W=3,\ a_E=1,\ \phi_W=10,\ \phi_E=2,\ S_u=4,\ S_P=0$. What is $\phi_P$?
+= 9 ; .001 ; .1f
+E $(30+2+4)/4=9$.
+Q QUICK face value for $\phi_W=1,\ \phi_P=2,\ \phi_E=4$ with $u>0$?
+= 2.875 ; .001 ; .3f
+E $\frac38(4)+\frac68(2)-\frac18(1)=2.875$.

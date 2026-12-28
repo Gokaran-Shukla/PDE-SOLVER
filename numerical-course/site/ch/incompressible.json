@@ -1,0 +1,144 @@
+{
+"id": "incompressible",
+"title": "Incompressible flow and pressure coupling",
+"part": 5,
+"time": 65,
+"goals": [
+"Explain the role of pressure in incompressible flow",
+"Carry out a projection step",
+"Follow the SIMPLE algorithm",
+"Avoid checkerboard pressure"
+],
+"books": [
+"patankar",
+"versteeg",
+"ferziger",
+"moukalled",
+"anderson",
+"donea",
+"elman"
+],
+"text": [
+{
+"t": "The equations and their difficulty",
+"h": "<div class=\"eq\"><span class=\"m d\">\\rho\\Big(\\frac{\\partial\\mathbf u}{\\partial t}+\\mathbf u\\cdot\\nabla\\mathbf u\\Big)=-\\nabla p+\\mu\\nabla^2\\mathbf u+\\mathbf f,\\qquad\\nabla\\cdot\\mathbf u=0.</span></div>\n<p>There is an equation for each velocity component, but none for pressure. Continuity contains no pressure at all. It is a constraint, and the pressure takes whatever value makes the velocity satisfy it. Mathematically, <span class=\"m\">p</span> is a Lagrange multiplier (Chapter 12). Physically, sound travels infinitely fast, so every point adjusts at once, and an elliptic equation for pressure is unavoidable.</p>\n<p>The one parameter is the <strong>Reynolds number</strong> <span class=\"m\">Re=\\rho UL/\\mu</span>.</p>\n"
+},
+{
+"t": "Where to store the variables",
+"h": "<p>Put <span class=\"m\">u</span>, <span class=\"m\">v</span> and <span class=\"m\">p</span> all at cell centres and use central differences, and the pressure gradient at <span class=\"m\">P</span> becomes <span class=\"m\">\\frac{p_E-p_W}{2\\Delta x}</span>. A <strong>checkerboard</strong> field <span class=\"m\">100,0,100,0</span> then looks uniform, and the solver cannot see it. There are two cures:</p>\n<ul>\n<li><strong>Staggered grid</strong> (Harlow and Welch): store <span class=\"m\">u</span> on vertical faces, <span class=\"m\">v</span> on horizontal faces and <span class=\"m\">p</span> at centres. Each velocity sits between the two pressures that drive it.</li>\n<li><strong>Rhie–Chow interpolation</strong> on a collocated grid: add to the face velocity a term proportional to the difference between the compact and the wide pressure gradient. Commercial codes do this because it works on any mesh.</li>\n</ul>\n"
+},
+{
+"t": "Projection methods for unsteady flow",
+"h": "<p>Chorin's splitting takes a step in three stages:</p>\n<ol>\n<li><strong>Predict</strong>, ignoring pressure: <span class=\"m\">\\mathbf u^*=\\mathbf u^n+\\Delta t\\big(-\\mathbf u\\cdot\\nabla\\mathbf u+\\nu\\nabla^2\\mathbf u\\big)</span>.</li>\n<li><strong>Solve for pressure:</strong> <span class=\"m\">\\nabla^2p=\\dfrac\\rho{\\Delta t}\\nabla\\cdot\\mathbf u^*</span>.</li>\n<li><strong>Correct:</strong> <span class=\"m\">\\mathbf u^{n+1}=\\mathbf u^*-\\dfrac{\\Delta t}\\rho\\nabla p</span>.</li>\n</ol>\n<p>Taking the divergence of step 3 shows that <span class=\"m\">\\nabla\\cdot\\mathbf u^{n+1}=0</span>. The correction projects <span class=\"m\">\\mathbf u^*</span> onto the divergence-free fields. The Poisson solve takes most of the time.</p>\n"
+},
+{
+"t": "SIMPLE for steady flow",
+"h": "<ol>\n<li>Guess <span class=\"m\">p^*</span>. Solve the momentum equations for <span class=\"m\">u^*,v^*</span>.</li>\n<li>Write <span class=\"m\">p=p^*+p&#x27;</span> and <span class=\"m\">u=u^*+u&#x27;</span>. Dropping neighbour corrections gives <span class=\"m\">u_e&#x27;=d_e(p_P&#x27;-p_E&#x27;)</span> with <span class=\"m\">d_e=A_e/a_e</span>.</li>\n<li>Put this into continuity to get the <strong>pressure correction equation</strong> <span class=\"m\">a_Pp_P&#x27;=\\sum a_{nb}p_{nb}&#x27;+b</span>, where <span class=\"m\">b</span> is the mass imbalance of <span class=\"m\">u^*</span>.</li>\n<li>Correct, with under-relaxation: <span class=\"m\">p=p^*+\\alpha_pp&#x27;</span> and <span class=\"m\">u=u^*+u&#x27;</span>.</li>\n<li>Repeat until <span class=\"m\">b</span> is negligible.</li>\n</ol>\n<p>Typical factors are <span class=\"m\">\\alpha_u\\approx0.7</span> and <span class=\"m\">\\alpha_p\\approx0.3</span>, near <span class=\"m\">\\alpha_p=1-\\alpha_u</span>. <strong>SIMPLEC</strong> keeps part of the dropped terms and allows <span class=\"m\">\\alpha_p=1</span>. <strong>PISO</strong> adds a second correction and suits unsteady flow. <strong>Coupled</strong> solvers handle <span class=\"m\">u</span>, <span class=\"m\">v</span>, <span class=\"m\">p</span> together in one matrix: more memory, far fewer iterations.</p>\n"
+},
+{
+"t": "A two-dimensional shortcut",
+"h": "<p>In 2D the <strong>streamfunction</strong> (<span class=\"m\">u=\\psi_y</span>, <span class=\"m\">v=-\\psi_x</span>) satisfies continuity by itself, and the vorticity <span class=\"m\">\\omega=v_x-u_y</span> obeys a transport equation with no pressure in it:</p>\n<div class=\"eq\"><span class=\"m d\">\\nabla^2\\psi=-\\omega,\\qquad\\omega_t+u\\omega_x+v\\omega_y=\\nu\\nabla^2\\omega.</span></div>\n<p>At a wall, Thom's formula gives <span class=\"m\">\\omega_w=-\\dfrac{2(\\psi_1+U_wh)}{h^2}</span> for a lid moving at <span class=\"m\">U_w</span>. The lab below solves these equations for the lid-driven cavity, the standard test of a new flow code.</p>\n<div class=\"lab\" data-lab=\"cavity\"></div>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nfrom scipy.sparse import diags, kronsum\nfrom scipy.sparse.linalg import splu\ndef cavity(N=32, Re=100, T=20):                     # staggered grid, projection method\n    h = 1/N; dt = min(.2*Re*h*h, .4*h)\n    u, v = np.zeros((N + 1, N + 2)), np.zeros((N + 2, N + 1))     # with ghost rows\n    d = np.full(N, 2.); d[0] = d[-1] = 1; K = diags([-np.ones(N-1), d, -np.ones(N-1)], [-1, 0, 1])\n    A = kronsum(K, K, &quot;lil&quot;); A[0, 0] += 1; lu = splu(A.tocsc())   # pin one pressure\n    for _ in range(round(T/dt)):\n        u[:, 0], u[:, -1] = -u[:, 1], 2 - u[:, -2]; v[0], v[-1] = -v[1], -v[-2]\n        uc, vc = (u[1:, 1:-1] + u[:-1, 1:-1])/2, (v[1:-1, 1:] + v[1:-1, :-1])/2\n        un, vn = (u[:, 1:] + u[:, :-1])/2, (v[1:] + v[:-1])/2\n        lap = lambda q: (q[2:, 1:-1] + q[:-2, 1:-1] + q[1:-1, 2:] + q[1:-1, :-2] - 4*q[1:-1, 1:-1])/h**2\n        us, vs = u.copy(), v.copy(); uv = un*vn\n        us[1:-1, 1:-1] += dt*(lap(u)/Re - np.diff(uc**2, axis=0)/h - np.diff(uv[1:-1], axis=1)/h)\n        vs[1:-1, 1:-1] += dt*(lap(v)/Re - np.diff(vc**2, axis=1)/h - np.diff(uv[:, 1:-1], axis=0)/h)\n        div = np.diff(us[:, 1:-1], axis=0)/h + np.diff(vs[1:-1], axis=1)/h\n        p = lu.solve(-(div*h*h/dt).ravel()).reshape(N, N)\n        us[1:-1, 1:-1] -= dt*np.diff(p, axis=0)/h; vs[1:-1, 1:-1] -= dt*np.diff(p, axis=1)/h\n        u, v = us, vs\n    div = np.diff(u[:, 1:-1], axis=0)/h + np.diff(v[1:-1], axis=1)/h\n    return u[N//2, 1:-1], abs(div).max()\nuc, div = cavity()\nprint(f&quot;lowest u on the vertical centreline: {uc.min():.4f} (Ghia et al. 1982: -0.2109)&quot;)\nprint(f&quot;largest divergence: {div:.1e}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">lowest u on the vertical centreline: -0.2089 (Ghia et al. 1982: -0.2109)\nlargest divergence: 2.3e-14</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Pressure correction by hand",
+"q": "<p>Three cells in a row, in a duct of unit area with <span class=\"m\">\\rho=1</span>. The inflow velocity is fixed at 10. The two internal faces have <span class=\"m\">u^*=(8,\\,11)</span>, the outflow is fixed at 10, and <span class=\"m\">d=2</span> on both internal faces. Find <span class=\"m\">p&#x27;</span> and the corrected velocities.</p>\n",
+"a": "<p>Name the cells <span class=\"m\">A,B,C</span>, with internal faces 1 (<span class=\"m\">A|B</span>) and 2 (<span class=\"m\">B|C</span>). The corrected velocities are <span class=\"m\">u_1=8+2(p_A&#x27;-p_B&#x27;)</span> and <span class=\"m\">u_2=11+2(p_B&#x27;-p_C&#x27;)</span>.</p>\n<p><strong>Continuity in each cell</strong></p>\n<div class=\"eq\"><span class=\"m d\">A:\\ 10=u_1,\\qquad B:\\ u_1=u_2,\\qquad C:\\ u_2=10.</span></div>\n<p>From <span class=\"m\">A</span>: <span class=\"m\">2(p_A&#x27;-p_B&#x27;)=2</span>, so <span class=\"m\">p_A&#x27;-p_B&#x27;=1</span>. From <span class=\"m\">C</span>: <span class=\"m\">2(p_B&#x27;-p_C&#x27;)=-1</span>, so <span class=\"m\">p_B&#x27;-p_C&#x27;=-0.5</span>.</p>\n<p>Pressure is fixed only up to a constant. Set <span class=\"m\">p_C&#x27;=0</span>: <span class=\"m\">p_B&#x27;=-0.5</span> and <span class=\"m\">p_A&#x27;=0.5</span>.</p>\n<p>Corrected velocities: <span class=\"m\">u_1=8+2(1)=10</span> and <span class=\"m\">u_2=11+2(-0.5)=10</span>. Mass is conserved in every cell. The equation for cell <span class=\"m\">B</span> follows from the other two, which is why one pressure can be chosen freely.</p>\n"
+},
+{
+"t": "One projection step",
+"q": "<p>On a periodic grid of four cells with <span class=\"m\">h=1</span>, <span class=\"m\">\\Delta t/\\rho=1</span>, the predicted face velocities to the right of cells 1 to 4 are <span class=\"m\">u^*=(3,1,2,2)</span>. Project them.</p>\n",
+"a": "<p><strong>Divergence:</strong> <span class=\"m\">D_i=u_i^*-u_{i-1}^*</span>, with <span class=\"m\">u_0^*=u_4^*=2</span>: <span class=\"m\">D=(1,-2,1,0)</span>. It sums to zero, as it must on a periodic grid.</p>\n<p><strong>Pressure:</strong> <span class=\"m\">p_{i-1}-2p_i+p_{i+1}=D_i</span>. Let <span class=\"m\">g_i=p_{i+1}-p_i</span> be the face gradients. Then <span class=\"m\">g_i-g_{i-1}=D_i</span> and <span class=\"m\">\\sum g_i=0</span> by periodicity. With <span class=\"m\">g_4=a</span>: <span class=\"m\">g=(a+1,\\,a-1,\\,a,\\,a)</span>, and the sum <span class=\"m\">4a=0</span> gives <span class=\"m\">a=0</span>. So <span class=\"m\">g=(1,-1,0,0)</span>.</p>\n<p><strong>Correct:</strong> <span class=\"m\">u=u^*-g=(2,2,2,2)</span>. In 1D, divergence-free means uniform. The mean velocity, 2, is untouched: projection removes only the part of the field that is a gradient.</p>\n"
+},
+{
+"t": "Flow between plates as a code check",
+"q": "<p>Water (<span class=\"m\">\\mu=10^{-3}</span> Pa·s, <span class=\"m\">\\rho=1000</span>) flows between plates 2 mm apart with <span class=\"m\">dp/dx=-3</span> Pa/m. Find the peak and mean velocity and <span class=\"m\">Re</span>. What should a second-order code give on any grid?</p>\n",
+"a": "<p>Steady, fully developed flow reduces to <span class=\"m\">\\mu u&#x27;&#x27;=dp/dx</span>, so <span class=\"m\">u=\\dfrac{1}{2\\mu}\\Big(-\\dfrac{dp}{dx}\\Big)y(H-y)</span>.</p>\n<p><span class=\"m\">u_{max}=\\dfrac{GH^2}{8\\mu}=\\dfrac{3(4\\times10^{-6})}{8\\times10^{-3}}=1.5\\times10^{-3}</span> m/s, and <span class=\"m\">\\bar u=\\frac23u_{max}=1.0\\times10^{-3}</span> m/s.</p>\n<p><span class=\"m\">Re=\\dfrac{\\rho\\bar uH}\\mu=\\dfrac{1000\\times10^{-3}\\times0.002}{10^{-3}}=2</span>, comfortably laminar.</p>\n<p><strong>As a check:</strong> the profile is a parabola, for which the central second difference is exact. A finite difference code with nodes on the walls should reproduce it to rounding error on <em>any</em> grid. If yours does not, look first at the wall boundary condition.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "In incompressible flow, pressure is determined by",
+"o": [
+"an equation of state",
+"the requirement that the velocity be divergence-free",
+"the energy equation",
+"the initial condition"
+],
+"c": 1,
+"e": "It acts as a constraint force that keeps <span class=\"m\">\\nabla\\cdot\\mathbf u=0</span>."
+},
+{
+"q": "A checkerboard pressure field appears when",
+"o": [
+"the time step is too large",
+"velocity and pressure share nodes and gradients use a <span class=\"m\">2\\Delta x</span> stencil",
+"the Reynolds number is low",
+"a staggered grid is used"
+],
+"c": 1,
+"e": "The wide stencil skips the middle node, so alternate values decouple."
+},
+{
+"q": "In SIMPLE, pressure is under-relaxed because",
+"o": [
+"the Poisson matrix is singular",
+"dropping the neighbour corrections makes <span class=\"m\">p&#x27;</span> too large",
+"mass is not conserved",
+"it saves memory"
+],
+"c": 1,
+"e": "The full <span class=\"m\">p&#x27;</span> overshoots. SIMPLEC reduces the omission and needs little or no relaxation."
+},
+{
+"q": "In a projection method the most expensive stage is usually",
+"o": [
+"the predictor",
+"the pressure Poisson equation",
+"the velocity correction",
+"the boundary conditions"
+],
+"c": 1,
+"e": "It is an elliptic problem over the whole domain in every step."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "<span class=\"m\">u_e^*=1.2</span>, <span class=\"m\">d_e=0.5</span>, <span class=\"m\">p_P&#x27;=0.6</span>, <span class=\"m\">p_E&#x27;=0.2</span>. What is the corrected <span class=\"m\">u_e</span>?",
+"n": 1.4,
+"tol": 0.001,
+"show": "1.40",
+"e": "<span class=\"m\">1.2+0.5(0.6-0.2)=1.4</span>."
+},
+{
+"q": "A 2D cell with <span class=\"m\">\\Delta x=\\Delta y=0.1</span> has face velocities <span class=\"m\">u_e=2,\\ u_w=1.5,\\ v_n=0.3,\\ v_s=0.6</span>. What is its divergence?",
+"n": 2.0,
+"tol": 0.001,
+"show": "2.0",
+"e": "<span class=\"m\">(2-1.5)/0.1+(0.3-0.6)/0.1=5-3=2</span>."
+},
+{
+"q": "Air (<span class=\"m\">\\nu=1.5\\times10^{-5}</span> m²/s) at 3 m/s over a 0.1 m cylinder. What is <span class=\"m\">Re</span>?",
+"n": 20000.0,
+"tol": 0.005,
+"show": "20000",
+"e": "<span class=\"m\">3\\times0.1/1.5\\times10^{-5}=20\\,000</span>."
+},
+{
+"q": "<span class=\"m\">\\psi=0.02</span> one node (<span class=\"m\">h=0.1</span>) from a fixed wall where <span class=\"m\">\\psi=0</span>. What wall vorticity does Thom's formula give?",
+"n": -4.0,
+"tol": 0.001,
+"show": "-4.0",
+"e": "<span class=\"m\">\\omega_w=-2(0.02)/0.01=-4</span>."
+}
+]
+}
+]
+}

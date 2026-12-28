@@ -1,0 +1,128 @@
+id: montecarlo
+title: Monte Carlo and stochastic differential equations
+part: 7
+time: 55
+goals: Estimate integrals with error bars | Reduce the variance | Simulate stochastic differential equations | Solve diffusion by random walks
+books: kloeden press davis-rab heath strang-cse
+===text
+## Averages of random samples
+To compute $I=\int_\Omega f\,dV$, draw $N$ uniform points and average:
+$$\hat I=\frac{|\Omega|}N\sum_{i=1}^Nf(X_i),\qquad\text{standard error}=|\Omega|\frac{\sigma_f}{\sqrt N}.$$
+The central limit theorem says that $\hat I\pm1.96$ standard errors holds the truth about 95% of the time. One more digit costs 100 times the work. That is slow, but the rate **does not depend on dimension**, whereas a product rule with error $n^{-2}$ per axis has error $N^{-2/d}$. Monte Carlo wins above about four dimensions.
+
+{{lab:mc}}
+
+## Reducing the variance
+- **Importance sampling:** sample from a density $p$ shaped like $|f|$ and average $f/p$.
+- **Control variate:** subtract a function with a known integral that behaves like $f$.
+- **Antithetic pairs:** use $U$ and $1-U$ together. For monotone $f$ their errors partly cancel.
+- **Stratification:** place a set number of samples in each part of the domain.
+- **Quasi-Monte Carlo:** use evenly spread Sobol or Halton points. The error is near $N^{-1}$ for smooth $f$.
+
+## Sampling a complicated density
+Markov chain Monte Carlo needs $p$ only up to a constant. **Metropolis:** propose $x'=x+\text{noise}$ and accept it with probability $\min(1,p(x')/p(x))$; otherwise stay. Successive samples are correlated, so the effective number is smaller than the count.
+
+## Stochastic differential equations
+$$dX=a(X,t)\,dt+b(X,t)\,dW,$$
+where the Wiener increments $\Delta W\sim N(0,\Delta t)$ are independent. **Euler–Maruyama** is
+$$X_{n+1}=X_n+a\,\Delta t+b\,\sqrt{\Delta t}\,Z_n,\qquad Z_n\sim N(0,1).$$
+It has **strong** order $\frac12$ (error of each path) and **weak** order 1 (error of averages). **Milstein's** method adds $\frac12b\,b'(\Delta W^2-\Delta t)$ and reaches strong order 1.
+
+Noise needs its own calculus. **Itô's formula** has an extra term:
+$$dg(X)=\Big(g'a+\tfrac12g''b^2\Big)dt+g'b\,dW.$$
+
+## Random walks solve PDEs
+The density of particles with $dX=\sqrt{2D}\,dW$ obeys the diffusion equation $u_t=D\nabla^2u$. Likewise the solution of Laplace's equation at $\mathbf x$ is the average boundary value found by random walks from $\mathbf x$. So one point can be computed without solving anywhere else, in any geometry.
+
+```python
+import numpy as np
+rng = np.random.default_rng(7); N = 100_000
+f = lambda x: np.exp(x)                              # integral on (0,1) is e - 1
+U = rng.random(N); V = rng.random(N//2)
+est = {"plain": f(U), "antithetic": (f(V) + f(1 - V))/2, "control variate": f(U) - 1.690*(U - .5)}
+for k, s in est.items():
+    print(f"{k:16s}{s.mean():.6f} +- {s.std()/np.sqrt(len(s)):.6f}")
+# geometric Brownian motion dX = 0.05 X dt + 0.4 X dW : strong error of Euler-Maruyama
+M, n = 20_000, 256; dW = rng.normal(0, np.sqrt(1/n), (M, n)); exact = np.exp((.05 - .08) + .4*dW.sum(1))
+for k in (64, 16, 4):
+    X = np.ones(M); d = dW.reshape(M, n//k, k).sum(2)
+    for i in range(n//k): X *= 1 + .05*k/n + .4*d[:, i]
+    print(f"dt = 1/{n//k:<3d} mean path error {abs(X - exact).mean():.4f}   error of the mean {abs(X.mean() - exact.mean()):.4f}")
+```
+===py
+import math
+uu=[.1,.4,.7,.9];ff=[math.sqrt(1-u*u) for u in uu];fm=sum(ff)/4;fs=math.sqrt(sum((x-fm)**2 for x in ff)/3)
+Zs=[.5,-1.,.8,.2];Xs=[100.];Ms=[100.]
+for z in Zs:
+    x=Xs[-1];Xs.append(x+.1*x*.25+.2*x*.5*z);x=Ms[-1];Ms.append(x+.1*x*.25+.2*x*.5*z+.5*.04*x*(.25*z*z-.25))
+Xe=100*math.exp((.1-.02)*1+.2*.5*sum(Zs))
+===problem A quarter circle by hand
+Estimate $\int_0^1\sqrt{1-x^2}\,dx=\frac\pi4$ from the four samples $0.1,0.4,0.7,0.9$, with a 95% interval. How many samples give four correct decimals?
+---
+Values: $«', '.join(f'{v:.4f}' for v in ff)»$. The mean is $«fm::.4f»$, against $0.7854$.
+
+Sample standard deviation $s=«fs::.4f»$, so the standard error is $s/\sqrt4=«fs/2::.4f»$.
+
+With so few points, use Student's $t$ with 3 degrees of freedom, 3.18 in place of 1.96: $«fm::.3f»\pm«3.182*fs/2::.3f»$.
+
+**How many?** The true $\sigma^2=\int(1-x^2)dx-\left(\frac\pi4\right)^2=\frac23-0.61685=0.04982$, so $\sigma=0.2232$. For $1.96\,\sigma/\sqrt N\le5\times10^{-5}$,
+$$N\ge\left(\frac{1.96\times0.2232}{5\times10^{-5}}\right)^2=«(1.96*.2232/5e-5)**2/1e6::.0f»\text{ million}.$$
+Three-point Gauss does about as well as 10 000 samples here. In one dimension Monte Carlo is the wrong tool.
+===problem Euler–Maruyama on a share price
+Simulate $dX=0.1X\,dt+0.2X\,dW$ from $X_0=100$ to $t=1$ in four steps, with $Z=(0.5,-1.0,0.8,0.2)$. Compare Euler–Maruyama, Milstein and the exact solution for the same noise.
+---
+$\Delta t=0.25$ and $\sqrt{\Delta t}=0.5$. The Euler–Maruyama factor is $1+0.025+0.1Z_n$. Milstein adds $\frac12(0.2)^2(\Delta W^2-\Delta t)=0.005(Z_n^2-1)$.
+
+«tab(['$n$','$Z_n$','Euler–Maruyama','Milstein'],[(0,'',Xs[0],Ms[0])]+[(i+1,format(Zs[i],'.1f'),Xs[i+1],Ms[i+1]) for i in range(4)],['d','','.4f','.4f'])»
+
+**Exact:** $X=100\exp\big[(0.1-0.02)(1)+0.2(0.5)(0.5)\big]=«Xe::.4f»$, where $\sum Z_n=0.5$ and the $-0.02=-\frac12(0.2)^2$ comes from Itô's formula.
+
+Errors: «abs(Xs[-1]-Xe)::.3f» for Euler–Maruyama and «abs(Ms[-1]-Xe)::.3f» for Milstein.
+===problem Laplace's equation by random walk
+A 1D rod has $u(0)=0$, $u(5)=100$. A walker starts at node 2 and steps left or right with equal chance until it reaches an end. Find the expected result, its standard deviation, and the walks needed for a standard error of 1.
+---
+Let $p_i$ be the chance of reaching node 5 first from node $i$. Then $p_i=\frac12(p_{i-1}+p_{i+1})$ with $p_0=0$, $p_5=1$. This *is* the finite difference form of $u''=0$, and $p_i=i/5$.
+
+So $u_2=100\times\frac25=40$, the exact answer.
+
+Each walk returns 0 or 100: $\sigma=100\sqrt{0.4\times0.6}=«100*math.sqrt(.24)::.1f»$.
+
+For a standard error of 1: $N=«100*math.sqrt(.24)::.1f»^2=2400$ walks. The average walk takes $i(5-i)=6$ steps, so the total is about 14 400 steps for one value. That is poor in 1D, but the cost hardly changes in 10 dimensions, where no grid could be stored.
+===quiz Concepts
+Q To halve a Monte Carlo error you need
+- 2 times the samples
++ 4 times the samples
+- 8 times the samples
+- 16 times the samples
+E The error scales as $N^{-1/2}$.
+Q Monte Carlo beats product quadrature in high dimension because
+- random numbers are cheap
++ its rate does not depend on the dimension
+- it is exact for polynomials
+- it uses less precision
+E A grid's error $N^{-2/d}$ gets worse as $d$ grows.
+Q Euler–Maruyama has strong order
++ 1/2
+- 1
+- 3/2
+- 2
+E The increments scale as $\sqrt{\Delta t}$. Milstein recovers order 1.
+Q In importance sampling, the best density is
+- uniform
+- concentrated where $f$ is small
++ proportional to $|f|$
+- Gaussian
+E Then $f/p$ is nearly constant and has almost no variance.
+===quiz Calculations
+Q $s=4$ from 1600 samples. What is the half-width of the 95% interval?
+= .196 ; .005 ; .3f
+E $1.96\cdot4/40=0.196$.
+Q Particles diffuse with $D=0.5$ mm²/s. What is the rms displacement in $x$ after 9 s, in mm?
+= 3 ; .001 ; .1f
+E $\sqrt{2Dt}=\sqrt9$.
+Q One Euler–Maruyama step for $dX=-2X\,dt+0.5\,dW$ from $X=1$, $\Delta t=0.04$, $Z=1.5$?
+= 1.07 ; .001 ; .3f
+E $1-0.08+0.5(0.2)(1.5)=1.07$.
+Q Metropolis with $p(x)\propto e^{-x^2/2}$, moving from $x=1$ to $x'=2$. What is the acceptance probability?
+= math.exp(-1.5) ; .005 ; .4f
+E $e^{-(4-1)/2}=0.2231$.

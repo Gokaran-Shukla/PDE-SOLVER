@@ -1,0 +1,145 @@
+{
+"id": "fem-advanced",
+"title": "Time, nonlinearity, mixed problems and adaptivity",
+"part": 6,
+"time": 60,
+"goals": [
+"March finite element systems in time",
+"Solve nonlinear problems with Newton's method",
+"Choose stable pairs for constrained problems",
+"Refine a mesh where the error is"
+],
+"books": [
+"donea",
+"brenner",
+"braess",
+"johnson",
+"larson",
+"quarteroni-pde",
+"hughes",
+"elman"
+],
+"text": [
+{
+"t": "Marching in time",
+"h": "<p>For <span class=\"m\">u_t-\\nabla\\cdot(k\\nabla u)=f</span>, discretise space first. This <strong>method of lines</strong> gives</p>\n<div class=\"eq\"><span class=\"m d\">M\\dot U+KU=F\\quad\\Longrightarrow\\quad\\big(M+\\theta\\Delta t\\,K\\big)U^{n+1}=\\big(M-(1-\\theta)\\Delta t\\,K\\big)U^n+\\Delta t\\,F.</span></div>\n<p>Even explicit stepping needs a solve with <span class=\"m\">M</span>. <strong>Mass lumping</strong>, which puts each row sum on the diagonal, removes it.</p>\n<p><strong>Dynamics.</strong> For <span class=\"m\">M\\ddot d+C\\dot d+Kd=F</span>, the <strong>Newmark</strong> family with <span class=\"m\">\\beta=\\frac14,\\gamma=\\frac12</span> is unconditionally stable and keeps energy. With <span class=\"m\">\\beta=0</span> and lumped mass it becomes the central difference method, stable for <span class=\"m\">\\Delta t\\le2/\\omega_{max}\\approx h/c</span>. Crash simulation uses that; slow structural dynamics uses the implicit form.</p>\n"
+},
+{
+"t": "Nonlinear problems",
+"h": "<p>If <span class=\"m\">k</span> depends on <span class=\"m\">u</span>, or a solid deforms a lot, the equations become <span class=\"m\">R(U)=F_{int}(U)-F_{ext}=0</span>. Newton's method solves <span class=\"m\">K_T\\,\\Delta U=-R</span>, with the <strong>tangent stiffness</strong> <span class=\"m\">K_T=\\partial R/\\partial U</span>. Apply the load in increments. Beyond a limit point, where the structure snaps through, load control fails and an <strong>arc-length</strong> method is needed.</p>\n"
+},
+{
+"t": "Convection-dominated problems",
+"h": "<p>Plain Galerkin behaves like central differencing and oscillates when the element Peclet number <span class=\"m\">Pe=\\frac{ah}{2k}</span> exceeds 1. <strong>SUPG</strong> adds diffusion only along the flow, weighted by the residual so that it stays consistent:</p>\n<div class=\"eq\"><span class=\"m d\">\\sum_e\\int_e\\tau\\,(\\mathbf a\\cdot\\nabla v)\\,\\big(\\mathbf a\\cdot\\nabla u-\\nabla\\cdot(k\\nabla u)-f\\big)\\,dA,\\qquad\\tau=\\frac h{2|a|}\\Big(\\coth Pe-\\frac1{Pe}\\Big).</span></div>\n<div class=\"lab\" data-lab=\"supg\"></div>\n"
+},
+{
+"t": "Mixed problems and the inf–sup condition",
+"h": "<p>Stokes flow couples velocity and pressure:</p>\n<div class=\"eq\"><span class=\"m d\">\\begin{pmatrix}A&amp;B^T\\\\B&amp;0\\end{pmatrix}\\begin{pmatrix}U\\\\P\\end{pmatrix}=\\begin{pmatrix}F\\\\0\\end{pmatrix}.</span></div>\n<p>The two spaces cannot be chosen freely. They must satisfy the <strong>inf–sup (LBB) condition</strong></p>\n<div class=\"eq\"><span class=\"m d\">\\inf_{q\\in Q_h}\\sup_{v\\in V_h}\\frac{\\int q\\,\\nabla\\cdot v}{\\|v\\|_1\\|q\\|_0}\\ge\\beta&gt;0</span></div>\n<p>with <span class=\"m\">\\beta</span> independent of <span class=\"m\">h</span>. Equal-order linear elements fail it and give checkerboard pressure, just as in Chapter 22. <strong>Taylor–Hood</strong> (quadratic velocity, linear pressure) and the <strong>MINI</strong> element pass. Stabilised equal-order methods avoid the condition by adding a pressure term.</p>\n"
+},
+{
+"t": "Knowing the error and fixing it",
+"h": "<p>An <strong>a posteriori</strong> estimate uses only the computed solution. The residual estimator on element <span class=\"m\">T</span> is</p>\n<div class=\"eq\"><span class=\"m d\">\\eta_T^2=h_T^2\\|f+\\nabla\\cdot(k\\nabla u_h)\\|_T^2+\\tfrac12\\sum_{e\\subset\\partial T}h_e\\|[k\\,\\partial_nu_h]\\|_e^2.</span></div>\n<p>The first term is the unmet equation inside; the second is the jump in flux across edges. The cheaper <strong>Zienkiewicz–Zhu</strong> estimator compares the raw gradient with a smoothed one.</p>\n<p>The adaptive loop is <strong>solve, estimate, mark, refine</strong>. Marking the elements that hold, say, half the total error brings back the best possible rate even at a corner singularity. The choices are <span class=\"m\">h</span>-refinement (smaller elements), <span class=\"m\">p</span>-refinement (higher degree) or both, which can converge exponentially.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\ndef solve(x):                                  # -u&#x27;&#x27; = f, exact u = x^(2/3) - x\n    h = np.diff(x); n = len(x); u = x**(2/3) - x; U = np.zeros(n)\n    K = np.diag(np.r_[1/h, 0] + np.r_[0, 1/h]) - np.diag(1/h, 1) - np.diag(1/h, -1)\n    P = np.r_[0, np.diff(u)/h]                 # exact element fluxes give exact loads\n    F = np.r_[np.diff(P)[1:]*-1]; U[1:-1] = np.linalg.solve(K[1:-1, 1:-1], F[:n-2]); return U\ndef energy_error(x):                           # integral of (u&#x27; - slope of interpolant)^2\n    a, b = x[:-1], x[1:]; s = np.diff(x**(2/3))/np.diff(x)\n    return np.sqrt(4/3*(b**(1/3) - a**(1/3)) - s*s*(b - a))   # per element\nprint(&quot;elements  uniform   adaptive&quot;)\nx = np.linspace(0, 1, 5)\nfor target in (8, 16, 32, 64):\n    while len(x) - 1 &lt; target:\n        e = energy_error(x); m = np.argsort(-e)[:max(1, min(len(e)//3, target + 1 - len(x)))]\n        x = np.sort(np.r_[x, (x[m] + x[m+1])/2])\n    U = solve(x); assert abs(U - (x**(2/3) - x)).max() &lt; 1e-9\n    print(f&quot;{target:6d}   {np.sqrt((energy_error(np.linspace(0, 1, target + 1))**2).sum()):.4f}    {np.sqrt((energy_error(x)**2).sum()):.4f}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">elements  uniform   adaptive\n     8   0.4096    0.3278\n    16   0.3649    0.2324\n    32   0.3251    0.1642\n    64   0.2897    0.1158</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "One time step with finite elements",
+"q": "<p>Solve <span class=\"m\">u_t=u_{xx}</span> on <span class=\"m\">(0,1)</span> with <span class=\"m\">u=0</span> at both ends and <span class=\"m\">u(x,0)=\\sin\\pi x</span>. Use two linear elements, and one step of <span class=\"m\">\\Delta t=0.05</span> with backward Euler, for consistent and lumped mass.</p>\n",
+"a": "<p>The one free node has <span class=\"m\">K=\\frac1h+\\frac1h=4</span> and consistent mass <span class=\"m\">M=\\frac{2h}6\\cdot2=\\frac13</span>. The lumped mass is <span class=\"m\">h=\\frac12</span>.</p>\n<p><strong>Consistent:</strong> <span class=\"m\">U^1=\\dfrac{M}{M+\\Delta tK}=\\dfrac{0.33333}{0.33333+0.2}=0.62500</span>.</p>\n<p><strong>Lumped:</strong> <span class=\"m\">U^1=\\dfrac{0.5}{0.5+0.2}=0.71429</span>.</p>\n<p><strong>Exact:</strong> <span class=\"m\">e^{-\\pi^2(0.05)}=0.61050</span>.</p>\n<p>The decay rates are <span class=\"m\">K/M=12</span> and <span class=\"m\">8</span>, on either side of <span class=\"m\">\\pi^2=9.87</span>. Consistent mass overestimates the rate and lumped mass underestimates it. Averaging the two is a well-known trick.</p>\n"
+},
+{
+"t": "Newton's method on a nonlinear bar",
+"q": "<p>A bar with <span class=\"m\">k(u)=1+u</span> on <span class=\"m\">(0,1)</span> has <span class=\"m\">u(0)=0</span> and an end flux <span class=\"m\">k\\,u&#x27;(1)=1.5</span>. Use one linear element and find <span class=\"m\">u(1)</span>.</p>\n",
+"a": "<p>With <span class=\"m\">u_h=Ux</span>, the weak form with <span class=\"m\">v=x</span> reads</p>\n<div class=\"eq\"><span class=\"m d\">\\int_0^1(1+Ux)U\\,dx=1.5\\quad\\Longrightarrow\\quad U+\\tfrac12U^2=1.5.</span></div>\n<p>Residual <span class=\"m\">R(U)=U+\\frac12U^2-1.5</span> and tangent <span class=\"m\">K_T=1+U</span>. Start at <span class=\"m\">U=0</span>:</p>\n<p><span class=\"m\">U_1=0+1.5/1=1.5</span></p>\n<p><span class=\"m\">U_2=1.5-\\dfrac{1.5+1.125-1.5}{2.5}=1.05</span></p>\n<p><span class=\"m\">U_3=1.05-\\dfrac{1.05+0.55125-1.5}{2.05}=1.00061</span></p>\n<p><span class=\"m\">U_4=1.0000</span> to four places. The tangent is not the same as <span class=\"m\">\\int k(u_h)=1+\\frac U2</span>. Using that instead gives Picard iteration, which converges only linearly.</p>\n<p><strong>Check:</strong> integrating the equation exactly, <span class=\"m\">u+\\frac12u^2=1.5x</span>, so <span class=\"m\">u(1)=1</span>. The element is exact at the node.</p>\n"
+},
+{
+"t": "Upwinding just enough",
+"q": "<p>For <span class=\"m\">au&#x27;-ku&#x27;&#x27;=0</span> with <span class=\"m\">a=1</span>, <span class=\"m\">k=0.01</span> and <span class=\"m\">h=0.1</span>, find the element Peclet number, the SUPG parameter <span class=\"m\">\\tau</span> and the added diffusion. Compare with full upwinding.</p>\n",
+"a": "<p><span class=\"m\">Pe=\\dfrac{ah}{2k}=\\dfrac{0.1}{0.02}=5&gt;1</span>, so plain Galerkin will oscillate.</p>\n<p><span class=\"m\">\\coth5=1.000091</span>, so <span class=\"m\">\\coth Pe-\\dfrac1{Pe}=0.800091</span>.</p>\n<p><span class=\"m\">\\tau=\\dfrac{0.1}2\\times0.800091=0.04000</span>.</p>\n<p>Added diffusion: <span class=\"m\">\\tau a^2=0.04000</span>, about 4.0 times the physical value. Full upwinding would add <span class=\"m\">\\frac{ah}2=0.05</span>. The SUPG amount makes the nodal values exact for this 1D problem, and it fades to zero as the mesh is refined.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Mass lumping is used mainly to",
+"o": [
+"improve accuracy in statics",
+"avoid solving a linear system in explicit time stepping",
+"remove rigid body modes",
+"satisfy the inf–sup condition"
+],
+"c": 1,
+"e": "A diagonal <span class=\"m\">M</span> is trivial to invert."
+},
+{
+"q": "Equal-order linear elements for velocity and pressure in Stokes flow, without stabilisation, give",
+"o": [
+"exact pressure",
+"spurious pressure oscillations",
+"zero velocity",
+"a symmetric positive definite matrix"
+],
+"c": 1,
+"e": "They violate the inf–sup condition."
+},
+{
+"q": "Newton's method for a nonlinear structure stalls at a limit point because",
+"o": [
+"the mesh is distorted",
+"the tangent stiffness becomes singular under load control",
+"the load is zero",
+"the residual is zero"
+],
+"c": 1,
+"e": "An arc-length method follows the path past it."
+},
+{
+"q": "The edge-jump term in a residual estimator measures",
+"o": [
+"the error in the geometry",
+"the discontinuity of the flux between elements",
+"rounding error",
+"the time step"
+],
+"c": 1,
+"e": "The exact flux is continuous, so jumps reveal error."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "Two elements of <span class=\"m\">h=0.5</span> share a node. What is that node's lumped mass per unit density?",
+"n": 0.5,
+"tol": 0.001,
+"show": "0.50",
+"e": "Half of each neighbour: <span class=\"m\">0.25+0.25</span>."
+},
+{
+"q": "Explicit dynamics in steel (<span class=\"m\">c=5000</span> m/s) with 5 mm elements. What is the critical step in microseconds, from <span class=\"m\">h/c</span>?",
+"n": 1.0,
+"tol": 0.001,
+"show": "1.00",
+"e": "<span class=\"m\">0.005/5000=10^{-6}</span> s."
+},
+{
+"q": "<span class=\"m\">a=2,\\ h=0.05,\\ k=0.1</span>. What is the element Peclet number <span class=\"m\">ah/2k</span>?",
+"n": 0.5,
+"tol": 0.001,
+"show": "0.50",
+"e": "<span class=\"m\">0.1/0.2=0.5</span>, so plain Galerkin is safe."
+},
+{
+"q": "One Newton step for <span class=\"m\">R(U)=U^3+U-10</span> from <span class=\"m\">U=2</span>. What is the result?",
+"n": 2.0,
+"tol": 0.001,
+"show": "2.0",
+"e": "<span class=\"m\">R(2)=8+2-10=0</span>, so <span class=\"m\">U=2</span> is already the solution."
+}
+]
+}
+]
+}

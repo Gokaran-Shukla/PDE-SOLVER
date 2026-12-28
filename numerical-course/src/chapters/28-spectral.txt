@@ -1,0 +1,117 @@
+id: spectral
+title: Spectral methods
+part: 7
+time: 50
+goals: Differentiate with the FFT | Build a Chebyshev differentiation matrix | Recognise spectral accuracy and its limits | Remove aliasing errors
+books: trefethen-spec canuto boyd-spec trefethen-atap iserles
+===text
+## Global functions instead of local ones
+Finite differences and elements approximate a function by low-degree pieces, and the error falls like $h^p$. A **spectral method** uses one expansion over the whole domain:
+$$u_N(x)=\sum_{k=0}^N\hat u_k\phi_k(x).$$
+For smooth solutions the coefficients, and the error, fall faster than any power of $N$. For analytic ones they fall geometrically, like $\rho^{-N}$. This is **spectral accuracy**: each doubling of $N$ squares the error, where a second-order method only divides it by 4.
+
+## Periodic problems: Fourier
+Differentiation is multiplication by $ik$. To differentiate grid data: transform, multiply, transform back. For even $N$, set the Nyquist term to zero for odd derivatives.
+
+A PDE such as $u_t=\nu u_{xx}$ separates into independent equations $\dot{\hat u}_k=-\nu k^2\hat u_k$, which can be solved exactly. Poisson's equation $-\nabla^2u=f$ becomes $\hat u_{\mathbf k}=\hat f_{\mathbf k}/|\mathbf k|^2$.
+
+## Nonperiodic problems: Chebyshev
+Use the points $x_j=\cos\frac{j\pi}N$, $j=0,\dots,N$, which crowd near the ends and avoid Runge's phenomenon. Differentiating the interpolant gives a dense matrix $D$ with
+$$D_{ij}=\frac{c_i}{c_j}\frac{(-1)^{i+j}}{x_i-x_j}\ (i\ne j),\qquad D_{ii}=-\sum_{j\ne i}D_{ij},\qquad c_0=c_N=2,\ \text{others }1.$$
+To solve $u''=f$, form $D^2$, replace or remove the boundary rows, and solve.
+
+{{lab:spectral}}
+
+## Three ways to impose the equation
+**Galerkin**: residual orthogonal to every basis function. **Tau**: the same, with a few equations given up for boundary conditions. **Collocation** (pseudospectral): residual zero at the grid points. Collocation is the simplest for nonlinear or variable-coefficient problems.
+
+## Aliasing
+Multiplying two fields on the grid creates wavenumbers up to $N$, which the grid folds back onto lower ones. In a nonlinear simulation this can cause blow-up. The **2/3 rule** sets the top third of the wavenumbers to zero before each product, which removes quadratic aliasing entirely.
+
+## Limits
+A single jump destroys spectral accuracy. Explicit time steps are short: $\Delta t=O(N^{-2})$ for Chebyshev advection and $O(N^{-4})$ for diffusion. Complex shapes need the domain cut into blocks. The **spectral element method** does that, with high-degree polynomials in each element, and combines geometry with accuracy.
+
+```python
+import numpy as np
+from scipy.linalg import toeplitz
+def cheb(N):
+    x = np.cos(np.pi*np.arange(N + 1)/N); c = np.r_[2, np.ones(N - 1), 2]*(-1.)**np.arange(N + 1)
+    X = np.tile(x, (N + 1, 1)).T; D = np.outer(c, 1/c)/(X - X.T + np.eye(N + 1))
+    return D - np.diag(D.sum(1)), x
+print("  N   Chebyshev error   2nd-order FD error     (u'' = exp(4x), u(-1)=u(1)=0)")
+exact = lambda x: (np.exp(4*x) - x*np.sinh(4) - np.cosh(4))/16
+for N in (6, 10, 14, 18, 22):
+    D, x = cheb(N); D2 = (D @ D)[1:-1, 1:-1]
+    e1 = abs(np.linalg.solve(D2, np.exp(4*x[1:-1])) - exact(x[1:-1])).max()
+    y = np.linspace(-1, 1, N + 1); h = 2/N; T = toeplitz(np.r_[-2, 1, np.zeros(N - 3)])/h**2
+    e2 = abs(np.linalg.solve(T, np.exp(4*y[1:-1])) - exact(y[1:-1])).max()
+    print(f"{N:3d}   {e1:12.2e}   {e2:14.2e}")
+```
+===py
+import math
+D2c,xc=cheb(2)
+u4=np.array([0,1.,0,-1.])
+===problem Differentiating four samples with the DFT
+On $x_j=2\pi j/4$, the data are $u=(0,1,0,-1)$. Find the spectral derivative and compare it with central differences.
+---
+**Transform.** $\hat u_k=\sum u_je^{-ik\pi j/2}$: $\hat u_0=0$, $\hat u_1=-2i$, $\hat u_2=0$, $\hat u_3=2i$, where $k=3$ stands for $k=-1$.
+
+**Multiply by $ik$.** $\hat w_1=i(-2i)=2$ and $\hat w_{-1}=(-i)(2i)=2$.
+
+**Transform back.** $w_j=\frac14(2e^{i\pi j/2}+2e^{-i\pi j/2})=\cos\frac{\pi j}2$, so $w=(1,0,-1,0)$.
+
+The data are samples of $\sin x$, and the answer is exactly $\cos x$. The central difference gives $\dfrac{1-(-1)}{2\cdot\pi/2}=«2/math.pi::.4f»$ at $x=0$, an error of 36% on the same grid.
+===problem The three-point Chebyshev matrix
+Build $D$ for $N=2$ and use it to solve $u''=2$, $u(\pm1)=0$.
+---
+Points: $x=(1,0,-1)$, with $c=(2,1,2)$.
+$$D_{01}=\frac21\cdot\frac{-1}{1-0}=-2,\quad D_{02}=\frac22\cdot\frac{1}{2}=\tfrac12,\quad D_{10}=\frac12\cdot\frac{-1}{0-1}=\tfrac12,\quad D_{12}=\frac12\cdot\frac{-1}{0+1}=-\tfrac12.$$
+The diagonal makes each row add to zero:
+$$D=\begin{pmatrix}\frac32&-2&\frac12\\\frac12&0&-\frac12\\-\frac12&2&-\frac32\end{pmatrix},\qquad D^2=\begin{pmatrix}1&-2&1\\1&-2&1\\1&-2&1\end{pmatrix}.$$
+With $u_0=u_2=0$, the middle row reads $-2u_1=2$, so $u_1=-1$. The exact solution $x^2-1$ gives $-1$ at $x=0$. Any quadratic is handled exactly.
+===problem How many points?
+A solution is analytic, with error $\approx\rho^{-N}$ and $\rho=1.8$ for Chebyshev. A second-order method has error $\approx3N^{-2}$. How many points does each need for $10^{-8}$?
+---
+**Chebyshev:** $N=\dfrac{8\ln10}{\ln1.8}=«8*math.log(10)/math.log(1.8)::.1f»$, so 32 points.
+
+**Second order:** $N=\sqrt{3\times10^8}=«math.sqrt(3e8)::.0f»$ points.
+
+In three dimensions that is $32^3\approx3\times10^4$ against $5\times10^{12}$. For smooth problems in simple domains, nothing else comes close. That is why direct simulations of turbulence in periodic boxes use spectral codes.
+===quiz Concepts
+Q For an analytic periodic function, doubling $N$ in a Fourier method roughly
+- halves the error
+- quarters the error
++ squares the error
+- leaves it unchanged
+E $\rho^{-2N}=(\rho^{-N})^2$.
+Q The 2/3 rule removes
+- rounding error
++ aliasing from quadratic products
+- the Gibbs phenomenon
+- time-step limits
+E With the top third empty, products alias only into modes that are discarded.
+Q Chebyshev points are clustered at the ends in order to
+- save memory
++ keep high-degree interpolation stable
+- satisfy boundary conditions
+- make $D$ sparse
+E Equal spacing would bring back Runge's phenomenon.
+Q Spectral methods lose their advantage most clearly when
+- the domain is a box
+- the equation is linear
++ the solution contains a shock
+- the problem is periodic
+E Coefficients then decay only like $1/k$.
+===quiz Calculations
+Q In 1D Fourier, $-u''=f$ with $f=12\cos2x+9\sin3x$. What is the coefficient of $\cos2x$ in $u$?
+= 3 ; .001 ; .1f
+E Divide by $k^2=4$.
+Q With $N=96$ points a direction, what is the largest wavenumber kept by the 2/3 rule?
+= 32 ; .04 ; .0f
+E $\frac23\cdot\frac N2=32$.
+Q What is $x_1$ of the Chebyshev points for $N=6$?
+= math.cos(math.pi/6) ; .001 ; .4f
+E $\cos(\pi/6)=0.8660$.
+Q Mode $k=5$ of $u_t=0.1u_{xx}$ starts at amplitude 1. What is it at $t=0.4$?
+= math.exp(-1) ; .005 ; .4f
+E $e^{-0.1\cdot25\cdot0.4}=e^{-1}$.

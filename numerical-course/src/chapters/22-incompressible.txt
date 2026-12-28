@@ -1,0 +1,139 @@
+id: incompressible
+title: Incompressible flow and pressure coupling
+part: 5
+time: 65
+goals: Explain the role of pressure in incompressible flow | Carry out a projection step | Follow the SIMPLE algorithm | Avoid checkerboard pressure
+books: patankar versteeg ferziger moukalled anderson donea elman
+===text
+## The equations and their difficulty
+$$\rho\Big(\frac{\partial\mathbf u}{\partial t}+\mathbf u\cdot\nabla\mathbf u\Big)=-\nabla p+\mu\nabla^2\mathbf u+\mathbf f,\qquad\nabla\cdot\mathbf u=0.$$
+There is an equation for each velocity component, but none for pressure. Continuity contains no pressure at all. It is a constraint, and the pressure takes whatever value makes the velocity satisfy it. Mathematically, $p$ is a Lagrange multiplier (Chapter 12). Physically, sound travels infinitely fast, so every point adjusts at once, and an elliptic equation for pressure is unavoidable.
+
+The one parameter is the **Reynolds number** $Re=\rho UL/\mu$.
+
+## Where to store the variables
+Put $u$, $v$ and $p$ all at cell centres and use central differences, and the pressure gradient at $P$ becomes $\frac{p_E-p_W}{2\Delta x}$. A **checkerboard** field $100,0,100,0$ then looks uniform, and the solver cannot see it. There are two cures:
+- **Staggered grid** (Harlow and Welch): store $u$ on vertical faces, $v$ on horizontal faces and $p$ at centres. Each velocity sits between the two pressures that drive it.
+- **Rhie–Chow interpolation** on a collocated grid: add to the face velocity a term proportional to the difference between the compact and the wide pressure gradient. Commercial codes do this because it works on any mesh.
+
+## Projection methods for unsteady flow
+Chorin's splitting takes a step in three stages:
+1. **Predict**, ignoring pressure: $\mathbf u^*=\mathbf u^n+\Delta t\big(-\mathbf u\cdot\nabla\mathbf u+\nu\nabla^2\mathbf u\big)$.
+2. **Solve for pressure:** $\nabla^2p=\dfrac\rho{\Delta t}\nabla\cdot\mathbf u^*$.
+3. **Correct:** $\mathbf u^{n+1}=\mathbf u^*-\dfrac{\Delta t}\rho\nabla p$.
+
+Taking the divergence of step 3 shows that $\nabla\cdot\mathbf u^{n+1}=0$. The correction projects $\mathbf u^*$ onto the divergence-free fields. The Poisson solve takes most of the time.
+
+## SIMPLE for steady flow
+1. Guess $p^*$. Solve the momentum equations for $u^*,v^*$.
+2. Write $p=p^*+p'$ and $u=u^*+u'$. Dropping neighbour corrections gives $u_e'=d_e(p_P'-p_E')$ with $d_e=A_e/a_e$.
+3. Put this into continuity to get the **pressure correction equation** $a_Pp_P'=\sum a_{nb}p_{nb}'+b$, where $b$ is the mass imbalance of $u^*$.
+4. Correct, with under-relaxation: $p=p^*+\alpha_pp'$ and $u=u^*+u'$.
+5. Repeat until $b$ is negligible.
+
+Typical factors are $\alpha_u\approx0.7$ and $\alpha_p\approx0.3$, near $\alpha_p=1-\alpha_u$. **SIMPLEC** keeps part of the dropped terms and allows $\alpha_p=1$. **PISO** adds a second correction and suits unsteady flow. **Coupled** solvers handle $u$, $v$, $p$ together in one matrix: more memory, far fewer iterations.
+
+## A two-dimensional shortcut
+In 2D the **streamfunction** ($u=\psi_y$, $v=-\psi_x$) satisfies continuity by itself, and the vorticity $\omega=v_x-u_y$ obeys a transport equation with no pressure in it:
+$$\nabla^2\psi=-\omega,\qquad\omega_t+u\omega_x+v\omega_y=\nu\nabla^2\omega.$$
+At a wall, Thom's formula gives $\omega_w=-\dfrac{2(\psi_1+U_wh)}{h^2}$ for a lid moving at $U_w$. The lab below solves these equations for the lid-driven cavity, the standard test of a new flow code.
+
+{{lab:cavity}}
+
+```python
+import numpy as np
+from scipy.sparse import diags, kronsum
+from scipy.sparse.linalg import splu
+def cavity(N=32, Re=100, T=20):                     # staggered grid, projection method
+    h = 1/N; dt = min(.2*Re*h*h, .4*h)
+    u, v = np.zeros((N + 1, N + 2)), np.zeros((N + 2, N + 1))     # with ghost rows
+    d = np.full(N, 2.); d[0] = d[-1] = 1; K = diags([-np.ones(N-1), d, -np.ones(N-1)], [-1, 0, 1])
+    A = kronsum(K, K, "lil"); A[0, 0] += 1; lu = splu(A.tocsc())   # pin one pressure
+    for _ in range(round(T/dt)):
+        u[:, 0], u[:, -1] = -u[:, 1], 2 - u[:, -2]; v[0], v[-1] = -v[1], -v[-2]
+        uc, vc = (u[1:, 1:-1] + u[:-1, 1:-1])/2, (v[1:-1, 1:] + v[1:-1, :-1])/2
+        un, vn = (u[:, 1:] + u[:, :-1])/2, (v[1:] + v[:-1])/2
+        lap = lambda q: (q[2:, 1:-1] + q[:-2, 1:-1] + q[1:-1, 2:] + q[1:-1, :-2] - 4*q[1:-1, 1:-1])/h**2
+        us, vs = u.copy(), v.copy(); uv = un*vn
+        us[1:-1, 1:-1] += dt*(lap(u)/Re - np.diff(uc**2, axis=0)/h - np.diff(uv[1:-1], axis=1)/h)
+        vs[1:-1, 1:-1] += dt*(lap(v)/Re - np.diff(vc**2, axis=1)/h - np.diff(uv[:, 1:-1], axis=0)/h)
+        div = np.diff(us[:, 1:-1], axis=0)/h + np.diff(vs[1:-1], axis=1)/h
+        p = lu.solve(-(div*h*h/dt).ravel()).reshape(N, N)
+        us[1:-1, 1:-1] -= dt*np.diff(p, axis=0)/h; vs[1:-1, 1:-1] -= dt*np.diff(p, axis=1)/h
+        u, v = us, vs
+    div = np.diff(u[:, 1:-1], axis=0)/h + np.diff(v[1:-1], axis=1)/h
+    return u[N//2, 1:-1], abs(div).max()
+uc, div = cavity()
+print(f"lowest u on the vertical centreline: {uc.min():.4f} (Ghia et al. 1982: -0.2109)")
+print(f"largest divergence: {div:.1e}")
+```
+===py
+import math
+===problem Pressure correction by hand
+Three cells in a row, in a duct of unit area with $\rho=1$. The inflow velocity is fixed at 10. The two internal faces have $u^*=(8,\,11)$, the outflow is fixed at 10, and $d=2$ on both internal faces. Find $p'$ and the corrected velocities.
+---
+Name the cells $A,B,C$, with internal faces 1 ($A|B$) and 2 ($B|C$). The corrected velocities are $u_1=8+2(p_A'-p_B')$ and $u_2=11+2(p_B'-p_C')$.
+
+**Continuity in each cell**
+$$A:\ 10=u_1,\qquad B:\ u_1=u_2,\qquad C:\ u_2=10.$$
+From $A$: $2(p_A'-p_B')=2$, so $p_A'-p_B'=1$. From $C$: $2(p_B'-p_C')=-1$, so $p_B'-p_C'=-0.5$.
+
+Pressure is fixed only up to a constant. Set $p_C'=0$: $p_B'=-0.5$ and $p_A'=0.5$.
+
+Corrected velocities: $u_1=8+2(1)=10$ and $u_2=11+2(-0.5)=10$. Mass is conserved in every cell. The equation for cell $B$ follows from the other two, which is why one pressure can be chosen freely.
+===problem One projection step
+On a periodic grid of four cells with $h=1$, $\Delta t/\rho=1$, the predicted face velocities to the right of cells 1 to 4 are $u^*=(3,1,2,2)$. Project them.
+---
+**Divergence:** $D_i=u_i^*-u_{i-1}^*$, with $u_0^*=u_4^*=2$: $D=(1,-2,1,0)$. It sums to zero, as it must on a periodic grid.
+
+**Pressure:** $p_{i-1}-2p_i+p_{i+1}=D_i$. Let $g_i=p_{i+1}-p_i$ be the face gradients. Then $g_i-g_{i-1}=D_i$ and $\sum g_i=0$ by periodicity. With $g_4=a$: $g=(a+1,\,a-1,\,a,\,a)$, and the sum $4a=0$ gives $a=0$. So $g=(1,-1,0,0)$.
+
+**Correct:** $u=u^*-g=(2,2,2,2)$. In 1D, divergence-free means uniform. The mean velocity, 2, is untouched: projection removes only the part of the field that is a gradient.
+===problem Flow between plates as a code check
+Water ($\mu=10^{-3}$ Pa·s, $\rho=1000$) flows between plates 2 mm apart with $dp/dx=-3$ Pa/m. Find the peak and mean velocity and $Re$. What should a second-order code give on any grid?
+---
+Steady, fully developed flow reduces to $\mu u''=dp/dx$, so $u=\dfrac{1}{2\mu}\Big(-\dfrac{dp}{dx}\Big)y(H-y)$.
+
+$u_{max}=\dfrac{GH^2}{8\mu}=\dfrac{3(4\times10^{-6})}{8\times10^{-3}}=1.5\times10^{-3}$ m/s, and $\bar u=\frac23u_{max}=1.0\times10^{-3}$ m/s.
+
+$Re=\dfrac{\rho\bar uH}\mu=\dfrac{1000\times10^{-3}\times0.002}{10^{-3}}=2$, comfortably laminar.
+
+**As a check:** the profile is a parabola, for which the central second difference is exact. A finite difference code with nodes on the walls should reproduce it to rounding error on *any* grid. If yours does not, look first at the wall boundary condition.
+===quiz Concepts
+Q In incompressible flow, pressure is determined by
+- an equation of state
++ the requirement that the velocity be divergence-free
+- the energy equation
+- the initial condition
+E It acts as a constraint force that keeps $\nabla\cdot\mathbf u=0$.
+Q A checkerboard pressure field appears when
+- the time step is too large
++ velocity and pressure share nodes and gradients use a $2\Delta x$ stencil
+- the Reynolds number is low
+- a staggered grid is used
+E The wide stencil skips the middle node, so alternate values decouple.
+Q In SIMPLE, pressure is under-relaxed because
+- the Poisson matrix is singular
++ dropping the neighbour corrections makes $p'$ too large
+- mass is not conserved
+- it saves memory
+E The full $p'$ overshoots. SIMPLEC reduces the omission and needs little or no relaxation.
+Q In a projection method the most expensive stage is usually
+- the predictor
++ the pressure Poisson equation
+- the velocity correction
+- the boundary conditions
+E It is an elliptic problem over the whole domain in every step.
+===quiz Calculations
+Q $u_e^*=1.2$, $d_e=0.5$, $p_P'=0.6$, $p_E'=0.2$. What is the corrected $u_e$?
+= 1.4 ; .001 ; .2f
+E $1.2+0.5(0.6-0.2)=1.4$.
+Q A 2D cell with $\Delta x=\Delta y=0.1$ has face velocities $u_e=2,\ u_w=1.5,\ v_n=0.3,\ v_s=0.6$. What is its divergence?
+= 2 ; .001 ; .1f
+E $(2-1.5)/0.1+(0.3-0.6)/0.1=5-3=2$.
+Q Air ($\nu=1.5\times10^{-5}$ m²/s) at 3 m/s over a 0.1 m cylinder. What is $Re$?
+= 20000 ; .005 ; .0f
+E $3\times0.1/1.5\times10^{-5}=20\,000$.
+Q $\psi=0.02$ one node ($h=0.1$) from a fixed wall where $\psi=0$. What wall vorticity does Thom's formula give?
+= -4 ; .001 ; .1f
+E $\omega_w=-2(0.02)/0.01=-4$.

@@ -1,0 +1,132 @@
+id: dg
+title: Discontinuous Galerkin methods
+part: 7
+time: 50
+goals: Derive the DG weak form with numerical fluxes | Relate DG to finite volumes and finite elements | Choose stable time steps | Treat diffusion with interior penalties
+books: hesthaven leveque-fvm larson canuto toro
+===text
+## Between finite volumes and finite elements
+Let the approximation be a polynomial of degree $p$ in each element, with **no continuity** required between elements. For $u_t+f(u)_x=0$, multiply by a test function on element $I_j$ and integrate by parts:
+$$\int_{I_j}u_t\,v\,dx-\int_{I_j}f(u)\,v_x\,dx+\hat f_{j+1/2}\,v(x_{j+1/2}^-)-\hat f_{j-1/2}\,v(x_{j-1/2}^+)=0.$$
+At each face $u$ has two values, so the flux is ambiguous. Replace it by a **numerical flux** $\hat f(u^-,u^+)$: exactly the Riemann solvers of Chapter 21.
+
+With $p=0$ and $v=1$, the volume term disappears and what is left is the first-order finite volume method. DG is its high-order extension, with the high order coming from inside the cell instead of from wide stencils.
+
+## What it offers
+- Order $p+1$ on any mesh, for smooth solutions.
+- Conservation in every element (take $v=1$).
+- Elements talk only to face neighbours, which suits GPUs and parallel machines.
+- Different degrees and hanging nodes are allowed side by side.
+
+The cost is more unknowns, since face nodes are duplicated, and a tighter time step.
+
+## In matrix form
+Map $I_j$ to $[-1,1]$ and use Legendre polynomials $P_0=1$, $P_1=\xi$, … The mass matrix is then diagonal: $M_{kk}=\frac h2\cdot\frac2{2k+1}$. For $u_t+au_x=0$ with $a>0$ and an upwind flux, writing $u=u_0+u_1\xi$:
+$$h\,\dot u_0=-a\big[(u_0+u_1)-(u_0+u_1)_{left}\big],$$
+$$\tfrac h3\,\dot u_1=2au_0-a\big[(u_0+u_1)+(u_0+u_1)_{left}\big].$$
+Here "left" means the element upstream. Everything needed is in these two lines.
+
+{{lab:dg}}
+
+## Time stepping
+Pair DG with a strong-stability-preserving Runge–Kutta method. The limit is about
+$$\frac{a\,\Delta t}h\le\frac1{2p+1}.$$
+Near shocks a limiter must act on the slope $u_1$, as in Chapter 21.
+
+## Diffusion
+Applying the same idea directly to $-u''=f$ is unstable. The **symmetric interior penalty** method uses averages $\{\cdot\}$ and jumps $[\cdot]$ at the faces:
+$$\sum_K\int_Ku'v'-\sum_F\big(\{u'\}[v]+\{v'\}[u]\big)+\sum_F\frac{\sigma}{h}[u][v]=\int fv,$$
+with $\sigma$ of order $p^2$ and large enough. The three face terms bring consistency, symmetry and stability in that order.
+
+```python
+import numpy as np
+from numpy.polynomial import legendre as Lg
+def dg_advect(ne, p, T=1.0):                       # u_t + u_x = 0, periodic, upwind flux
+    h = 1/ne; xc = (np.arange(ne) + .5)*h; g, w = Lg.leggauss(p + 3); k = np.arange(p + 1)
+    P = Lg.legvander(g, p); Minv = (2*k + 1)/h
+    S = np.array([[np.sum(w*Lg.legval(g, Lg.legder(np.eye(p+1)[i]))*P[:, j]) for j in k] for i in k])
+    f = lambda x: np.exp(np.sin(2*np.pi*x))
+    U = (f(xc[:, None] + h/2*g)*w) @ P*(2*k + 1)/2
+    def rhs(U):
+        right = U.sum(1); left = np.roll(right, 1)       # upwind trace at both faces
+        return Minv*(U @ S.T - right[:, None] + left[:, None]*(-1.)**k)
+    n = int(np.ceil(T/(.2*h/(2*p + 1)))); dt = T/n
+    for _ in range(n):                                    # classical RK4
+        a = rhs(U); b = rhs(U + dt/2*a); c = rhs(U + dt/2*b); U = U + dt/6*(a + 2*b + 2*c + rhs(U + dt*c))
+    return np.sqrt(((U @ P.T - f(xc[:, None] + h/2*g))**2 @ w).sum()*h/2)
+for p in (0, 1, 2, 3):
+    e = [dg_advect(n, p) for n in (10, 20, 40)]
+    print(f"p={p}: " + "  ".join(f"{v:.2e}" for v in e) + f"   order {np.log2(e[1]/e[2]):.2f}")
+```
+===py
+import math
+def r(u0,u1,l,h=.5,a=1.): R=u0+u1; return -a*(R-l)/h, 3/h*(2*a*u0-a*(R+l))
+a0,a1=r(2.,.5,1.)
+===problem One element, one step
+An element of width $h=0.5$ holds $u=2+0.5\xi$. The upstream trace is $u_{left}=1$ and $a=1$. Find $\dot u_0$, $\dot u_1$, then take an Euler step of $\Delta t=0.05$.
+---
+Right trace: $u_0+u_1=2.5$.
+
+$\dot u_0=-\dfrac{1}{0.5}(2.5-1)=«a0::.1f»$
+
+$\dot u_1=\dfrac3{0.5}\big[2(2)-(2.5+1)\big]=«a1::.1f»$
+
+After the step: $u_0=2-0.15=«2+.05*a0::.2f»$ and $u_1=0.5+0.15=«.5+.05*a1::.2f»$.
+
+The left end of the element moves from $1.5$ to $«2+.05*a0-.5-.05*a1::.2f»$, towards the incoming value 1. The CFL number is $0.1$, below the limit of $\frac13$ for $p=1$.
+===problem Projection onto an element
+Project $u=x^2$ onto linear polynomials on the element $[0,1]$, and find the values at both ends.
+---
+$x=\frac{1+\xi}2$, so $u=\frac14(1+2\xi+\xi^2)$.
+
+$u_0=\frac12\int_{-1}^1u\,d\xi=\frac14\left(1+\frac13\right)=\frac13$
+
+$u_1=\frac32\int_{-1}^1u\,\xi\,d\xi=\frac32\cdot\frac14\cdot2\cdot\frac23=\frac12$
+
+So $u_h=\frac13+\frac12\xi$, with end values $-\frac16$ and $\frac56$, against the true 0 and 1. The mean is exact. The jumps at the faces, here $\frac16$, are of the size of the approximation error, so they serve as an error indicator.
+===problem Counting unknowns and steps
+A 3D brick mesh has $10^6$ elements. Compare unknowns and time steps for DG with $p=1$ and $p=3$ (tensor-product), and find the coarser $p=3$ mesh with as many unknowns as $p=1$.
+---
+Unknowns per element: $(p+1)^3$, so $8$ and $64$. That gives $8\times10^6$ and $64\times10^6$.
+
+Time-step limits $\frac1{2p+1}$ are $\frac13$ and $\frac17$, so $p=3$ needs $7/3=2.33$ times as many steps on the same mesh.
+
+Equal unknowns: $64n=8\times10^6$ gives $n=125\,000$ elements, twice as wide in each direction. The step ratio is then $\frac{7}{3}\cdot\frac12=1.17$. For about the same cost, the error falls as $h^4$ in place of $h^2$. That is the case for high order when the solution is smooth.
+===quiz Concepts
+Q DG with $p=0$ is the same as
+- linear finite elements
++ the first-order finite volume method
+- a spectral method
+- central differences
+E Constant cells with a numerical flux at the faces.
+Q The numerical flux in DG is needed because
+- the mass matrix is singular
++ $u$ has two values at each face
+- the mesh is unstructured
+- time is discretised
+E It also brings in upwinding, which stabilises the method.
+Q Raising $p$ at a fixed mesh makes the explicit time step
+- larger
++ smaller, roughly as $1/(2p+1)$
+- independent of $p$
+- infinite
+E Higher polynomials contain shorter waves.
+Q In the interior penalty method, the penalty term provides
+- consistency
+- symmetry
++ stability
+- conservation
+E Without enough penalty the bilinear form is not coercive.
+===quiz Calculations
+Q How many unknowns per tetrahedron does DG use for $p=2$, that is $\frac{(p+1)(p+2)(p+3)}6$?
+= 10 ; .001 ; .0f
+E $3\cdot4\cdot5/6=10$.
+Q $h=0.02$, $a=5$, $p=2$. What is the largest $\Delta t$, in units of $10^{-4}$?
+= 8 ; .005 ; .1f
+E $\frac{0.02}{5\cdot5}=8\times10^{-4}$.
+Q An element holds $u=3-0.4\xi$. What is its trace at the right face?
+= 2.6 ; .001 ; .2f
+E At $\xi=1$: $3-0.4=2.6$.
+Q The upwind flux with $a=-2$, $u^-=1$, $u^+=4$?
+= -8 ; .001 ; .1f
+E Information comes from the right: $\hat f=au^+=-8$.

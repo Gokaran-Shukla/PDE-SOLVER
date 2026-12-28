@@ -1,0 +1,145 @@
+{
+"id": "scale",
+"title": "Computing at scale and learning from data",
+"part": 8,
+"time": 50,
+"goals": [
+"Store and multiply sparse matrices",
+"Predict parallel speed-up",
+"Find the bottleneck in a code",
+"Judge physics-informed networks and reduced models"
+],
+"books": [
+"strang-cse",
+"saad",
+"golub",
+"demmel",
+"heath",
+"press",
+"davis",
+"hesthaven"
+],
+"text": [
+{
+"t": "Memory is the bottleneck",
+"h": "<p>A processor core can do tens of billions of operations a second but can fetch only a few billion numbers from main memory in that time. A sparse matrix–vector product does two operations for every matrix entry it loads, so its speed is set by memory bandwidth. The <strong>roofline model</strong> says</p>\n<div class=\"eq\"><span class=\"m d\">\\text{speed}\\le\\min(\\text{peak flops},\\ \\text{bandwidth}\\times\\text{flops per byte}).</span></div>\n"
+},
+{
+"t": "Sparse storage",
+"h": "<p><strong>Compressed sparse row</strong> (CSR) keeps three arrays: the values, their column indices, and the position where each row starts. Memory is about <span class=\"m\">12\\,\\text{nnz}+4n</span> bytes with double values and 32-bit indices.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Algorithm</span><button class=\"copy\">Copy</button></div><pre><code>for i in rows:\n    y[i] = sum(val[k] * x[col[k]]  for k in rowptr[i] .. rowptr[i+1]-1)</code></pre></figure>\n<p>For constant-coefficient stencils, store no matrix at all and apply the stencil directly (<strong>matrix-free</strong>). High-order elements gain even more, by exploiting their tensor-product structure.</p>\n"
+},
+{
+"t": "Parallel speed-up",
+"h": "<p>If a fraction <span class=\"m\">s</span> of the work is serial, <strong>Amdahl's law</strong> limits <span class=\"m\">P</span> processors to</p>\n<div class=\"eq\"><span class=\"m d\">S(P)=\\frac1{s+(1-s)/P}\\le\\frac1s.</span></div>\n<p><strong>Gustafson's</strong> view is kinder: bigger machines run bigger problems, and <span class=\"m\">S=s+(1-s)P</span> when the work per processor stays fixed. Strong scaling keeps the problem fixed; weak scaling keeps the work per processor fixed.</p>\n<p>A PDE solver splits its grid into blocks and swaps <strong>halo</strong> layers. Work grows with volume and communication with surface, so for a block of <span class=\"m\">m^3</span> cells the ratio is about <span class=\"m\">6/m</span>. Inner products in CG need a global sum, which becomes the limit at very large <span class=\"m\">P</span>.</p>\n<div class=\"lab\" data-lab=\"amdahl\"></div>\n"
+},
+{
+"t": "Reduced-order models",
+"h": "<p>Run a detailed simulation a few times, collect snapshots as columns of <span class=\"m\">X</span>, and take the SVD <span class=\"m\">X=U\\Sigma V^T</span>. The first few columns of <span class=\"m\">U</span> capture most of the energy (<strong>proper orthogonal decomposition</strong>). Projecting the equations onto them turns a million unknowns into perhaps twenty, fast enough for design and control. It is reliable only near the conditions that were sampled.</p>\n"
+},
+{
+"t": "Physics-informed neural networks",
+"h": "<p>A PINN represents <span class=\"m\">u_\\theta(x,t)</span> by a neural network and minimises</p>\n<div class=\"eq\"><span class=\"m d\">\\mathcal L(\\theta)=\\frac1{N_r}\\sum|\\mathcal N[u_\\theta]-f|^2+\\lambda_b\\frac1{N_b}\\sum|u_\\theta-g|^2+\\lambda_d\\frac1{N_d}\\sum|u_\\theta-u_{data}|^2,</span></div>\n<p>with derivatives from automatic differentiation. That is collocation with a nonlinear basis. It needs no mesh and handles <strong>inverse problems</strong> easily, since unknown parameters are just more variables.</p>\n<p>For ordinary forward problems, standard finite element or finite volume solvers are usually far faster and more accurate, and they come with error estimates. PINNs struggle with sharp fronts and high frequencies. Use them where data are scattered, the dimension is high or a parameter is unknown. <strong>Neural operators</strong> learn the map from inputs to solutions, and pay off when thousands of similar solves are needed.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nimport scipy.sparse as sp\nrng = np.random.default_rng(0)\n# 1. sparse against dense\nn = 4000; T = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(n, n), format=&quot;csr&quot;); D = T.toarray(); v = rng.random(n)\nprint(f&quot;dense {D.nbytes/1e6:.0f} MB, CSR {(T.data.nbytes + T.indices.nbytes + T.indptr.nbytes)/1e6:.2f} MB, same product: {np.allclose(D @ v, T @ v)}&quot;)\n# 2. POD of an advected-diffused pulse\nx = np.linspace(0, 1, 400); X = np.array([np.exp(-(x - .3 - .4*t)**2/(.004 + .02*t))/np.sqrt(1 + 5*t) for t in np.linspace(0, 1, 60)]).T\ns = np.linalg.svd(X, compute_uv=False); E = np.cumsum(s**2)/np.sum(s**2)\nprint(&quot;modes for 99% and 99.99% of the energy:&quot;, np.argmax(E &gt; .99) + 1, np.argmax(E &gt; .9999) + 1)\n# 3. random-feature collocation, a one-layer cousin of a PINN: -u&#x27;&#x27; = pi^2 sin(pi x)\nm = 60; W, B = rng.uniform(-8, 8, m), rng.uniform(-8, 8, m); xc = np.linspace(0, 1, 120)\nP, th = lambda x: np.tanh(np.outer(x, W) + B), np.tanh(np.outer(xc, W) + B)\nA = np.r_[2*th*(1 - th**2)*W**2, 100*P(np.array([0., 1.]))]; b = np.r_[np.pi**2*np.sin(np.pi*xc), 0, 0]\nc = np.linalg.lstsq(A, b, rcond=1e-12)[0]; print(f&quot;collocation network, max error: {abs(P(x) @ c - np.sin(np.pi*x)).max():.1e}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">dense 128 MB, CSR 0.16 MB, same product: True\nmodes for 99% and 99.99% of the energy: 4 7\ncollocation network, max error: 5.8e-13</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "CSR by hand",
+"q": "<p>Store <span class=\"m\">A=\\begin{pmatrix}4&amp;0&amp;0&amp;-1\\\\0&amp;3&amp;0&amp;0\\\\2&amp;0&amp;5&amp;0\\\\0&amp;-6&amp;0&amp;1\\end{pmatrix}</span> in CSR and compute <span class=\"m\">Ax</span> for <span class=\"m\">x=(1,2,3,4)</span>. Count from zero.</p>\n",
+"a": "<p>Read row by row:</p>\n<p><code>val = [4, -1, 3, 2, 5, -6, 1]</code></p>\n<p><code>col = [0, 3, 1, 0, 2, 1, 3]</code></p>\n<p><code>rowptr = [0, 2, 3, 5, 7]</code></p>\n<p>The last entry of <code>rowptr</code> is the number of nonzeros, 7.</p>\n<p>Product: row 0: <span class=\"m\">4(1)-1(4)=0</span>. Row 1: <span class=\"m\">3(2)=6</span>. Row 2: <span class=\"m\">2(1)+5(3)=17</span>. Row 3: <span class=\"m\">-6(2)+1(4)=-8</span>.</p>\n<p><span class=\"m\">Ax=(0,6,17,-8)</span>, using 7 multiplications in place of 16.</p>\n"
+},
+{
+"t": "Is the bigger cluster worth it?",
+"q": "<p>A simulation is 98% parallel. Find the speed-up on 16, 64 and 1024 cores, the efficiency, and what cutting the serial part to 0.5% would do.</p>\n",
+"a": "<p><span class=\"m\">S(P)=\\dfrac1{0.02+0.98/P}</span>:</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th style=\"text-align:right\">Cores</th>\n<th style=\"text-align:right\">Speed-up, 2% serial</th>\n<th style=\"text-align:right\">Efficiency</th>\n<th style=\"text-align:right\">Speed-up, 0.5% serial</th>\n<th style=\"text-align:right\">Efficiency</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"text-align:right\">16</td>\n<td style=\"text-align:right\">12.3</td>\n<td style=\"text-align:right\">77</td>\n<td style=\"text-align:right\">14.9</td>\n<td style=\"text-align:right\">93</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">64</td>\n<td style=\"text-align:right\">28.3</td>\n<td style=\"text-align:right\">44</td>\n<td style=\"text-align:right\">48.7</td>\n<td style=\"text-align:right\">76</td>\n</tr>\n<tr>\n<td style=\"text-align:right\">1024</td>\n<td style=\"text-align:right\">47.7</td>\n<td style=\"text-align:right\">5</td>\n<td style=\"text-align:right\">167.5</td>\n<td style=\"text-align:right\">16</td>\n</tr>\n</tbody>\n</table></div>\n<p>(Efficiency in percent.) With 2% serial work the limit is 50, however many cores are bought: going from 64 to 1024 gains less than a factor of 2. Reducing the serial part to 0.5% at 1024 cores is worth 3.5 times, far more than any extra hardware.</p>\n"
+},
+{
+"t": "How fast can the solver be?",
+"q": "<p>A machine has a memory bandwidth of 200 GB/s and a peak of 2000 Gflop/s. Estimate the speed of a CSR product with 7 nonzeros per row and the time for one product with <span class=\"m\">10^8</span> rows.</p>\n",
+"a": "<p>Per row: 7 values and 7 indices take <span class=\"m\">7\\times12=84</span> bytes, the row pointer 4, and reading <span class=\"m\">x</span> and writing <span class=\"m\">y</span> about 24 bytes. In total 112 bytes for 14 operations.</p>\n<p>Intensity: <span class=\"m\">14/112=0.125</span> flops per byte.</p>\n<p>Roofline: <span class=\"m\">\\min(2000,\\ 200\\times0.125)=25</span> Gflop/s, <strong>1.25% of peak</strong>.</p>\n<p>Time: <span class=\"m\">10^8\\times112/(200\\times10^9)=0.056</span> s.</p>\n<p>Buying a processor with twice the peak would change nothing. A matrix-free stencil that loads only <span class=\"m\">x</span> and <span class=\"m\">y</span> (24 bytes a row) would be about 4.7 times faster on the same machine.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "A sparse matrix–vector product on a modern processor is usually limited by",
+"o": [
+"the clock rate",
+"memory bandwidth",
+"disk speed",
+"the number of registers"
+],
+"c": 1,
+"e": "Each entry must be loaded for only two operations."
+},
+{
+"q": "Weak scaling means",
+"o": [
+"a fixed problem on more processors",
+"a fixed amount of work per processor",
+"using low precision",
+"turning off communication"
+],
+"c": 1,
+"e": "The problem grows with the machine."
+},
+{
+"q": "For a forward heat conduction problem in a known geometry, the sensible first choice is",
+"o": [
+"a physics-informed network",
+"a finite element or finite volume solver",
+"a reduced model without snapshots",
+"Monte Carlo"
+],
+"c": 1,
+"e": "It is faster, more accurate, and has error estimates."
+},
+{
+"q": "A POD reduced model is least reliable",
+"o": [
+"at the sampled conditions",
+"when many modes are kept",
+"far from the conditions used for the snapshots",
+"for linear problems"
+],
+"c": 2,
+"e": "Its basis knows only what the snapshots contained."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "5% serial work on 20 processors. What is the Amdahl speed-up?",
+"n": 10.25641,
+"tol": 0.005,
+"show": "10.26",
+"e": "<span class=\"m\">1/(0.05+0.95/20)=10.26</span>."
+},
+{
+"q": "CSR storage for <span class=\"m\">n=10^6</span> rows with 27 nonzeros each, in MB (<span class=\"m\">12\\,</span>nnz<span class=\"m\">+4n</span>)?",
+"n": 328.0,
+"tol": 0.005,
+"show": "328",
+"e": "<span class=\"m\">12\\times2.7\\times10^7+4\\times10^6=3.28\\times10^8</span> bytes."
+},
+{
+"q": "Singular values are 10, 3, 1, 0.5. What percentage of the energy do two modes hold?",
+"n": 98.866213,
+"tol": 0.002,
+"show": "98.87",
+"e": "<span class=\"m\">(100+9)/(100+9+1+0.25)=98.87\\%</span>."
+},
+{
+"q": "A block of <span class=\"m\">50^3</span> cells: what is the ratio of face cells sent (<span class=\"m\">6m^2</span>) to cells computed, in percent?",
+"n": 12.0,
+"tol": 0.001,
+"show": "12",
+"e": "<span class=\"m\">6/50=12\\%</span>."
+}
+]
+}
+]
+}

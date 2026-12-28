@@ -1,0 +1,147 @@
+{
+"id": "verification",
+"title": "Verification, validation and uncertainty",
+"part": 8,
+"time": 50,
+"goals": [
+"Separate verification from validation",
+"Test a code with a manufactured solution",
+"Report a grid convergence index",
+"Propagate uncertain inputs"
+],
+"books": [
+"roache",
+"ferziger",
+"versteeg",
+"higham",
+"press",
+"hirsch"
+],
+"text": [
+{
+"t": "Two different questions",
+"h": "<p><strong>Verification:</strong> are we solving the equations right? It is mathematics, and it can be settled without any experiment. <strong>Validation:</strong> are we solving the right equations? It compares the model with reality. Do them in that order. If numerical error is unknown, agreement with an experiment may be two errors cancelling.</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Kind of error</th>\n<th>Example</th>\n<th>How it is found</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Coding</td>\n<td>A wrong sign</td>\n<td>Verification of the code</td>\n</tr>\n<tr>\n<td>Discretisation</td>\n<td>Too coarse a mesh</td>\n<td>Grid refinement</td>\n</tr>\n<tr>\n<td>Iteration</td>\n<td>Stopped too early</td>\n<td>Tighter tolerance</td>\n</tr>\n<tr>\n<td>Rounding</td>\n<td>Cancellation</td>\n<td>Higher precision</td>\n</tr>\n<tr>\n<td>Model</td>\n<td>Wrong turbulence model</td>\n<td>Validation</td>\n</tr>\n<tr>\n<td>Input</td>\n<td>Uncertain conductivity</td>\n<td>Uncertainty analysis</td>\n</tr>\n</tbody>\n</table></div>\n"
+},
+{
+"t": "The method of manufactured solutions",
+"h": "<ol>\n<li>Choose a smooth function <span class=\"m\">u_m</span> that exercises every term, such as <span class=\"m\">u_m=1+\\sin(\\pi x)\\cos(\\pi y)</span>.</li>\n<li>Put it into the PDE to get the source: <span class=\"m\">f=\\mathcal L(u_m)</span>. Use computer algebra.</li>\n<li>Run the code with that source and with boundary data from <span class=\"m\">u_m</span>.</li>\n<li>Refine and check that the error falls at the theoretical order.</li>\n</ol>\n<p>The function need not be physical. If the observed order matches on a sequence of grids, coding errors that affect accuracy are very unlikely. This is the strictest test available for a PDE code.</p>\n"
+},
+{
+"t": "Observed order and Richardson extrapolation",
+"h": "<p>Without an exact solution, use three grids with ratio <span class=\"m\">r=h_2/h_1=h_3/h_2</span>, where 1 is the finest:</p>\n<div class=\"eq\"><span class=\"m d\">p=\\frac{\\ln\\left(\\dfrac{f_3-f_2}{f_2-f_1}\\right)}{\\ln r},\\qquad f_{exact}\\approx f_1+\\frac{f_1-f_2}{r^p-1}.</span></div>\n<div class=\"lab\" data-lab=\"gci\"></div>\n"
+},
+{
+"t": "The grid convergence index",
+"h": "<p>Roache's GCI turns the difference between two grids into a standard error band:</p>\n<div class=\"eq\"><span class=\"m d\">\\mathrm{GCI}_{12}=F_s\\,\\frac{|\\epsilon|}{r^p-1},\\qquad\\epsilon=\\frac{f_2-f_1}{f_1},</span></div>\n<p>with safety factor <span class=\"m\">F_s=1.25</span> for three or more grids and <span class=\"m\">3</span> for two. Check that the results are in the <strong>asymptotic range</strong>: <span class=\"m\">\\mathrm{GCI}_{23}\\approx r^p\\,\\mathrm{GCI}_{12}</span>. If the differences do not shrink steadily, the grids are too coarse for any estimate.</p>\n"
+},
+{
+"t": "Validation",
+"h": "<p>Compare the simulation <span class=\"m\">S</span> with data <span class=\"m\">D</span> through <span class=\"m\">E=S-D</span> and the combined uncertainty <span class=\"m\">u_{val}=\\sqrt{u_{num}^2+u_{input}^2+u_D^2}</span>. If <span class=\"m\">|E|\\gg u_{val}</span>, the model is at fault. If <span class=\"m\">|E|&lt;u_{val}</span>, the comparison cannot tell them apart, and only smaller uncertainties would teach you more.</p>\n"
+},
+{
+"t": "Uncertain inputs",
+"h": "<p>For small, independent uncertainties, to first order,</p>\n<div class=\"eq\"><span class=\"m d\">\\sigma_f^2\\approx\\sum_i\\Big(\\frac{\\partial f}{\\partial x_i}\\Big)^2\\sigma_i^2.</span></div>\n<p>For large ones, sample. Latin hypercube sampling covers the space with fewer runs than plain Monte Carlo. <strong>Polynomial chaos</strong> fits an orthogonal polynomial to the response and gives the mean and variance directly. <strong>Sobol indices</strong> say which input is responsible for the spread.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np, sympy as sp\nx = sp.symbols(&quot;x&quot;); um = 1 + sp.sin(sp.pi*x)*sp.exp(x); k = 1 + x**2\nfm = sp.lambdify(x, sp.simplify(-sp.diff(k*sp.diff(um, x), x)))\nu, K = sp.lambdify(x, um), sp.lambdify(x, k)\ndef fv(n, bug=False):                              # -(k u&#x27;)&#x27; = f, second-order scheme\n    h = 1/n; X = np.linspace(0, 1, n + 1); xf = X[:-1] + h/2\n    kf = K(X[:-1]) if bug else K(xf)               # the bug: k taken at the node, not the face\n    A = np.diag(kf[:-1] + kf[1:]) - np.diag(kf[1:-1], 1) - np.diag(kf[1:-1], -1)\n    b = h*h*fm(X[1:-1]); b[0] += kf[0]*u(0); b[-1] += kf[-1]*u(1)\n    return abs(np.linalg.solve(A, b) - u(X[1:-1])).max()\nfor bug in (False, True):\n    e = [fv(n, bug) for n in (20, 40, 80)]\n    print(&quot;with bug&quot; if bug else &quot;correct &quot;, [f&quot;{v:.1e}&quot; for v in e], &quot;order&quot;, round(float(np.log2(e[1]/e[2])), 2))</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">correct  [&#x27;1.2e-03&#x27;, &#x27;3.0e-04&#x27;, &#x27;7.5e-05&#x27;] order 2.0\nwith bug [&#x27;3.7e-02&#x27;, &#x27;1.8e-02&#x27;, &#x27;9.0e-03&#x27;] order 1.01</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "A grid convergence study",
+"q": "<p>A pressure recovery is computed as <span class=\"m\">0.9675</span>, <span class=\"m\">0.9705</span> and <span class=\"m\">0.9713</span> on grids of spacing 4, 2 and 1. Find the observed order, the extrapolated value and the GCI. Check the asymptotic range.</p>\n",
+"a": "<p><span class=\"m\">f_3=0.9675</span>, <span class=\"m\">f_2=0.9705</span>, <span class=\"m\">f_1=0.9713</span>, <span class=\"m\">r=2</span>.</p>\n<p><strong>Order:</strong> <span class=\"m\">p=\\dfrac{\\ln\\left(\\frac{-0.0030}{-0.0008}\\right)}{\\ln2}=\\dfrac{\\ln3.75}{\\ln2}=1.907</span>, close to the formal 2.</p>\n<p><strong>Extrapolated:</strong> <span class=\"m\">f\\approx0.9713+\\dfrac{0.0008}{2^{1.907}-1}=0.97159</span>.</p>\n<p><strong>GCI on the finest pair:</strong> <span class=\"m\">\\epsilon=\\dfrac{-0.0008}{0.9713}</span>, so <span class=\"m\">\\mathrm{GCI}_{12}=\\dfrac{1.25\\times0.000824}{2.75}=0.0374</span> %.</p>\n<p><strong>On the coarse pair:</strong> <span class=\"m\">\\mathrm{GCI}_{23}=0.1405</span> %.</p>\n<p><strong>Asymptotic check:</strong> <span class=\"m\">\\dfrac{\\mathrm{GCI}_{23}}{r^p\\,\\mathrm{GCI}_{12}}=1.0008\\approx1</span>. The results are in the asymptotic range.</p>\n<p><strong>Report:</strong> <span class=\"m\">0.9713</span> with a numerical uncertainty of about <span class=\"m\">0.04\\%</span>, or <span class=\"m\">0.9716</span> after extrapolation.</p>\n"
+},
+{
+"t": "A manufactured source term",
+"q": "<p>Find the source term that makes <span class=\"m\">u=\\sin(\\pi x)\\,e^{-t}</span> satisfy <span class=\"m\">u_t+uu_x=0.1u_{xx}+f</span>, and evaluate it at <span class=\"m\">x=0.25</span>, <span class=\"m\">t=0</span>.</p>\n",
+"a": "<p><span class=\"m\">u_t=-\\sin(\\pi x)e^{-t}</span>, <span class=\"m\">\\ u_x=\\pi\\cos(\\pi x)e^{-t}</span>, <span class=\"m\">\\ u_{xx}=-\\pi^2\\sin(\\pi x)e^{-t}</span>. So</p>\n<div class=\"eq\"><span class=\"m d\">f=-\\sin(\\pi x)e^{-t}+\\pi\\sin(\\pi x)\\cos(\\pi x)e^{-2t}+0.1\\pi^2\\sin(\\pi x)e^{-t}.</span></div>\n<p>At <span class=\"m\">x=\\frac14</span>, <span class=\"m\">t=0</span>, <span class=\"m\">\\sin=\\cos=0.70711</span>. The three terms are <span class=\"m\">-0.70711</span>, <span class=\"m\">\\frac\\pi2=1.57080</span> and <span class=\"m\">0.1\\pi^2(0.70711)=0.69789</span>, so <span class=\"m\">f=1.56158</span>.</p>\n<p>The solution exercises the time derivative, the nonlinear term and the diffusion term together. A mistake in any of them would spoil the convergence order.</p>\n"
+},
+{
+"t": "Which input matters most?",
+"q": "<p>Heat flow through a wall is <span class=\"m\">q=kA\\Delta T/L</span>, with <span class=\"m\">k=0.8\\pm0.08</span> W/mK, <span class=\"m\">A=10\\pm0.1</span> m², <span class=\"m\">\\Delta T=20\\pm1</span> K and <span class=\"m\">L=0.20\\pm0.005</span> m (one standard deviation). Find <span class=\"m\">q</span> and its uncertainty.</p>\n",
+"a": "<p><span class=\"m\">q=\\dfrac{0.8\\times10\\times20}{0.2}=800</span> W.</p>\n<p>For products and quotients, relative uncertainties add in squares:</p>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Input</th>\n<th style=\"text-align:right\">Relative</th>\n<th style=\"text-align:right\">Squared</th>\n<th style=\"text-align:right\">Share</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><span class=\"m\">k</span></td>\n<td style=\"text-align:right\">10%</td>\n<td style=\"text-align:right\"><span class=\"m\">1.00\\times10^{-2}</span></td>\n<td style=\"text-align:right\">76%</td>\n</tr>\n<tr>\n<td><span class=\"m\">A</span></td>\n<td style=\"text-align:right\">1%</td>\n<td style=\"text-align:right\"><span class=\"m\">0.01\\times10^{-2}</span></td>\n<td style=\"text-align:right\">1%</td>\n</tr>\n<tr>\n<td><span class=\"m\">\\Delta T</span></td>\n<td style=\"text-align:right\">5%</td>\n<td style=\"text-align:right\"><span class=\"m\">0.25\\times10^{-2}</span></td>\n<td style=\"text-align:right\">19%</td>\n</tr>\n<tr>\n<td><span class=\"m\">L</span></td>\n<td style=\"text-align:right\">2.5%</td>\n<td style=\"text-align:right\"><span class=\"m\">0.0625\\times10^{-2}</span></td>\n<td style=\"text-align:right\">5%</td>\n</tr>\n</tbody>\n</table></div>\n<p>Total <span class=\"m\">\\sqrt{0.013225}=11.5\\%</span>, so <span class=\"m\">q=800\\pm92</span> W.</p>\n<p>Three quarters of the variance comes from the conductivity. A better measurement of <span class=\"m\">k</span> is worth far more than a finer mesh: a numerical error of 0.1% would be lost in this.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Comparing a CFD drag value with a wind tunnel is",
+"o": [
+"verification",
+"validation",
+"calibration of the mesh",
+"Richardson extrapolation"
+],
+"c": 1,
+"e": "It tests whether the equations describe reality."
+},
+{
+"q": "A second-order code shows order 1.0 on a manufactured solution. The best conclusion is that",
+"o": [
+"the solution is unphysical",
+"the grid is too fine",
+"there is probably a bug or a first-order boundary treatment",
+"rounding error dominates"
+],
+"c": 2,
+"e": "The method is very good at finding exactly this."
+},
+{
+"q": "Drag on three grids is 0.30, 0.35, 0.28. You should",
+"o": [
+"average them",
+"extrapolate",
+"use finer grids, since there is no steady convergence",
+"report 0.28"
+],
+"c": 2,
+"e": "The differences change sign and grow, so no order can be estimated."
+},
+{
+"q": "If <span class=\"m\">|S-D|</span> is smaller than the combined uncertainty, then",
+"o": [
+"the model is proved correct",
+"the data cannot reveal a model error of that size",
+"the mesh is too fine",
+"the experiment is wrong"
+],
+"c": 1,
+"e": "Agreement within uncertainty is not proof."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "<span class=\"m\">f_3=10.8,\\ f_2=10.2,\\ f_1=10.05</span> with <span class=\"m\">r=2</span>. What is the observed order?",
+"n": 2.0,
+"tol": 0.001,
+"show": "2.00",
+"e": "<span class=\"m\">\\ln(0.6/0.15)/\\ln2=2</span>."
+},
+{
+"q": "Extrapolate the values in the previous question.",
+"n": 10.0,
+"tol": 0.0005,
+"show": "10.000",
+"e": "<span class=\"m\">10.05+\\frac{10.05-10.2}{3}=10.00</span>."
+},
+{
+"q": "<span class=\"m\">\\epsilon=1.2\\%</span>, <span class=\"m\">r=2</span>, <span class=\"m\">p=2</span>, <span class=\"m\">F_s=1.25</span>. What is the GCI in percent?",
+"n": 0.5,
+"tol": 0.001,
+"show": "0.50",
+"e": "<span class=\"m\">1.25\\times1.2/3=0.5</span>."
+},
+{
+"q": "<span class=\"m\">f=x^2y</span> with <span class=\"m\">x=3\\pm0.03</span> and <span class=\"m\">y=2\\pm0.04</span>. What is the relative uncertainty of <span class=\"m\">f</span> in percent?",
+"n": 2.8284271,
+"tol": 0.005,
+"show": "2.828",
+"e": "<span class=\"m\">\\sqrt{(2\\times1)^2+2^2}=2.83\\%</span>."
+}
+]
+}
+]
+}

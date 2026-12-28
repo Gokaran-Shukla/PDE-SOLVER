@@ -1,0 +1,134 @@
+id: scale
+title: Computing at scale and learning from data
+part: 8
+time: 50
+goals: Store and multiply sparse matrices | Predict parallel speed-up | Find the bottleneck in a code | Judge physics-informed networks and reduced models
+books: strang-cse saad golub demmel heath press davis hesthaven
+===text
+## Memory is the bottleneck
+A processor core can do tens of billions of operations a second but can fetch only a few billion numbers from main memory in that time. A sparse matrix–vector product does two operations for every matrix entry it loads, so its speed is set by memory bandwidth. The **roofline model** says
+$$\text{speed}\le\min(\text{peak flops},\ \text{bandwidth}\times\text{flops per byte}).$$
+
+## Sparse storage
+**Compressed sparse row** (CSR) keeps three arrays: the values, their column indices, and the position where each row starts. Memory is about $12\,\text{nnz}+4n$ bytes with double values and 32-bit indices.
+
+```text
+for i in rows:
+    y[i] = sum(val[k] * x[col[k]]  for k in rowptr[i] .. rowptr[i+1]-1)
+```
+
+For constant-coefficient stencils, store no matrix at all and apply the stencil directly (**matrix-free**). High-order elements gain even more, by exploiting their tensor-product structure.
+
+## Parallel speed-up
+If a fraction $s$ of the work is serial, **Amdahl's law** limits $P$ processors to
+$$S(P)=\frac1{s+(1-s)/P}\le\frac1s.$$
+**Gustafson's** view is kinder: bigger machines run bigger problems, and $S=s+(1-s)P$ when the work per processor stays fixed. Strong scaling keeps the problem fixed; weak scaling keeps the work per processor fixed.
+
+A PDE solver splits its grid into blocks and swaps **halo** layers. Work grows with volume and communication with surface, so for a block of $m^3$ cells the ratio is about $6/m$. Inner products in CG need a global sum, which becomes the limit at very large $P$.
+
+{{lab:amdahl}}
+
+## Reduced-order models
+Run a detailed simulation a few times, collect snapshots as columns of $X$, and take the SVD $X=U\Sigma V^T$. The first few columns of $U$ capture most of the energy (**proper orthogonal decomposition**). Projecting the equations onto them turns a million unknowns into perhaps twenty, fast enough for design and control. It is reliable only near the conditions that were sampled.
+
+## Physics-informed neural networks
+A PINN represents $u_\theta(x,t)$ by a neural network and minimises
+$$\mathcal L(\theta)=\frac1{N_r}\sum|\mathcal N[u_\theta]-f|^2+\lambda_b\frac1{N_b}\sum|u_\theta-g|^2+\lambda_d\frac1{N_d}\sum|u_\theta-u_{data}|^2,$$
+with derivatives from automatic differentiation. That is collocation with a nonlinear basis. It needs no mesh and handles **inverse problems** easily, since unknown parameters are just more variables.
+
+For ordinary forward problems, standard finite element or finite volume solvers are usually far faster and more accurate, and they come with error estimates. PINNs struggle with sharp fronts and high frequencies. Use them where data are scattered, the dimension is high or a parameter is unknown. **Neural operators** learn the map from inputs to solutions, and pay off when thousands of similar solves are needed.
+
+```python
+import numpy as np
+import scipy.sparse as sp
+rng = np.random.default_rng(0)
+# 1. sparse against dense
+n = 4000; T = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(n, n), format="csr"); D = T.toarray(); v = rng.random(n)
+print(f"dense {D.nbytes/1e6:.0f} MB, CSR {(T.data.nbytes + T.indices.nbytes + T.indptr.nbytes)/1e6:.2f} MB, same product: {np.allclose(D @ v, T @ v)}")
+# 2. POD of an advected-diffused pulse
+x = np.linspace(0, 1, 400); X = np.array([np.exp(-(x - .3 - .4*t)**2/(.004 + .02*t))/np.sqrt(1 + 5*t) for t in np.linspace(0, 1, 60)]).T
+s = np.linalg.svd(X, compute_uv=False); E = np.cumsum(s**2)/np.sum(s**2)
+print("modes for 99% and 99.99% of the energy:", np.argmax(E > .99) + 1, np.argmax(E > .9999) + 1)
+# 3. random-feature collocation, a one-layer cousin of a PINN: -u'' = pi^2 sin(pi x)
+m = 60; W, B = rng.uniform(-8, 8, m), rng.uniform(-8, 8, m); xc = np.linspace(0, 1, 120)
+P, th = lambda x: np.tanh(np.outer(x, W) + B), np.tanh(np.outer(xc, W) + B)
+A = np.r_[2*th*(1 - th**2)*W**2, 100*P(np.array([0., 1.]))]; b = np.r_[np.pi**2*np.sin(np.pi*xc), 0, 0]
+c = np.linalg.lstsq(A, b, rcond=1e-12)[0]; print(f"collocation network, max error: {abs(P(x) @ c - np.sin(np.pi*x)).max():.1e}")
+```
+===py
+import math
+am=lambda s,P:1/(s+(1-s)/P)
+===problem CSR by hand
+Store $A=\begin{pmatrix}4&0&0&-1\\0&3&0&0\\2&0&5&0\\0&-6&0&1\end{pmatrix}$ in CSR and compute $Ax$ for $x=(1,2,3,4)$. Count from zero.
+---
+Read row by row:
+
+`val = [4, -1, 3, 2, 5, -6, 1]`
+
+`col = [0, 3, 1, 0, 2, 1, 3]`
+
+`rowptr = [0, 2, 3, 5, 7]`
+
+The last entry of `rowptr` is the number of nonzeros, 7.
+
+Product: row 0: $4(1)-1(4)=0$. Row 1: $3(2)=6$. Row 2: $2(1)+5(3)=17$. Row 3: $-6(2)+1(4)=-8$.
+
+$Ax=(0,6,17,-8)$, using 7 multiplications in place of 16.
+===problem Is the bigger cluster worth it?
+A simulation is 98% parallel. Find the speed-up on 16, 64 and 1024 cores, the efficiency, and what cutting the serial part to 0.5% would do.
+---
+$S(P)=\dfrac1{0.02+0.98/P}$:
+
+«tab(['Cores','Speed-up, 2% serial','Efficiency','Speed-up, 0.5% serial','Efficiency'],[(P,am(.02,P),100*am(.02,P)/P,am(.005,P),100*am(.005,P)/P) for P in(16,64,1024)],['d','.1f','.0f','.1f','.0f'])»
+
+(Efficiency in percent.) With 2% serial work the limit is 50, however many cores are bought: going from 64 to 1024 gains less than a factor of 2. Reducing the serial part to 0.5% at 1024 cores is worth «am(.005,1024)/am(.02,1024)::.1f» times, far more than any extra hardware.
+===problem How fast can the solver be?
+A machine has a memory bandwidth of 200 GB/s and a peak of 2000 Gflop/s. Estimate the speed of a CSR product with 7 nonzeros per row and the time for one product with $10^8$ rows.
+---
+Per row: 7 values and 7 indices take $7\times12=84$ bytes, the row pointer 4, and reading $x$ and writing $y$ about 24 bytes. In total 112 bytes for 14 operations.
+
+Intensity: $14/112=0.125$ flops per byte.
+
+Roofline: $\min(2000,\ 200\times0.125)=25$ Gflop/s, **1.25% of peak**.
+
+Time: $10^8\times112/(200\times10^9)=0.056$ s.
+
+Buying a processor with twice the peak would change nothing. A matrix-free stencil that loads only $x$ and $y$ (24 bytes a row) would be about 4.7 times faster on the same machine.
+===quiz Concepts
+Q A sparse matrix–vector product on a modern processor is usually limited by
+- the clock rate
++ memory bandwidth
+- disk speed
+- the number of registers
+E Each entry must be loaded for only two operations.
+Q Weak scaling means
+- a fixed problem on more processors
++ a fixed amount of work per processor
+- using low precision
+- turning off communication
+E The problem grows with the machine.
+Q For a forward heat conduction problem in a known geometry, the sensible first choice is
+- a physics-informed network
++ a finite element or finite volume solver
+- a reduced model without snapshots
+- Monte Carlo
+E It is faster, more accurate, and has error estimates.
+Q A POD reduced model is least reliable
+- at the sampled conditions
+- when many modes are kept
++ far from the conditions used for the snapshots
+- for linear problems
+E Its basis knows only what the snapshots contained.
+===quiz Calculations
+Q 5% serial work on 20 processors. What is the Amdahl speed-up?
+= am(.05,20) ; .005 ; .2f
+E $1/(0.05+0.95/20)=10.26$.
+Q CSR storage for $n=10^6$ rows with 27 nonzeros each, in MB ($12\,$nnz$+4n$)?
+= 328 ; .005 ; .0f
+E $12\times2.7\times10^7+4\times10^6=3.28\times10^8$ bytes.
+Q Singular values are 10, 3, 1, 0.5. What percentage of the energy do two modes hold?
+= 100*109/110.25 ; .002 ; .2f
+E $(100+9)/(100+9+1+0.25)=98.87\%$.
+Q A block of $50^3$ cells: what is the ratio of face cells sent ($6m^2$) to cells computed, in percent?
+= 12 ; .001 ; .0f
+E $6/50=12\%$.

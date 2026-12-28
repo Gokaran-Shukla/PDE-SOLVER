@@ -1,0 +1,132 @@
+id: multigrid
+title: Multigrid and domain decomposition
+part: 8
+time: 55
+goals: Explain why coarse grids remove smooth error | Write a V-cycle | Show that the cost is proportional to the number of unknowns | Split a problem across processors with Schwarz methods
+books: briggs-mg trottenberg saad elman demmel
+===text
+## Two halves of the error
+Chapter 4 ended with a complaint: relaxation removes jagged error in a few sweeps and hardly touches smooth error. Multigrid rests on two observations.
+1. Smooth error can be represented well on a **coarser grid**, at a fraction of the cost.
+2. On that coarser grid the same error looks **more jagged**, so relaxation works on it again.
+
+Apply this recursively, down to a grid with a handful of points.
+
+## The two-grid correction
+To solve $A_hu=f$:
+1. **Smooth** $\nu_1$ times. Weighted Jacobi with $\omega=\frac23$ (1D) or $\frac45$ (2D), or Gauss–Seidel.
+2. **Residual:** $r=f-A_hu$.
+3. **Restrict:** $r_{2h}=I_h^{2h}r$. Full weighting in 1D is $\frac14(1,2,1)$.
+4. **Coarse solve:** $A_{2h}e_{2h}=r_{2h}$.
+5. **Prolong and correct:** $u\leftarrow u+I_{2h}^he_{2h}$, by linear interpolation.
+6. **Smooth** $\nu_2$ times.
+
+Replacing step 4 by a recursive call gives the **V-cycle**; two recursive calls give the **W-cycle**. **Full multigrid** starts on the coarsest grid and uses each solution as the first guess for the next, reaching the accuracy of the discretisation in about one pass.
+
+{{lab:mg}}
+
+## Why it costs O(n)
+A V-cycle works on grids with $n,\ n/2^d,\ n/4^d,\dots$ points, so the total work is at most $\frac{2^d}{2^d-1}$ times that on the finest: a factor of 2 in 1D, $\frac43$ in 2D and $\frac87$ in 3D. And each cycle cuts the error by a factor of about 0.1 to 0.2 **whatever the mesh size**. A fixed number of cycles at $O(n)$ each is the best any solver can do.
+
+*Smoothing factor.* For weighted Jacobi in 1D, the mode $\theta$ is multiplied by $1-2\omega\sin^2\frac\theta2$. Over the high half, $\frac\pi2\le\theta\le\pi$, the largest value is $\max(|1-\omega|,|1-2\omega|)$, least at $\omega=\frac23$, where it is $\frac13$.
+
+## When it needs care
+Strong anisotropy, large jumps in the coefficients and dominant convection all break pointwise smoothing. Use line relaxation, coarsen only in the strongly coupled direction, or use **algebraic multigrid** (AMG), which builds the coarse levels from the matrix entries and needs no grid at all. AMG is the default pressure solver in several commercial flow codes. Multigrid is also an excellent preconditioner for CG.
+
+## Domain decomposition
+To use many processors, split the domain. **Schwarz methods** solve on overlapping pieces and swap boundary values: *alternating* takes the pieces in turn, *additive* does all at once and serves as a preconditioner. The convergence factor improves with overlap. With many subdomains, information crosses only one piece per iteration, so a small **coarse problem** is needed to keep iteration counts constant. **Schur complement** methods (FETI, BDDC) use non-overlapping pieces and iterate on the interface unknowns alone.
+
+```python
+import numpy as np
+def smooth(u, f, h, n):
+    for _ in range(n):
+        u[1:-1, 1:-1] += 0.8*((u[:-2, 1:-1] + u[2:, 1:-1] + u[1:-1, :-2] + u[1:-1, 2:] + h*h*f[1:-1, 1:-1])/4 - u[1:-1, 1:-1])
+def residual(u, f, h):
+    r = np.zeros_like(u)
+    r[1:-1, 1:-1] = f[1:-1, 1:-1] + (u[:-2, 1:-1] + u[2:, 1:-1] + u[1:-1, :-2] + u[1:-1, 2:] - 4*u[1:-1, 1:-1])/h**2
+    return r
+def vcycle(u, f, h):
+    if len(u) == 3: u[1, 1] = h*h*f[1, 1]/4; return u
+    smooth(u, f, h, 2); r = residual(u, f, h)
+    w = lambda a: (a[1:-2:2] + 2*a[2:-1:2] + a[3::2])/4                  # full weighting along axis 0
+    R = np.pad(w(w(r).T).T, 1)
+    e = vcycle(np.zeros_like(R), R, 2*h); E = np.zeros_like(u)
+    E[::2, ::2] = e; E[1::2, ::2] = (e[:-1] + e[1:])/2; E[:, 1::2] = (E[:, :-2:2] + E[:, 2::2])/2
+    u += E; smooth(u, f, h, 2); return u
+for N in (32, 64, 128, 256, 512):
+    f = np.random.default_rng(0).random((N + 1, N + 1)); u = np.zeros_like(f); r0 = np.linalg.norm(residual(u, f, 1/N)); k = 0
+    while (r := np.linalg.norm(residual(u, f, 1/N))) > 1e-8*r0: vcycle(u, f, 1/N); k += 1
+    print(f"{N:4d} x {N:<4d} {k} V-cycles, average factor {(r/r0)**(1/k):.3f}")
+```
+===py
+import math
+===problem A two-grid cycle by hand
+Solve $-u''=0$, $u(0)=u(1)=0$ on $h=\frac14$. The current guess has error $(e_1,e_2,e_3)=(1,2,1)$. Apply one coarse-grid correction with full weighting and linear interpolation.
+---
+**Residual.** $r=-A_he$ in terms of the error in the guess, with $\frac1{h^2}=16$:
+
+$A_he=16\,(2\cdot1-2,\ 2\cdot2-1-1,\ 2\cdot1-2)=(0,32,0)$, so $r=(0,-32,0)$.
+
+**Restrict.** The coarse grid has one interior point: $r_{2h}=\frac14(0+2(-32)+0)=-16$.
+
+**Coarse solve.** With $H=\frac12$: $\dfrac2{H^2}e_{2h}=8e_{2h}=-16$, so $e_{2h}=-2$.
+
+**Interpolate:** correction $(-1,-2,-1)$. The new error is $(0,0,0)$.
+
+The error was a piecewise linear function that the coarse grid holds exactly, so it vanished in one step. Error of the form $(1,0,-1)$ restricts to zero at the coarse point: this correction cannot see it, and the smoother must remove it. Each does what the other cannot.
+===problem Total work of a solver
+A 3D Poisson problem has $256^3$ unknowns. Each V-cycle uses 4 smoothing sweeps plus transfers worth 2 more sweeps, and cuts the error by 0.1. Compare the work for a $10^{-6}$ reduction with that of Gauss–Seidel.
+---
+Work per cycle: $6\times\dfrac{1}{1-1/8}=6\times\frac87=6.86$ sweeps. Six cycles give $10^{-6}$, for **41 sweeps**.
+
+Gauss–Seidel: $\rho=\cos^2\!\big(\frac\pi{257}\big)$ and $-\ln\rho=«-2*math.log(math.cos(math.pi/257))::.3e»$. Sweeps: $\dfrac{13.816}{«-2*math.log(math.cos(math.pi/257))::.3e»}\approx«13.8155/(-2*math.log(math.cos(math.pi/257)))::.0f»$.
+
+Multigrid is about «13.8155/(-2*math.log(math.cos(math.pi/257)))/41.1::.0f» times cheaper. At $512^3$ the ratio becomes four times larger, because Gauss–Seidel slows down and multigrid does not.
+===problem Alternating Schwarz in one dimension
+Solve $u''=0$ on $(0,1)$, $u(0)=0$, $u(1)=1$ with subdomains $(0,0.6)$ and $(0.4,1)$, starting from $u=0$ at $x=0.6$. Find the convergence factor.
+---
+Each subdomain solution is a straight line. Let $a_k$ be the value at $0.6$ and $b_k$ the value at $0.4$.
+
+**Left:** $b_k=\frac{0.4}{0.6}a_k=\frac23a_k$. **Right**, from $b_k$ at 0.4 to 1 at 1: $a_{k+1}=b_k+(1-b_k)\frac{0.2}{0.6}=\frac13+\frac23b_k$.
+
+So $a_{k+1}=\frac13+\frac49a_k$: $a=0,\ 0.3333,\ 0.4815,\ 0.5473,\ 0.5766,\dots\to0.6$.
+
+The error is multiplied by $\frac49$ each round. In general the factor is $\left(\dfrac{1-\delta}{1+\delta}\right)^2$ for overlap $\delta$, here $\delta=0.2$. Doubling the overlap to $0.4$ gives $0.184$. With no overlap the factor is 1 and nothing converges.
+===quiz Concepts
+Q Coarse grids help because smooth error on a coarse grid
+- vanishes
++ looks more oscillatory relative to the spacing
+- becomes random
+- needs no equations
+E Fewer points per wave means relaxation can act on it.
+Q The number of V-cycles needed for a fixed accuracy, as the mesh is refined,
+- doubles each time
+- grows like $\log n$
++ stays about constant
+- falls to one
+E That is what makes multigrid $O(n)$.
+Q With strong anisotropy, $u_{xx}+0.001u_{yy}$, pointwise smoothing fails because
+- the matrix is singular
++ error is smoothed only along the strong direction
+- the coarse grid is too small
+- interpolation is linear
+E Use line relaxation, or coarsen only in $x$.
+Q One-level Schwarz methods slow down with many subdomains because
+- the overlap vanishes
++ information travels only one subdomain per iteration
+- matrices become dense
+- memory runs out
+E A coarse problem carries it across the domain in one step.
+===quiz Calculations
+Q What is the work of a V-cycle in 2D relative to its finest level?
+= 4/3 ; .005 ; .4f
+E $1+\frac14+\frac1{16}+\dots=\frac43$.
+Q Full weighting $\frac14(1,2,1)$ of the residuals $4, 10, 8$?
+= 8 ; .001 ; .1f
+E $(4+20+8)/4=8$.
+Q A cycle has factor 0.08. How many cycles reduce the error by $10^{-8}$? Round up.
+= math.ceil(8*math.log(10)/-math.log(.08)) ; .001 ; .0f
+E $18.42/2.526=7.3$, so 8.
+Q Weighted Jacobi in 1D with $\omega=0.5$: by what factor is the mode $\theta=\frac\pi2$ multiplied?
+= .5 ; .001 ; .2f
+E $1-2(0.5)\sin^2\frac\pi4=0.5$.

@@ -1,0 +1,145 @@
+id: verification
+title: Verification, validation and uncertainty
+part: 8
+time: 50
+goals: Separate verification from validation | Test a code with a manufactured solution | Report a grid convergence index | Propagate uncertain inputs
+books: roache ferziger versteeg higham press hirsch
+===text
+## Two different questions
+**Verification:** are we solving the equations right? It is mathematics, and it can be settled without any experiment. **Validation:** are we solving the right equations? It compares the model with reality. Do them in that order. If numerical error is unknown, agreement with an experiment may be two errors cancelling.
+
+| Kind of error | Example | How it is found |
+|---|---|---|
+| Coding | A wrong sign | Verification of the code |
+| Discretisation | Too coarse a mesh | Grid refinement |
+| Iteration | Stopped too early | Tighter tolerance |
+| Rounding | Cancellation | Higher precision |
+| Model | Wrong turbulence model | Validation |
+| Input | Uncertain conductivity | Uncertainty analysis |
+
+## The method of manufactured solutions
+1. Choose a smooth function $u_m$ that exercises every term, such as $u_m=1+\sin(\pi x)\cos(\pi y)$.
+2. Put it into the PDE to get the source: $f=\mathcal L(u_m)$. Use computer algebra.
+3. Run the code with that source and with boundary data from $u_m$.
+4. Refine and check that the error falls at the theoretical order.
+
+The function need not be physical. If the observed order matches on a sequence of grids, coding errors that affect accuracy are very unlikely. This is the strictest test available for a PDE code.
+
+## Observed order and Richardson extrapolation
+Without an exact solution, use three grids with ratio $r=h_2/h_1=h_3/h_2$, where 1 is the finest:
+$$p=\frac{\ln\left(\dfrac{f_3-f_2}{f_2-f_1}\right)}{\ln r},\qquad f_{exact}\approx f_1+\frac{f_1-f_2}{r^p-1}.$$
+
+{{lab:gci}}
+
+## The grid convergence index
+Roache's GCI turns the difference between two grids into a standard error band:
+$$\mathrm{GCI}_{12}=F_s\,\frac{|\epsilon|}{r^p-1},\qquad\epsilon=\frac{f_2-f_1}{f_1},$$
+with safety factor $F_s=1.25$ for three or more grids and $3$ for two. Check that the results are in the **asymptotic range**: $\mathrm{GCI}_{23}\approx r^p\,\mathrm{GCI}_{12}$. If the differences do not shrink steadily, the grids are too coarse for any estimate.
+
+## Validation
+Compare the simulation $S$ with data $D$ through $E=S-D$ and the combined uncertainty $u_{val}=\sqrt{u_{num}^2+u_{input}^2+u_D^2}$. If $|E|\gg u_{val}$, the model is at fault. If $|E|<u_{val}$, the comparison cannot tell them apart, and only smaller uncertainties would teach you more.
+
+## Uncertain inputs
+For small, independent uncertainties, to first order,
+$$\sigma_f^2\approx\sum_i\Big(\frac{\partial f}{\partial x_i}\Big)^2\sigma_i^2.$$
+For large ones, sample. Latin hypercube sampling covers the space with fewer runs than plain Monte Carlo. **Polynomial chaos** fits an orthogonal polynomial to the response and gives the mean and variance directly. **Sobol indices** say which input is responsible for the spread.
+
+```python
+import numpy as np, sympy as sp
+x = sp.symbols("x"); um = 1 + sp.sin(sp.pi*x)*sp.exp(x); k = 1 + x**2
+fm = sp.lambdify(x, sp.simplify(-sp.diff(k*sp.diff(um, x), x)))
+u, K = sp.lambdify(x, um), sp.lambdify(x, k)
+def fv(n, bug=False):                              # -(k u')' = f, second-order scheme
+    h = 1/n; X = np.linspace(0, 1, n + 1); xf = X[:-1] + h/2
+    kf = K(X[:-1]) if bug else K(xf)               # the bug: k taken at the node, not the face
+    A = np.diag(kf[:-1] + kf[1:]) - np.diag(kf[1:-1], 1) - np.diag(kf[1:-1], -1)
+    b = h*h*fm(X[1:-1]); b[0] += kf[0]*u(0); b[-1] += kf[-1]*u(1)
+    return abs(np.linalg.solve(A, b) - u(X[1:-1])).max()
+for bug in (False, True):
+    e = [fv(n, bug) for n in (20, 40, 80)]
+    print("with bug" if bug else "correct ", [f"{v:.1e}" for v in e], "order", round(float(np.log2(e[1]/e[2])), 2))
+```
+===py
+import math
+f1,f2,f3=.9713,.9705,.9675
+p=math.log((f3-f2)/(f2-f1))/math.log(2);fx=f1+(f1-f2)/(2**p-1)
+g12=1.25*abs((f2-f1)/f1)/(2**p-1);g23=1.25*abs((f3-f2)/f2)/(2**p-1)
+===problem A grid convergence study
+A pressure recovery is computed as $0.9675$, $0.9705$ and $0.9713$ on grids of spacing 4, 2 and 1. Find the observed order, the extrapolated value and the GCI. Check the asymptotic range.
+---
+$f_3=0.9675$, $f_2=0.9705$, $f_1=0.9713$, $r=2$.
+
+**Order:** $p=\dfrac{\ln\left(\frac{-0.0030}{-0.0008}\right)}{\ln2}=\dfrac{\ln3.75}{\ln2}=«p::.3f»$, close to the formal 2.
+
+**Extrapolated:** $f\approx0.9713+\dfrac{0.0008}{2^{«p::.3f»}-1}=«fx::.5f»$.
+
+**GCI on the finest pair:** $\epsilon=\dfrac{-0.0008}{0.9713}$, so $\mathrm{GCI}_{12}=\dfrac{1.25\times0.000824}{2.75}=«100*g12::.4f»$ %.
+
+**On the coarse pair:** $\mathrm{GCI}_{23}=«100*g23::.4f»$ %.
+
+**Asymptotic check:** $\dfrac{\mathrm{GCI}_{23}}{r^p\,\mathrm{GCI}_{12}}=«g23/g12/2**p::.4f»\approx1$. The results are in the asymptotic range.
+
+**Report:** $0.9713$ with a numerical uncertainty of about $0.04\%$, or $0.9716$ after extrapolation.
+===problem A manufactured source term
+Find the source term that makes $u=\sin(\pi x)\,e^{-t}$ satisfy $u_t+uu_x=0.1u_{xx}+f$, and evaluate it at $x=0.25$, $t=0$.
+---
+$u_t=-\sin(\pi x)e^{-t}$, $\ u_x=\pi\cos(\pi x)e^{-t}$, $\ u_{xx}=-\pi^2\sin(\pi x)e^{-t}$. So
+$$f=-\sin(\pi x)e^{-t}+\pi\sin(\pi x)\cos(\pi x)e^{-2t}+0.1\pi^2\sin(\pi x)e^{-t}.$$
+At $x=\frac14$, $t=0$, $\sin=\cos=0.70711$. The three terms are $-0.70711$, $\frac\pi2=1.57080$ and $0.1\pi^2(0.70711)=«.1*math.pi**2*2**-.5::.5f»$, so $f=«-2**-.5+math.pi/2+.1*math.pi**2*2**-.5::.5f»$.
+
+The solution exercises the time derivative, the nonlinear term and the diffusion term together. A mistake in any of them would spoil the convergence order.
+===problem Which input matters most?
+Heat flow through a wall is $q=kA\Delta T/L$, with $k=0.8\pm0.08$ W/mK, $A=10\pm0.1$ m², $\Delta T=20\pm1$ K and $L=0.20\pm0.005$ m (one standard deviation). Find $q$ and its uncertainty.
+---
+$q=\dfrac{0.8\times10\times20}{0.2}=800$ W.
+
+For products and quotients, relative uncertainties add in squares:
+
+| Input | Relative | Squared | Share |
+|---|---:|---:|---:|
+| $k$ | 10% | $1.00\times10^{-2}$ | «100*.01/.013225::.0f»% |
+| $A$ | 1% | $0.01\times10^{-2}$ | «100*.0001/.013225::.0f»% |
+| $\Delta T$ | 5% | $0.25\times10^{-2}$ | «100*.0025/.013225::.0f»% |
+| $L$ | 2.5% | $0.0625\times10^{-2}$ | «100*.000625/.013225::.0f»% |
+
+Total $\sqrt{0.013225}=11.5\%$, so $q=800\pm92$ W.
+
+Three quarters of the variance comes from the conductivity. A better measurement of $k$ is worth far more than a finer mesh: a numerical error of 0.1% would be lost in this.
+===quiz Concepts
+Q Comparing a CFD drag value with a wind tunnel is
+- verification
++ validation
+- calibration of the mesh
+- Richardson extrapolation
+E It tests whether the equations describe reality.
+Q A second-order code shows order 1.0 on a manufactured solution. The best conclusion is that
+- the solution is unphysical
+- the grid is too fine
++ there is probably a bug or a first-order boundary treatment
+- rounding error dominates
+E The method is very good at finding exactly this.
+Q Drag on three grids is 0.30, 0.35, 0.28. You should
+- average them
+- extrapolate
++ use finer grids, since there is no steady convergence
+- report 0.28
+E The differences change sign and grow, so no order can be estimated.
+Q If $|S-D|$ is smaller than the combined uncertainty, then
+- the model is proved correct
++ the data cannot reveal a model error of that size
+- the mesh is too fine
+- the experiment is wrong
+E Agreement within uncertainty is not proof.
+===quiz Calculations
+Q $f_3=10.8,\ f_2=10.2,\ f_1=10.05$ with $r=2$. What is the observed order?
+= 2 ; .001 ; .2f
+E $\ln(0.6/0.15)/\ln2=2$.
+Q Extrapolate the values in the previous question.
+= 10 ; .0005 ; .3f
+E $10.05+\frac{10.05-10.2}{3}=10.00$.
+Q $\epsilon=1.2\%$, $r=2$, $p=2$, $F_s=1.25$. What is the GCI in percent?
+= .5 ; .001 ; .2f
+E $1.25\times1.2/3=0.5$.
+Q $f=x^2y$ with $x=3\pm0.03$ and $y=2\pm0.04$. What is the relative uncertainty of $f$ in percent?
+= math.sqrt(8) ; .005 ; .3f
+E $\sqrt{(2\times1)^2+2^2}=2.83\%$.

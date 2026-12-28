@@ -1,0 +1,138 @@
+{
+"id": "meshfree",
+"title": "Meshfree and particle methods",
+"part": 7,
+"time": 45,
+"goals": [
+"Interpolate scattered data with radial basis functions",
+"Solve PDEs without a mesh",
+"Compute densities and pressures with SPH",
+"Choose the shape parameter or smoothing length"
+],
+"books": [
+"fasshauer",
+"donea",
+"press",
+"hairer-gni",
+"quarteroni-pde"
+],
+"text": [
+{
+"t": "Why drop the mesh",
+"h": "<p>Meshing a complex 3D shape can take longer than solving on it. When material splashes, breaks or flows round moving parts, the mesh tangles. Meshfree methods need only points, plus a rule for which points interact.</p>\n"
+},
+{
+"t": "Radial basis functions",
+"h": "<p>For points <span class=\"m\">\\mathbf x_1,\\dots,\\mathbf x_N</span> in any dimension, set</p>\n<div class=\"eq\"><span class=\"m d\">s(\\mathbf x)=\\sum_jc_j\\,\\varphi(\\|\\mathbf x-\\mathbf x_j\\|),\\qquad A\\mathbf c=\\mathbf f,\\quad A_{ij}=\\varphi(\\|\\mathbf x_i-\\mathbf x_j\\|).</span></div>\n<div class=\"scroll\"><table>\n<thead>\n<tr>\n<th>Name</th>\n<th><span class=\"m\">\\varphi(r)</span></th>\n<th>Smoothness</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Gaussian</td>\n<td><span class=\"m\">e^{-(\\epsilon r)^2}</span></td>\n<td>Infinite</td>\n</tr>\n<tr>\n<td>Multiquadric</td>\n<td><span class=\"m\">\\sqrt{1+(\\epsilon r)^2}</span></td>\n<td>Infinite</td>\n</tr>\n<tr>\n<td>Inverse multiquadric</td>\n<td><span class=\"m\">1/\\sqrt{1+(\\epsilon r)^2}</span></td>\n<td>Infinite</td>\n</tr>\n<tr>\n<td>Thin plate spline</td>\n<td><span class=\"m\">r^2\\ln r</span></td>\n<td>Limited, no parameter</td>\n</tr>\n</tbody>\n</table></div>\n<p>For Gaussians and inverse multiquadrics <span class=\"m\">A</span> is positive definite for any set of distinct points. Polynomials cannot promise that in 2D.</p>\n<p><strong>The trade-off.</strong> A small shape parameter <span class=\"m\">\\epsilon</span> gives flat functions: accurate, but with <span class=\"m\">\\kappa(A)</span> exploding towards <span class=\"m\">10^{16}</span> and beyond. A large <span class=\"m\">\\epsilon</span> gives narrow spikes, well conditioned and inaccurate.</p>\n<div class=\"lab\" data-lab=\"rbf\"></div>\n"
+},
+{
+"t": "Solving PDEs",
+"h": "<p><strong>Kansa's method</strong> applies the operator to the basis: rows <span class=\"m\">\\mathcal L\\varphi(\\|\\mathbf x_i-\\mathbf x_j\\|)</span> at interior points and <span class=\"m\">\\varphi</span> itself at boundary points. It takes a few lines, in any geometry, but the matrix is dense. <strong>RBF-FD</strong> uses the same idea on 10 to 30 nearest neighbours to get finite-difference weights on scattered points. The matrix is then sparse, and the method scales.</p>\n"
+},
+{
+"t": "Smoothed particle hydrodynamics",
+"h": "<p>SPH follows moving blobs of fluid with mass <span class=\"m\">m_j</span>. A field is a weighted sum over neighbours:</p>\n<div class=\"eq\"><span class=\"m d\">\\langle A\\rangle_i=\\sum_j\\frac{m_j}{\\rho_j}A_jW(r_{ij},h),\\qquad\\rho_i=\\sum_jm_jW(r_{ij},h).</span></div>\n<p>The kernel <span class=\"m\">W</span> integrates to 1 and vanishes beyond about <span class=\"m\">2h</span>. The momentum equation</p>\n<div class=\"eq\"><span class=\"m d\">\\frac{d\\mathbf v_i}{dt}=-\\sum_jm_j\\Big(\\frac{p_i}{\\rho_i^2}+\\frac{p_j}{\\rho_j^2}\\Big)\\nabla_iW_{ij}+\\mathbf g</span></div>\n<p>is symmetric in <span class=\"m\">i</span> and <span class=\"m\">j</span>, so momentum is conserved exactly. Advection costs nothing and causes no numerical diffusion. Free surfaces need no tracking. The price is lower accuracy, trouble at walls, and 50 to 100 neighbours per particle in 3D. Verlet stepping (Chapter 13) is the usual partner.</p>\n<p>Relatives: the <strong>material point method</strong> (particles that borrow a grid each step), element-free Galerkin, and the discrete element method for grains.</p>\n<figure class=\"code\"><div class=\"codebar\"><span>Python</span><button class=\"copy\">Copy</button></div><pre><code>import numpy as np\nrng = np.random.default_rng(1)\ndef kansa(n, eps=3.0):                      # -lap(u) = f in the unit disk, u given on the rim\n    r, a = np.sqrt(rng.random(n)), 2*np.pi*rng.random(n); X = np.c_[r*np.cos(a), r*np.sin(a)]*0.97\n    b = 2*np.pi*np.arange(4*int(np.sqrt(n)))/(4*int(np.sqrt(n))); X = np.r_[X, np.c_[np.cos(b), np.sin(b)]]\n    u = lambda X: np.sin(2*X[:, 0])*np.exp(X[:, 1]); f = lambda X: 3*u(X)      # -(-4 + 1) u\n    phi = lambda R2: np.sqrt(1 + eps**2*R2)\n    neglap = lambda R2: -eps**2*(2 + eps**2*R2)/(1 + eps**2*R2)**1.5\n    D2 = ((X[:, None] - X[None])**2).sum(-1); inner = np.arange(len(X)) &lt; n\n    A = np.where(inner[:, None], neglap(D2), phi(D2)); c = np.linalg.solve(A, np.where(inner, f(X), u(X)))\n    s = np.linspace(-.7, .7, 15); T = np.array([(p, q) for p in s for q in s])\n    return abs(phi(((T[:, None] - X[None])**2).sum(-1)) @ c - u(T)).max(), np.linalg.cond(A)\nfor n in (25, 100, 400):\n    e, k = kansa(n); print(f&quot;{n:4d} random points: max error {e:.1e}, condition number {k:.0e}&quot;)</code></pre><div class=\"codebar\"><span>Output</span></div><pre class=\"out\">  25 random points: max error 2.9e-01, condition number 3e+04\n 100 random points: max error 3.3e-02, condition number 9e+06\n 400 random points: max error 3.0e-03, condition number 2e+10</pre></figure>\n"
+}
+],
+"problems": [
+{
+"t": "Gaussian interpolation on three points",
+"q": "<p>Interpolate <span class=\"m\">(0,1),(1,2),(2,0)</span> with <span class=\"m\">\\varphi=e^{-r^2}</span> and evaluate at <span class=\"m\">x=0.5</span>.</p>\n",
+"a": "<p>With <span class=\"m\">e^{-1}=0.36788</span> and <span class=\"m\">e^{-4}=0.01832</span>,</p>\n<div class=\"eq\"><span class=\"m d\">\\begin{pmatrix}1&amp;0.36788&amp;0.01832\\\\0.36788&amp;1&amp;0.36788\\\\0.01832&amp;0.36788&amp;1\\end{pmatrix}\\mathbf c=\\begin{pmatrix}1\\\\2\\\\0\\end{pmatrix}\\ \\Rightarrow\\ \\mathbf c=(0.1940,\\ 2.2320,\\ -0.8247).</span></div>\n<p>At <span class=\"m\">x=0.5</span> the distances are <span class=\"m\">0.5,0.5,1.5</span>:</p>\n<div class=\"eq\"><span class=\"m d\">s=0.7788(c_1+c_2)+0.1054\\,c_3=1.8025.</span></div>\n<p>The parabola through the same points gives 1.875 at <span class=\"m\">x=0.5</span>. Both are legitimate; between the data, the basis decides.</p>\n"
+},
+{
+"t": "Density from particles",
+"q": "<p>In 1D, water particles of mass <span class=\"m\">m=\\rho_0\\Delta x</span> sit at spacing <span class=\"m\">\\Delta x=0.1</span> m, with <span class=\"m\">\\rho_0=1000</span> and <span class=\"m\">h=0.12</span> m. Find the SPH density of an interior particle and of one at a free end. Use the cubic spline kernel <span class=\"m\">W=\\frac{2}{3h}\\big(1-\\frac32q^2+\\frac34q^3\\big)</span> for <span class=\"m\">q&lt;1</span>, <span class=\"m\">\\frac{1}{6h}(2-q)^3</span> for <span class=\"m\">1\\le q&lt;2</span>.</p>\n",
+"a": "<p><span class=\"m\">m=100</span> kg per unit area. Neighbours lie at <span class=\"m\">q=0,\\ 0.8333,\\ 1.6667</span>.</p>\n<p><span class=\"m\">W(0)=\\dfrac2{0.36}=5.5556</span>, <span class=\"m\">\\ W(0.8333)=2.1798</span>, <span class=\"m\">\\ W(1.6667)=0.0514</span>.</p>\n<p><strong>Interior:</strong> <span class=\"m\">\\rho=100\\,[5.5556+2(2.1798)+2(0.0514)]=1001.8</span> kg/m³, within 0.2 % of 1000.</p>\n<p><strong>At a free end,</strong> one side is missing: <span class=\"m\">\\rho=100\\,[5.5556+2.1798+0.0514]=778.7</span> kg/m³.</p>\n<p>That false drop near surfaces is a known weakness of SPH. Common fixes are ghost particles, renormalised kernels, or evolving density from <span class=\"m\">\\dot\\rho=-\\rho\\nabla\\cdot\\mathbf v</span> instead of summing.</p>\n"
+},
+{
+"t": "Time step for a dam break",
+"q": "<p>A dam-break simulation has water depth 0.6 m and particle spacing 1 cm, with <span class=\"m\">h=1.2</span> cm. SPH uses an artificial sound speed <span class=\"m\">c=10\\,v_{max}</span> to keep density changes near 1%. Estimate <span class=\"m\">\\Delta t</span> and the steps for 2 s.</p>\n",
+"a": "<p><span class=\"m\">v_{max}\\approx2\\sqrt{gH}=2\\sqrt{9.81\\times0.6}=4.85</span> m/s for the front, so <span class=\"m\">c\\approx48.5</span> m/s.</p>\n<p>Density variation is about <span class=\"m\">(v/c)^2=1\\%</span>, as intended.</p>\n<p><span class=\"m\">\\Delta t\\approx0.25\\dfrac h{c+v_{max}}=0.25\\dfrac{0.012}{53.4}=56</span> µs, so 2 s takes about 36 thousand steps.</p>\n<p>Using water's real sound speed, 1480 m/s, would take about 28 times more. The artificial compressibility is what makes the method affordable.</p>\n"
+}
+],
+"quizzes": [
+{
+"t": "Concepts",
+"q": [
+{
+"q": "Lowering the shape parameter <span class=\"m\">\\epsilon</span> of Gaussian RBFs usually",
+"o": [
+"improves both accuracy and conditioning",
+"improves accuracy but worsens conditioning",
+"worsens both",
+"has no effect"
+],
+"c": 1,
+"e": "Flat functions look alike, so the rows of <span class=\"m\">A</span> become nearly dependent."
+},
+{
+"q": "SPH conserves momentum exactly because",
+"o": [
+"the kernel is a Gaussian",
+"the force of <span class=\"m\">i</span> on <span class=\"m\">j</span> is minus the force of <span class=\"m\">j</span> on <span class=\"m\">i</span>",
+"the time step is small",
+"density is constant"
+],
+"c": 1,
+"e": "The pressure term is symmetric in <span class=\"m\">i,j</span> and <span class=\"m\">\\nabla W</span> is antisymmetric."
+},
+{
+"q": "Which problem suits SPH best?",
+"o": [
+"Steady heat conduction in a plate",
+"A breaking wave hitting a structure",
+"Laminar flow in a pipe",
+"Vibration of a beam"
+],
+"c": 1,
+"e": "Large deformation and a fragmenting free surface."
+},
+{
+"q": "RBF-FD improves on global RBF collocation mainly by",
+"o": [
+"using higher precision",
+"producing a sparse matrix from local neighbours",
+"needing a mesh",
+"avoiding boundary conditions"
+],
+"c": 1,
+"e": "Local stencils cost <span class=\"m\">O(N)</span> storage."
+}
+]
+},
+{
+"t": "Calculations",
+"q": [
+{
+"q": "What is the multiquadric <span class=\"m\">\\sqrt{1+(\\epsilon r)^2}</span> for <span class=\"m\">\\epsilon=2</span> and <span class=\"m\">r=1.5</span>?",
+"n": 3.1622777,
+"tol": 0.005,
+"show": "3.1623",
+"e": "<span class=\"m\">\\sqrt{1+9}=3.1623</span>."
+},
+{
+"q": "Cubic spline kernel in 1D with <span class=\"m\">h=0.5</span>. What is <span class=\"m\">W(0)</span>?",
+"n": 1.3333333,
+"tol": 0.005,
+"show": "1.3333",
+"e": "<span class=\"m\">\\frac2{3h}=1.3333</span>."
+},
+{
+"q": "Two points at distance 1 with <span class=\"m\">\\varphi=e^{-r^2}</span>. What is <span class=\"m\">\\kappa_2</span> of the <span class=\"m\">2\\times2</span> matrix?",
+"n": 2.1639534,
+"tol": 0.005,
+"show": "2.1640",
+"e": "The eigenvalues are <span class=\"m\">1\\pm e^{-1}</span>."
+},
+{
+"q": "Water at spacing 5 mm in 3D: what is the mass of one particle in milligrams?",
+"n": 125.0,
+"tol": 0.001,
+"show": "125",
+"e": "<span class=\"m\">1000\\times(0.005)^3=1.25\\times10^{-4}</span> kg."
+}
+]
+}
+]
+}

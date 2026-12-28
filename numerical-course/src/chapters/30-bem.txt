@@ -1,0 +1,130 @@
+id: bem
+title: Boundary element methods
+part: 7
+time: 45
+goals: Turn a PDE into a boundary integral equation | Assemble the influence matrices | Decide when a boundary method pays off | Explain fast multipole acceleration
+books: brebbia hildebrand kress quarteroni-pde strang-cse
+===text
+## Solving on the surface only
+If the equation is linear with constant coefficients, the solution inside is fixed by what happens on the boundary. The **boundary element method** (BEM) meshes only the boundary: curves for 2D problems, surfaces for 3D. Infinite domains cause no trouble, which makes it popular in acoustics, electrostatics, ship waves and fracture.
+
+## The fundamental solution
+A unit point source at $\mathbf y$ produces, for $-\nabla^2G=\delta$,
+$$G=-\frac1{2\pi}\ln r\ \ (2D),\qquad G=\frac1{4\pi r}\ \ (3D),\qquad r=|\mathbf x-\mathbf y|.$$
+
+## The boundary integral equation
+Apply Green's second identity to $u$ and $G$. With $q=\partial u/\partial n$ and $\nabla^2u=0$,
+$$c(\mathbf y)\,u(\mathbf y)+\int_\Gamma\frac{\partial G}{\partial n}u\,ds=\int_\Gamma G\,q\,ds,$$
+where $c=1$ inside, $\frac12$ on a smooth boundary, and $\frac{\theta}{2\pi}$ at a corner of interior angle $\theta$. On the boundary, half the data ($u$ or $q$ at each point) are given, and this equation supplies the other half.
+
+## Discretisation
+Split $\Gamma$ into $N$ elements with constant $u$ and $q$ on each, and collocate at the midpoints:
+$$\mathbf H\mathbf u=\mathbf G\mathbf q,\qquad G_{ij}=\int_{\Gamma_j}G\,ds,\quad H_{ij}=\tfrac12\delta_{ij}+\int_{\Gamma_j}\frac{\partial G}{\partial n}ds.$$
+Gauss quadrature serves for $i\ne j$. The diagonal has a singular integrand but a closed form. For a straight element of length $L$,
+$$G_{ii}=\frac L{2\pi}\Big(1-\ln\frac L2\Big),\qquad H_{ii}=\tfrac12.$$
+A constant $u$ has no flux, so every row of $\mathbf H$ must add to zero: a very useful check.
+
+{{lab:bem}}
+
+## Costs and trade-offs
+| | FEM | BEM |
+|---|---|---|
+| Unknowns in 3D | $O(n^3)$ | $O(n^2)$ |
+| Matrix | Sparse, symmetric | Dense, unsymmetric |
+| Infinite domain | Needs truncation | Natural |
+| Nonlinear or varying material | Natural | Hard |
+
+The dense matrix is the drawback: $N^2$ storage. The **fast multipole method** groups distant sources and replaces them by a short series, so a matrix–vector product costs $O(N)$ or $O(N\log N)$. Combined with GMRES, it handles millions of unknowns.
+
+```python
+import numpy as np
+def bem(P, known_u, u, q):
+    """Laplace inside polygon P (anticlockwise), constant elements."""
+    A, B = P, np.roll(P, -1, 0); M = (A + B)/2; d = B - A; L = np.hypot(*d.T)
+    n = np.c_[d[:, 1], -d[:, 0]]/L[:, None]; g, w = np.polynomial.legendre.leggauss(8)
+    X = M[:, None] + d[:, None]/2*g[None, :, None]            # quadrature points
+    R = X[None] - M[:, None, None]; r2 = (R**2).sum(-1)
+    G = (-np.log(r2)/(4*np.pi) @ w)*L/2
+    H = -((R*n[None, :, None]).sum(-1)/(2*np.pi*r2) @ w)*L/2
+    i = np.arange(len(P)); G[i, i] = L/(2*np.pi)*(1 - np.log(L/2)); H[i, i] = 0.5
+    K = np.where(known_u, -G, H); rhs = np.where(known_u, -H, G) @ np.where(known_u, u, q)
+    s = np.linalg.solve(K, rhs)
+    return M, np.where(known_u, u, s), np.where(known_u, s, q), H
+for m in (4, 8, 16):                                          # unit square, u = x^2 - y^2
+    t = np.arange(m)/m; o = np.zeros(m)
+    P = np.r_[np.c_[t, o], np.c_[o + 1, t], np.c_[1 - t, o + 1], np.c_[o, 1 - t]]
+    M = (P + np.roll(P, -1, 0))/2; u = M[:, 0]**2 - M[:, 1]**2
+    side = np.repeat([0, 1, 2, 3], m); q = np.choose(side, [0*u, 2 + 0*u, -2 + 0*u, 0*u])
+    _, U, Q, H = bem(P, side % 2 == 0, u, q)                  # u given on two sides, q on two
+    print(f"{4*m:3d} elements: max error in u {abs(U - u).max():.4f}, row sums of H {abs(H.sum(1)).max():.0e}")
+```
+===py
+import math
+Pq=np.array([[0.,0],[1,0],[1,1],[0,1]]);Mx=(Pq+np.roll(Pq,-1,0))/2
+_,_,Qq,Hq=bem(Pq,np.array([False,True,False,True]),np.array([0,100.,0,0]),np.zeros(4))
+_,Uq,_,_=bem(Pq,np.array([False,True,False,True]),np.array([0,100.,0,0]),np.zeros(4))
+===problem Influence coefficients on a square
+The boundary of the unit square is split into four elements, one a side. Find $G_{11}$ and $H_{12},H_{13},H_{14}$ for the bottom element, and check the row sum.
+---
+**Diagonal:** $L=1$, so $G_{11}=\dfrac1{2\pi}\left(1-\ln\frac12\right)=\dfrac{1.69315}{6.28319}=«(1+math.log(2))/2/math.pi::.5f»$.
+
+**Off-diagonal $H$.** The integral of $\partial G/\partial n$ along a segment equals $-\dfrac{\text{angle subtended}}{2\pi}$. From the midpoint of the bottom side, $(0.5,0)$:
+
+- the right side subtends $\arctan\frac1{0.5}=1.10715$ rad, so $H_{12}=-«math.atan(2)/2/math.pi::.5f»$. The left side is the same: $H_{14}=H_{12}$.
+- the top side subtends $2\arctan\frac{0.5}1=0.92730$ rad, so $H_{13}=-«math.atan(.5)/math.pi::.5f»$.
+
+**Row sum:** $0.5-2(«math.atan(2)/2/math.pi::.5f»)-«math.atan(.5)/math.pi::.5f»=0$. The angles seen from a boundary point add up to $\pi$, so the check always works.
+===problem Heat flow through a square
+On the same four elements, set $u=0$ on the left side, $u=100$ on the right, and insulate top and bottom. Compare with the exact solution $u=100x$.
+---
+Unknown: $u$ on the bottom and top, $q$ on the right and left. Solving $\mathbf{Hu}=\mathbf{Gq}$ gives
+
+«tab(['Side','$u$','$q$','Exact $u$','Exact $q$'],[('Bottom',Uq[0],Qq[0],50.,0.),('Right',Uq[1],Qq[1],100.,100.),('Top',Uq[2],Qq[2],50.,0.),('Left',Uq[3],Qq[3],0.,-100.)],['','.2f','.2f','.0f','.0f'])»
+
+The insulated sides get exactly 50, by symmetry. The fluxes balance, $q_R+q_L=0$, and miss the exact 100 by «abs(100-Qq[1])::.0f»%. Constant elements treat $u$ along the top as uniform when it really varies from 0 to 100, so four elements are very few. The code sample above shows the error falling as the elements shrink.
+===problem When is BEM worth it?
+A 3D acoustic problem needs 100 points along each edge of a cube. Compare the unknowns and matrix storage of FEM with 27 nonzeros per row and of dense BEM.
+---
+**FEM:** $100^3=10^6$ unknowns and $2.7\times10^7$ nonzeros, about 0.32 GB at 12 bytes each (value and column index).
+
+**BEM:** six faces give $6\times10^4$ unknowns. The dense matrix has $3.6\times10^9$ entries, or 29 GB in real double precision and 58 GB for the complex numbers that acoustics needs.
+
+Dense BEM has 17 times fewer unknowns and needs about 90 times more memory. With fast multipole, storage falls to a few hundred numbers per unknown, well under 1 GB. If the domain is the open air *outside* the cube, FEM would also need a large truncated region with an absorbing layer, and BEM is the clear choice.
+===quiz Concepts
+Q BEM needs a mesh of
+- the whole domain
++ the boundary only
+- the time axis
+- the frequency range
+E For linear, homogeneous equations the interior follows from the boundary data.
+Q The BEM matrix is
+- sparse and symmetric
++ dense and usually unsymmetric
+- diagonal
+- tridiagonal
+E Every boundary element influences every other.
+Q Each row of $\mathbf H$ adds to zero in an interior Laplace problem because
+- of rounding
++ constant $u$ has zero normal flux
+- the source is zero
+- $G$ is symmetric
+E Setting $u=1$, $q=0$ must satisfy $\mathbf{Hu}=\mathbf{Gq}$.
+Q BEM is a poor choice for
+- sound radiating into open air
+- a crack in an elastic body
++ a solid whose conductivity depends on temperature
+- electrostatics between conductors
+E No simple fundamental solution exists, and volume integrals come back.
+===quiz Calculations
+Q What is $c(\mathbf y)$ at a 90° interior corner?
+= .25 ; .001 ; .2f
+E $\frac{\pi/2}{2\pi}=\frac14$.
+Q What is $G_{ii}$ for a straight element of length 0.2?
+= .2/2/math.pi*(1-math.log(.1)) ; .005 ; .4f
+E $\frac{0.2}{2\pi}(1+2.3026)=0.1051$.
+Q An element subtends 0.6 rad at the collocation point. What is $|H_{ij}|$?
+= .3/math.pi ; .005 ; .4f
+E $0.6/2\pi=0.0955$.
+Q How many gigabytes does a dense real matrix of 20 000 unknowns take, at 8 bytes a number?
+= 3.2 ; .005 ; .1f
+E $4\times10^8\times8=3.2\times10^9$ bytes.

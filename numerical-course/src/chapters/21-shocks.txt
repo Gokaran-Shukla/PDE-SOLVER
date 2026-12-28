@@ -1,0 +1,147 @@
+id: shocks
+title: Conservation laws, shocks and Riemann solvers
+part: 5
+time: 60
+goals: Find shock speeds from the Rankine–Hugoniot condition | Solve the Riemann problem for Burgers' equation | Build Godunov-type schemes | Sharpen them with TVD limiters
+books: leveque-fvm toro hirsch blazek richtmyer tannehill
+===text
+## Smooth data, broken solutions
+The scalar conservation law $u_t+f(u)_x=0$ carries each value at speed $f'(u)$. For **Burgers' equation**, $f=\frac12u^2$, tall parts move faster and overtake low ones. The solution becomes multivalued at time $t_b=-1/\min u_0'(x)$. After that a **shock** forms, derivatives no longer exist, and the integral form of the law is the only one that still makes sense.
+
+## Shock speed
+Balance the flux across a moving jump:
+$$s=\frac{f(u_L)-f(u_R)}{u_L-u_R}\qquad\text{(Rankine–Hugoniot)}.$$
+For Burgers, $s=\frac12(u_L+u_R)$. Integral solutions are not unique, so an **entropy condition** picks the physical one: characteristics must run into a shock, $f'(u_L)>s>f'(u_R)$. If they run apart, the jump opens into a **rarefaction fan**.
+
+## Conservative schemes
+$$U_i^{n+1}=U_i^n-\frac{\Delta t}{\Delta x}\big(F_{i+1/2}-F_{i-1/2}\big).$$
+The **Lax–Wendroff theorem** says that if a conservative, consistent scheme converges, its limit is a weak solution, with the right shock speed. A nonconservative scheme can converge to a shock that moves at the wrong speed.
+
+## Godunov's method
+Treat the cell averages as a staircase. At each face there is a **Riemann problem** with constant states left and right. Solve it, and evaluate the flux at the face. For convex $f$:
+$$F(u_L,u_R)=\begin{cases}\min_{u_L\le u\le u_R}f(u)&u_L\le u_R\\\max_{u_R\le u\le u_L}f(u)&u_L>u_R.\end{cases}$$
+Approximate solvers cost less. The simplest is **Rusanov** (local Lax–Friedrichs):
+$$F=\tfrac12(f_L+f_R)-\tfrac12\,\max(|f'_L|,|f'_R|)\,(u_R-u_L).$$
+
+{{lab:burgers}}
+
+## Second order without wiggles
+Reconstruct a sloped profile in each cell: $u_{i+1/2}^L=U_i+\frac12\psi(r_i)(U_{i+1}-U_i)$ with $r_i=\dfrac{U_i-U_{i-1}}{U_{i+1}-U_i}$. The **limiter** $\psi$ switches the slope off near extremes and jumps.
+
+| Limiter | $\psi(r)$ | Character |
+|---|---|---|
+| Minmod | $\max(0,\min(1,r))$ | Most diffusive |
+| Van Leer | $\dfrac{r+\lvert r\rvert}{1+\lvert r\rvert}$ | Smooth |
+| Superbee | $\max(0,\min(2r,1),\min(r,2))$ | Sharpest, can square off smooth waves |
+
+Each is **TVD**: total variation $\sum|U_{i+1}-U_i|$ never grows, so no new extremes appear. WENO schemes go further, to fifth order, by blending several stencils with weights that depend on smoothness.
+
+## The Euler equations
+Gas dynamics is a system with $\mathbf U=(\rho,\rho u,E)^T$ and $\mathbf F=(\rho u,\rho u^2+p,u(E+p))^T$. Its characteristic speeds are $u-c$, $u$ and $u+c$, with $c=\sqrt{\gamma p/\rho}$. A Riemann problem opens into three waves: a shock or fan on each side and a contact in the middle. **HLLC** models all three and is a common default in compressible codes. **Roe's** solver linearises the problem and needs an entropy fix.
+
+```python
+import numpy as np
+def euler(n=200, T=0.2, g=1.4):                 # Sod's shock tube, HLL flux, minmod slopes
+    dx = 1/n; x = (np.arange(n) + .5)*dx; L = x < .5
+    U = np.array([np.where(L, 1, .125), 0*x, np.where(L, 1, .1)/(g - 1)])
+    prim = lambda U: (U[0], U[1]/U[0], (g - 1)*(U[2] - .5*U[1]**2/U[0]))
+    def flux(U): r, u, p = prim(U); return np.array([r*u, r*u*u + p, u*(U[2] + p)])
+    def rhs(U):
+        V = np.pad(U, ((0, 0), (2, 2)), "edge"); d = np.diff(V, axis=1); a, b = d[:, :-1], d[:, 1:]
+        s = np.where(a*b > 0, np.sign(a)*np.minimum(abs(a), abs(b)), 0); W = V[:, 1:-1]
+        A, B = (W + s/2)[:, :-1], (W - s/2)[:, 1:]
+        (ra, ua, pa), (rb, ub, pb) = prim(A), prim(B); ca, cb = np.sqrt(g*pa/ra), np.sqrt(g*pb/rb)
+        sl, sr = np.minimum(np.minimum(ua - ca, ub - cb), 0), np.maximum(np.maximum(ua + ca, ub + cb), 0)
+        F = (sr*flux(A) - sl*flux(B) + sl*sr*(B - A))/(sr - sl)
+        return -(F[:, 1:] - F[:, :-1])/dx
+    t = 0
+    while t < T - 1e-12:
+        r, u, p = prim(U); dt = min(.4*dx/(abs(u) + np.sqrt(g*p/r)).max(), T - t)
+        V = U + dt*rhs(U); U = .5*(U + V + dt*rhs(V)); t += dt
+    return x, prim(U)
+x, (r, u, p) = euler()
+i = np.argmin(abs(x - .6)); j = np.argmin(abs(x - .75))
+print(f"between fan and contact: rho={r[i]:.4f} (exact 0.4263)  p={p[i]:.4f} (exact 0.3031)")
+print(f"behind the shock:        rho={r[j]:.4f} (exact 0.2656)  u={u[j]:.4f} (exact 0.9275)")
+```
+===py
+import math
+def god(l,r):
+    f=lambda u:u*u/2
+    if l<=r: return 0. if l<=0<=r else min(f(l),f(r))
+    return max(f(l),f(r))
+U=np.array([2.,2,2,0,0,0]);G=[(0,*U)]
+for k in range(1,5):
+    V=np.concatenate([[2.],U,[0.]]);F=[god(V[i],V[i+1]) for i in range(7)];U=U-.25*np.diff(F);G.append((k,*U))
+vl=lambda r:(r+abs(r))/(1+abs(r))
+===problem Breaking time and shock path
+For Burgers' equation with $u_0=1$ for $x<0$, $1-x$ on $[0,1]$ and $0$ for $x>1$, find when and where the shock forms and where it is at $t=3$.
+---
+On the ramp $u_0'=-1$, so $t_b=-1/(-1)=1$.
+
+**Before breaking,** the characteristic from $x_0$ follows $x=x_0+(1-x_0)t$. At $t=1$ every one of them reaches $x=1$, so the whole ramp steepens into a jump at $(x,t)=(1,1)$.
+
+**After,** $s=\frac12(1+0)=\frac12$, so $x_s(t)=1+\frac12(t-1)$ and $x_s(3)=2$.
+
+**Check by conservation.** The amount of $u$ to the right of $x=0$ starts at $\frac12$ and grows by the inflow $f(1)=\frac12$ per unit time: $\frac12+\frac32=2$ at $t=3$. The profile holds $1\times x_s=2$. They agree.
+===problem Godunov's method on a moving shock
+Apply Godunov's scheme to Burgers' equation with $U=(2,2,2,0,0,0)$ and $\Delta t/\Delta x=0.25$ for four steps.
+---
+The CFL number is $\max|u|\Delta t/\Delta x=0.5$, so the scheme is stable. At the jump $u_L=2>u_R=0$, so $F=\max(f)=2$. The first cell past the jump becomes $0-0.25(0-2)=0.5$.
+
+«tab(['$n$']+[f'$U_{i}$' for i in range(1,7)],G,['d']+['.4f']*6)»
+
+Each step adds $0.25\times2=0.5$ to the total: $6,\,6.5,\,7,\,7.5,\,8$, whatever the shape of the profile. After four steps the amount to the right of the original jump is 2, equal to one full cell of height 2. So the shock moved one cell in four steps: speed $\frac{\Delta x}{4\Delta t}=1=\frac{2+0}2$, exactly the Rankine–Hugoniot value.
+===problem Limited reconstruction
+Cell averages are $U=(1,2,5)$. Find the right face value of the middle cell with minmod, van Leer and superbee, and compare with the unlimited central value.
+---
+$r=\dfrac{2-1}{5-2}=\dfrac13$ and $U_{i+1}-U_i=3$.
+
+«tab(['Limiter','$\\psi(1/3)$','Face value $2+1.5\\psi$'],[('Minmod',1/3,2.5),('Van Leer',vl(1/3),2+1.5*vl(1/3)),('Superbee',2/3,3.0),('Central, no limiter',1.0,3.5)],['','.4f','.3f'])»
+
+If the averages were $(1,2,0)$, then $r=-\frac12$, and all three limiters give $\psi=0$: a local maximum is kept flat, so no overshoot can grow.
+===problem Jump across a normal shock
+Air ($\gamma=1.4$) at Mach 2 passes through a normal shock. Find the pressure ratio, density ratio and downstream Mach number.
+---
+$$\frac{p_2}{p_1}=1+\frac{2\gamma}{\gamma+1}(M_1^2-1)=1+\frac{2.8}{2.4}(3)=«1+2.8/2.4*3::.3f»$$
+$$\frac{\rho_2}{\rho_1}=\frac{(\gamma+1)M_1^2}{(\gamma-1)M_1^2+2}=\frac{2.4\times4}{0.4\times4+2}=«9.6/3.6::.4f»$$
+$$M_2^2=\frac{1+\frac{\gamma-1}2M_1^2}{\gamma M_1^2-\frac{\gamma-1}2}=\frac{1.8}{5.4}\ \Rightarrow\ M_2=«math.sqrt(1.8/5.4)::.4f».$$
+Any compressible code should reproduce these three numbers. They are the standard first test case.
+===quiz Concepts
+Q A nonconservative scheme for a problem with shocks may
+- fail to run
++ converge to a shock with the wrong speed
+- conserve mass exactly
+- always overshoot
+E Only the conservative form guarantees the Rankine–Hugoniot speed in the limit.
+Q For Burgers with $u_L=0$ and $u_R=1$, the physical solution is
+- a shock with speed 1/2
++ a rarefaction fan
+- constant
+- undefined
+E Characteristics spread apart, so a shock would violate the entropy condition.
+Q At a local maximum, a TVD limiter sets the slope to
+- the central slope
+- the largest one-sided slope
++ zero
+- infinity
+E $r<0$ gives $\psi=0$, which drops the scheme to first order there.
+Q In Sod's shock tube, across the contact discontinuity
+- pressure jumps
+- velocity jumps
++ only density (and temperature) jumps
+- nothing jumps
+E Pressure and velocity are continuous at a contact.
+===quiz Calculations
+Q What is the shock speed for Burgers with $u_L=3$ and $u_R=-1$?
+= 1 ; .001 ; .1f
+E $\frac12(3-1)=1$.
+Q Traffic flow has $f=u(1-u)$. A queue has $u_L=0.4$ and $u_R=1$. What is the shock speed?
+= -.4 ; .003 ; .2f
+E $s=\frac{0.24-0}{0.4-1}=-0.4$: the queue grows backwards.
+Q What is the Rusanov flux for Burgers with $u_L=2$ and $u_R=1$?
+= 2.25 ; .001 ; .3f
+E $\frac12(2+0.5)-\frac12(2)(1-2)=1.25+1=2.25$.
+Q Air at 300 K has $c=347$ m/s and flows at 200 m/s. With $\Delta x=1$ mm and CFL 0.8, what is $\Delta t$ in microseconds?
+= .8*.001/547*1e6 ; .005 ; .3f
+E $\Delta t=0.8\cdot10^{-3}/(200+347)=1.46$ µs.
