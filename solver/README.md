@@ -16,13 +16,16 @@ Plain JavaScript: no libraries and no build step.
   Automatic triangle and tetrahedron meshes, local refinement, several materials, periodic sides.
 - **Finite elements.** Linear and quadratic, steady state, time-dependent (BDF2, Newmark, adaptive steps) and eigenvalues.
 - **Finite volumes.** Second order, for shocks and other conservation laws.
+- **Several cores.** Finite volume runs use all cores in the browser. For large models of either kind, the
+  [parallel solver](parallel/README.md) runs the same models as compiled code on many cores or machines.
 - **Direct sparse solver.** Multifrontal LU with nested dissection and pivoting.
 - **Accuracy tools.** Compare with an exact solution and run a convergence study.
 
 ## What it does not do yet
 
 Turbulence models, contact and plasticity, imported CAD, freely shaped 3D parts, moving meshes, and
-implicit finite volumes. The browser limits models to about 250,000 unknowns, and far fewer in 3D.
+implicit finite volumes. The browser limits models to about 250,000 unknowns, and far fewer in 3D;
+the parallel solver goes to many millions.
 
 ## Checks
 
@@ -40,7 +43,7 @@ implicit finite volumes. The browser limits models to about 250,000 unknowns, an
 ## Files
 
 `js/expr.js` expressions and symbolic derivatives, `js/pde.js` equations to weak form, `js/mesh.js` meshing,
-`js/lu.js` sparse solver, `js/fem.js` finite elements, `js/fvm.js` finite volumes, `js/solve.js` running and evaluating,
+`js/lu.js` sparse solver, `js/fem.js` finite elements, `js/fvm.js` finite volumes, `js/parallel.js` several cores, `js/solve.js` running and evaluating,
 `js/presets.js` examples, `js/view.js` drawing, `js/app.js` the screen.
 
 To use the solver from code: `PDE.run(model)`. Each entry in `js/presets.js` is a complete model.

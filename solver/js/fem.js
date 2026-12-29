@@ -254,5 +254,5 @@
       for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) { if (Math.abs(a[p][q]) < 1e-300) continue; const th = (a[q][q] - a[p][p]) / (2 * a[p][q]), t = (th >= 0 ? 1 : -1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c; for (let k = 0; k < n; k++) { const u = a[k][p], v = a[k][q]; a[k][p] = c * u - s * v; a[k][q] = s * u + c * v; } for (let k = 0; k < n; k++) { const u = a[p][k], v = a[q][k]; a[p][k] = c * u - s * v; a[q][k] = s * u + c * v; } for (let k = 0; k < n; k++) { const u = Z[k][p], v = Z[k][q]; Z[k][p] = c * u - s * v; Z[k][q] = s * u + c * v; } }
     } return { w: a.map((r, i) => r[i]), Z };
   }
-  P.fem = { Problem, space, finish, points, fillAt, shape, slotter, nV, F0, FB, Q, EDGES, BASE };
+  P.fem = { Problem, kernel, space, finish, points, fillAt, shape, slotter, nV, F0, FB, Q, EDGES, BASE };
 })(typeof self !== 'undefined' ? self : globalThis);

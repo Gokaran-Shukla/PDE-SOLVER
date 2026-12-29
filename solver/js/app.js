@@ -59,7 +59,7 @@ ${conv ? `<div class="scroll"><table><thead><tr><th>Size</th>${Object.keys(conv[
     else if (d.type === 'progress') { prog = d; runbar(); }
     else if (d.type === 'convergence') { conv = d.rows; done('Convergence study finished'); }
     else if (d.type === 'error') { problem = d.message; done(''); }
-    else if (d.type === 'done') { res.stats = d.stats; cache.delete('range'); done(`${d.stats.unknowns.toLocaleString('en')} unknowns, ${d.stats.elements.toLocaleString('en')} elements, ${d.stats.seconds.toFixed(1)} s`); tools(); draw(); }
+    else if (d.type === 'done') { res.stats = d.stats; cache.delete('range'); done(`${d.stats.unknowns.toLocaleString('en')} unknowns, ${d.stats.elements.toLocaleString('en')} elements, ${d.stats.seconds.toFixed(1)} s${d.stats.cores ? ` on ${d.stats.cores} cores` : ""}`); tools(); draw(); }
   }
   function done(t) { busy = false; msg = t; if (worker) { worker.terminate(); worker = null; } form(); }
   function solve(cmd = 'solve') {

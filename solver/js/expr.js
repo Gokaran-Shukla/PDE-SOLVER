@@ -163,7 +163,7 @@
   // forbids that, falls back to a small register machine with the same results.
   let canGen = true; try { new Function('return 1')(); } catch (e) { canGen = false; }
   const H = { erf, noise };
-  function compile(list, slot, forceTape) {
+  function tape(list, slot) { // straight-line program shared by every back end
     const code = [], key = new Map(), seen = new Map();
     const put = (k, op, a) => { let r = key.get(k); if (r === undefined) { r = code.length; code.push([op, a]); key.set(k, r); } return r; };
     const go = e => {
@@ -183,7 +183,10 @@
       }
       seen.set(e, r); return r;
     };
-    const outs = list.map(go);
+    const outs = list.map(go); return { code, outs };
+  }
+  function compile(list, slot, forceTape) {
+    const { code, outs } = tape(list, slot);
     if (canGen && !forceTape) {
       const B = { '+': '+', '-': '-', '*': '*', '/': '/' }, L = [];
       code.forEach(([op, a], i) => {
@@ -212,5 +215,5 @@
       for (let i = 0; i < outs.length; i++) O[i] = R[outs[i]];
     };
   }
-  P.x = { num, vr, isN, call, add, sub, mul, div, neg, pow, fn, rebuild, parse, diff, vars, str, compile, FUN: F, CMP, erf };
+  P.x = { num, vr, isN, call, add, sub, mul, div, neg, pow, fn, rebuild, parse, diff, vars, str, tape, compile, FUN: F, CMP, erf };
 })(typeof self !== 'undefined' ? self : globalThis);
