@@ -1,0 +1,33 @@
+@@
+import numpy as np
+nu, steps = 0.5, 3
+U0 = np.array([1., 1, 1, 0, 0, 0, 0])
+#---
+up, lw = U0.copy(), U0.copy()
+for n in range(1, steps + 1):
+    up[1:] = up[1:] - nu*(up[1:] - up[:-1])
+    lw[1:-1] = lw[1:-1] - nu/2*(lw[2:] - lw[:-2]) + nu**2/2*(lw[2:] - 2*lw[1:-1] + lw[:-2])
+    print(n, "upwind", up.round(3), " Lax-Wendroff", lw.round(3))
+plot(np.arange(7), U0, "start"); plot(np.arange(7), up, "upwind"); plot(np.arange(7), lw, "Lax-Wendroff")
+@@
+import numpy as np
+nu, points = 0.5, 8
+#---
+th = 2*np.pi/points
+g = {"upwind": 1 - nu*(1 - np.exp(-1j*th)),
+     "Lax-Wendroff": 1 - 1j*nu*np.sin(th) - nu**2*(1 - np.cos(th))}
+for name, v in g.items():
+    print(f"{name:13s} |g|={abs(v):.5f}  after 100 steps {abs(v)**100:.1e}  relative speed {-np.angle(v)/(nu*th):.3f}")
+@@
+import numpy as np
+nu, nodes = 1.0, 5                    # try 41 nodes and 15 steps
+steps = 2
+#---
+old = np.zeros(nodes); old[nodes//2] = 1.0
+d2 = lambda u: u[:-2] - 2*u[1:-1] + u[2:]
+u = old.copy(); u[1:-1] += nu**2/2*d2(old)
+print(1, u)
+for n in range(2, steps + 1):
+    new = np.zeros(nodes); new[1:-1] = 2*u[1:-1] - old[1:-1] + nu**2*d2(u)
+    old, u = u, new; print(n, u)
+plot(np.arange(nodes), u, "string")

@@ -43,7 +43,7 @@ import numpy as np
 import scipy.sparse as sp
 rng = np.random.default_rng(0)
 # 1. sparse against dense
-n = 4000; T = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(n, n), format="csr"); D = T.toarray(); v = rng.random(n)
+n = 4000; T = sp.diags([-1., 2., -1.], [-1, 0, 1], shape=(n, n), format="csr"); D = T.toarray(); v = rng.random(n)
 print(f"dense {D.nbytes/1e6:.0f} MB, CSR {(T.data.nbytes + T.indices.nbytes + T.indptr.nbytes)/1e6:.2f} MB, same product: {np.allclose(D @ v, T @ v)}")
 # 2. POD of an advected-diffused pulse
 x = np.linspace(0, 1, 400); X = np.array([np.exp(-(x - .3 - .4*t)**2/(.004 + .02*t))/np.sqrt(1 + 5*t) for t in np.linspace(0, 1, 60)]).T

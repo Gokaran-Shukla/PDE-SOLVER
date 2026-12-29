@@ -1,0 +1,37 @@
+@@
+import numpy as np
+n, dt = 2, 0.05                       # two elements, one backward Euler step
+#---
+h = 1/n; m = n - 1; I = np.eye(m); S = np.eye(m, k=1) + np.eye(m, k=-1)
+K = (2*I - S)/h
+u0 = np.sin(np.pi*np.linspace(0, 1, n + 1)[1:-1])
+for name, M in (("consistent", h/6*(4*I + S)), ("lumped", h*I)):
+    u = np.linalg.solve(M + dt*K, M @ u0)
+    print(f"{name:10s} centre value {u[m//2]:.5f}")
+print(f"exact      centre value {np.exp(-np.pi**2*dt):.5f}")
+@@
+q, U = 1.5, 0.0
+#---
+print("Newton")
+for k in range(1, 8):
+    R = U + U*U/2 - q
+    if abs(R) < 1e-10: break
+    U -= R/(1 + U); print(f"  {k}  U={U:.6f}")
+print("Picard, with the average conductivity")
+V = 0.0
+for k in range(1, 8):
+    V = q/(1 + V/2); print(f"  {k}  U={V:.6f}")
+@@
+import numpy as np
+a, k, h = 1.0, 0.01, 0.1
+#---
+Pe = a*h/(2*k); beta = 1/np.tanh(Pe) - 1/Pe; tau = h/(2*a)*beta
+print(f"Pe = {Pe:.1f}, beta = {beta:.6f}, tau = {tau:.5f}, added diffusion {tau*a*a:.5f}")
+def solve(extra):                     # u(0) = 0, u(1) = 1
+    n = round(1/h); K = k + extra; m = n - 1
+    A = np.diag([2*K/h]*m) + np.diag([a/2 - K/h]*(m-1), 1) + np.diag([-a/2 - K/h]*(m-1), -1)
+    b = np.zeros(m); b[-1] = K/h - a/2
+    return np.r_[0, np.linalg.solve(A, b), 1]
+x = np.linspace(0, 1, round(1/h) + 1); exact = np.expm1(a*x/k)/np.expm1(a/k)
+for name, e in (("Galerkin", 0), ("SUPG", tau*a*a), ("full upwind", a*h/2)):
+    u = solve(e); plot(x, u, name); print(f"{name:11s} largest nodal error {abs(u - exact).max():.1e}")

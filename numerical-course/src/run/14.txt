@@ -1,0 +1,35 @@
+@@
+import numpy as np
+lam, h = -30.0, 0.1
+#---
+z = h*lam
+R = {"explicit Euler": 1 + z, "backward Euler": 1/(1 - z), "trapezoid": (1 + z/2)/(1 - z/2)}
+t = h*np.arange(6)
+for name, r in R.items():
+    print(f"{name:15s} factor {r:6.2f}  ", (r**np.arange(6)).round(6))
+print("exact", np.exp(lam*t))
+plot(t, R["backward Euler"]**np.arange(6), "backward Euler", kind="both")
+plot(t, R["trapezoid"]**np.arange(6), "trapezoid", kind="both")
+@@
+import numpy as np
+A = np.array([[-101., 100], [1, -2]])
+#---
+lam = np.sort(np.linalg.eigvals(A).real)
+fast = abs(lam).max()
+print("eigenvalues", lam.round(6), f" stiffness ratio {fast/abs(lam).min():.0f}")
+print(f"largest step: Euler {2/fast:.5f}, RK4 {2.785/fast:.5f}")
+for h in (0.019, 0.020):
+    y = np.array([1., 0])
+    for _ in range(500): y = y + h*A @ y
+    print(f"h={h}: size after 500 steps {np.linalg.norm(y):.1e}")
+@@
+h, old = 0.5, 1.0                     # y' = -y^3
+#---
+y = old
+for k in range(1, 6):
+    step = (y + h*y**3 - old)/(1 + 3*h*y*y)
+    y -= step
+    print(f"{k}  y={y:.6f}")
+    if abs(step) < 1e-12: break
+exact = 1/(1 + 2*h)**.5
+print(f"exact {exact:.6f}, error {y - exact:.3f}")

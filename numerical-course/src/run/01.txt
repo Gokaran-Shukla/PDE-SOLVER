@@ -1,0 +1,42 @@
+@@
+import math
+b, c = -1e8, 1.0                      # x^2 + b x + c = 0
+#---
+root = math.sqrt(b*b - 4*c)
+textbook = (-b - root)/2
+q = (-b + root)/2
+stable = c/q                          # product of the roots is c
+print(f"textbook smaller root  {textbook:.6e}")
+print(f"stable smaller root    {stable:.6e}")
+print(f"relative error of the textbook value {abs(textbook - stable)/stable:.1%}")
+@@
+import math
+x = 1e-8
+#---
+direct = (1 - math.cos(x))/x**2
+better = 0.5*(math.sin(x/2)/(x/2))**2
+print("direct   ", direct)
+print("rewritten", better)
+for x in (1e-2, 1e-4, 1e-6, 1e-7):
+    print(f"x = {x:.0e}: direct {(1 - math.cos(x))/x**2:.10f}, rewritten {0.5*(math.sin(x/2)/(x/2))**2:.10f}")
+@@
+import math
+x = 1.57
+#---
+t = math.tan(x)
+kappa = abs(x*(1 + t*t)/t)
+print(f"tan x = {t:.4f}, condition number = {kappa:.1f}")
+print(f"digits lost = {math.log10(kappa):.1f}")
+dx = 1e-6*x                           # test it with a small change
+print(f"measured amplification = {abs(math.tan(x + dx) - t)/t/1e-6:.1f}")
+@@
+import numpy as np
+u = 1.11e-16
+#---
+h_best = (3*u)**(1/3)
+print(f"predicted best h = {h_best:.2e}, error there = {h_best**2/6 + u/h_best:.2e}")
+h = 10.0**np.arange(-1, -13, -1)
+error = abs((np.exp(h) - np.exp(-h))/(2*h) - 1)
+for a, e in zip(h, error): print(f"h = {a:.0e}  measured error {e:.1e}")
+plot(h, error, "measured error", log="xy")
+plot(h, h**2/6 + u/h, "h²/6 + u/h", log="xy")

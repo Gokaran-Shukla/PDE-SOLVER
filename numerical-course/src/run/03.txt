@@ -1,0 +1,49 @@
+@@
+import numpy as np
+A = np.array([[2., 1, 1], [4, -6, 0], [-2, 7, 2]])
+b = np.array([5., -2, 9])
+#---
+n = 3; U = A.copy(); L = np.eye(n)
+for k in range(n - 1):
+    for i in range(k + 1, n):
+        L[i, k] = U[i, k]/U[k, k]
+        U[i] -= L[i, k]*U[k]
+y = np.zeros(n)
+for i in range(n): y[i] = b[i] - L[i, :i] @ y[:i]
+x = np.zeros(n)
+for i in reversed(range(n)): x[i] = (y[i] - U[i, i+1:] @ x[i+1:])/U[i, i]
+print("L =\n", L, "\nU =\n", U)
+print("y =", y, " x =", x, " residual =", b - A @ x)
+@@
+import numpy as np
+A = np.array([[4., 2, 2], [2, 5, 3], [2, 3, 6]])
+#---
+n = 3; G = np.zeros((n, n))
+for j in range(n):
+    G[j, j] = np.sqrt(A[j, j] - G[j, :j] @ G[j, :j])
+    for i in range(j + 1, n):
+        G[i, j] = (A[i, j] - G[i, :j] @ G[j, :j])/G[j, j]
+print("G =\n", G)
+print("G G^T - A =\n", G @ G.T - A)
+@@
+n = 4
+a, b, c, d = [-1.]*n, [2.]*n, [-1.]*n, [1.]*n     # sub, main, super, right side
+#---
+cp, dp = [0]*n, [0]*n
+for i in range(n):
+    m = b[i] - (a[i]*cp[i-1] if i else 0)
+    cp[i] = c[i]/m
+    dp[i] = (d[i] - (a[i]*dp[i-1] if i else 0))/m
+x = dp[:]
+for i in reversed(range(n - 1)): x[i] = dp[i] - cp[i]*x[i+1]
+print("c' =", [round(v, 6) for v in cp])
+print("d' =", [round(v, 6) for v in dp])
+print("x  =", [round(v, 6) for v in x])
+@@
+import numpy as np
+A = np.array([[1, .99], [.99, .98]])
+#---
+print("inverse =\n", np.linalg.inv(A).round(1))
+print(f"condition number {np.linalg.cond(A, np.inf):.0f}")
+for b in ([1.99, 1.97], [1.989, 1.971]):
+    print("b =", b, " x =", np.linalg.solve(A, b).round(2))

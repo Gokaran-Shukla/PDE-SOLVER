@@ -1,0 +1,30 @@
+@@
+import numpy as np
+x = np.array([0., 1, 2]); y = np.array([1., 2, 0]); eps = 1.0
+#---
+phi = lambda r: np.exp(-(eps*r)**2)
+c = np.linalg.solve(phi(x[:, None] - x), y)
+s = lambda t: phi(np.asarray(t)[..., None] - x) @ c
+print("c =", c.round(4), f" s(0.5) = {float(s(.5)):.4f}")
+t = np.linspace(-.5, 2.5, 80)
+plot(t, s(t), "Gaussian interpolant"); plot(t, np.polyval(np.polyfit(x, y, 2), t), "parabola"); plot(x, y, "data", kind="dots")
+@@
+import numpy as np
+dx, h, rho0 = 0.1, 0.12, 1000.0
+#---
+def W(r):
+    q = abs(r)/h
+    return 2/(3*h)*np.where(q < 1, 1 - 1.5*q**2 + .75*q**3, np.where(q < 2, .25*np.clip(2 - q, 0, 2)**3, 0))
+print("W at the three distances", W(np.array([0, dx, 2*dx])).round(4))
+x = dx*np.arange(21)
+rho = rho0*dx*W(x[:, None] - x).sum(1)
+print(f"interior {rho[10]:.1f}, free end {rho[0]:.1f} kg/m3")
+plot(x, rho, "SPH density", kind="both")
+@@
+import math
+H, h, T = 0.6, 0.012, 2.0
+#---
+v = 2*math.sqrt(9.81*H); c = 10*v
+dt = 0.25*h/(c + v)
+print(f"front speed {v:.2f} m/s, sound speed {c:.1f} m/s")
+print(f"time step {dt*1e6:.0f} microseconds, {T/dt:.0f} steps")

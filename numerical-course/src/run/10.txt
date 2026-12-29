@@ -1,0 +1,31 @@
+@@
+import numpy as np
+f, x, h, exact = np.sin, 1.0, 0.1, np.cos(1.0)
+#---
+D = {"forward":    ((f(x+h) - f(x))/h,                                  -h/2*np.sin(1)),
+     "central":    ((f(x+h) - f(x-h))/(2*h),                            -h**2/6*np.cos(1)),
+     "five-point": ((-f(x+2*h) + 8*f(x+h) - 8*f(x-h) + f(x-2*h))/(12*h), -h**4/30*np.cos(1))}
+for name, (v, predicted) in D.items():
+    print(f"{name:10s} {v:.8f}  error {v - exact:9.2e}  predicted {predicted:9.2e}")
+@@
+import numpy as np
+f, x = np.exp, 1.0
+#---
+D = lambda h: (f(x + h) - f(x - h))/(2*h)
+R = [[D(.4)], [D(.2)], [D(.1)]]
+for k in range(1, 3):
+    for j in range(1, k + 1):
+        R[k].append(R[k][j-1] + (R[k][j-1] - R[k-1][j-1])/(4**j - 1))
+for row in R: print("  ".join(f"{v:.8f}" for v in row))
+print("errors in the last row", ", ".join(f"{v - np.e:.1e}" for v in R[-1]))
+@@
+import numpy as np
+f = lambda x: np.exp(x)/np.sqrt(np.sin(x)**3 + np.cos(x)**3)
+x = 1.5
+#---
+best = f(x + 1e-20j).imag/1e-20
+print(f"complex step {best:.13f}")
+H = 10.0**np.arange(-2, -12, -1)
+E = [abs((f(x + h) - f(x - h))/(2*h) - best) for h in H]
+for h, e in zip(H, E): print(f"h = {h:.0e}  central difference is off by {e:.1e}")
+plot(H, E, "error of the central difference", log="xy")

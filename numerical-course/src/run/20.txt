@@ -1,0 +1,46 @@
+@@
+import numpy as np
+n, L, k, A, Ta, Tb = 5, 0.5, 1000.0, 0.01, 100.0, 500.0
+#---
+dx = L/n; a = k*A/dx
+M = np.zeros((n, n)); b = np.zeros(n)
+for i in range(n):
+    for nb, T in ((i - 1, Ta), (i + 1, Tb)):
+        if 0 <= nb < n: M[i, nb] -= a; M[i, i] += a
+        else:           M[i, i] += 2*a; b[i] += 2*a*T      # wall half a cell away
+T = np.linalg.solve(M, b); x = (np.arange(n) + .5)*dx
+print("matrix\n", M, "\nT =", T.round(3), "\nexact", 100 + 800*x)
+print("heat flow at the left wall", round(2*a*(T[0] - Ta), 3), "W")
+@@
+import numpy as np
+n, m2, Tb, Tinf = 5, 25.0, 100.0, 20.0
+#---
+dx = 1/n; M = np.zeros((n, n)); b = np.full(n, m2*dx*Tinf)
+for i in range(n):
+    M[i, i] += m2*dx
+    if i: M[i, i-1] -= 1/dx; M[i, i] += 1/dx
+    else: M[i, i] += 2/dx; b[i] += 2/dx*Tb
+    if i < n - 1: M[i, i+1] -= 1/dx; M[i, i] += 1/dx       # insulated tip: no term
+T = np.linalg.solve(M, b); x = (np.arange(n) + .5)*dx
+exact = Tinf + (Tb - Tinf)*np.cosh(5*(1 - x))/np.cosh(5)
+for r in zip(x, T, exact): print("x={:.1f}  FVM={:.2f}  exact={:.2f}".format(*r))
+plot(x, T, "finite volumes", kind="dots")
+s = np.linspace(0, 1, 80); plot(s, Tinf + (Tb - Tinf)*np.cosh(5*(1 - s))/np.cosh(5), "exact")
+@@
+import numpy as np
+n, u, gamma = 5, 2.5, 0.1             # try n = 20
+#---
+F, D = u, gamma*n
+def solve(aW, aE, outflow):
+    A, b = np.zeros((n, n)), np.zeros(n)
+    for i in range(n):
+        if i: A[i, i-1] = -aW; A[i, i] += aW
+        else: A[i, i] += 2*D + F; b[i] = 2*D + F
+        if i < n - 1: A[i, i+1] = -aE; A[i, i] += aE
+        else: A[i, i] += outflow
+    return np.linalg.solve(A, b)
+x = (np.arange(n) + .5)/n
+central, upwind = solve(D + F/2, D - F/2, 2*D - F), solve(D + F, D, 2*D)
+s = np.linspace(0, 1, 200); exact = lambda x: (np.exp(u/gamma) - np.exp(u*x/gamma))/(np.exp(u/gamma) - 1)
+print("Pe =", F/D, "\ncentral", central.round(4), "\nupwind ", upwind.round(4), "\nexact  ", exact(x).round(4))
+plot(x, central, "central"); plot(x, upwind, "upwind"); plot(s, exact(s), "exact")

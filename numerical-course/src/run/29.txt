@@ -1,0 +1,33 @@
+@@
+h, a, dt = 0.5, 1.0, 0.05
+u0, u1, left = 2.0, 0.5, 1.0
+#---
+right = u0 + u1                       # trace leaving through the right face
+d0 = -a*(right - left)/h
+d1 = 3/h*(2*a*u0 - a*(right + left))
+print(f"rates: {d0:.2f} and {d1:.2f}")
+u0, u1 = u0 + dt*d0, u1 + dt*d1
+print(f"after the step: u0 = {u0:.2f}, u1 = {u1:.2f}, left end {u0 - u1:.2f}")
+print("CFL number", a*dt/h)
+@@
+import numpy as np
+f = lambda x: x**2
+p = 1                                 # try 2
+#---
+g, w = np.polynomial.legendre.leggauss(6)
+P = np.polynomial.legendre.legvander(g, p)
+u = (2*np.arange(p + 1) + 1)/2*((w*f((1 + g)/2)) @ P)
+ends = np.polynomial.legendre.legvander(np.array([-1., 1]), p) @ u
+print("coefficients", u.round(6), " end values", ends.round(6))
+s = np.linspace(-1, 1, 50); x = (1 + s)/2
+plot(x, f(x), "function"); plot(x, np.polynomial.legendre.legval(s, u), "projection")
+@@
+elements = 1_000_000
+#---
+def cost(p, n):
+    return n*(p + 1)**3, 2*p + 1      # unknowns, and steps per unit of 1/h
+for p in (1, 3): print(f"p={p}: {cost(p, elements)[0]:.1e} unknowns, limit 1/{cost(p, elements)[1]}")
+print(f"step ratio on one mesh {7/3:.2f}")
+n = elements*8//64
+coarser = (elements/n)**(1/3)
+print(f"p=3 mesh with equal unknowns: {n} elements, {coarser:.0f} times wider, step ratio {7/3/coarser:.2f}")

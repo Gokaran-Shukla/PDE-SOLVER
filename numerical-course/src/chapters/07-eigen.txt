@@ -30,7 +30,7 @@ To get every eigenvalue of a dense matrix, factor $A_k-\mu_kI=Q_kR_k$ and set $A
 import numpy as np, scipy.sparse as sp
 from scipy.sparse.linalg import eigsh
 n = 500; h = 1 / (n + 1)          # vibrating string: -u'' = lambda u
-A = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(n, n), format="csc") / h**2
+A = sp.diags([-1., 2., -1.], [-1, 0, 1], shape=(n, n), format="csc") / h**2
 lam = np.sort(eigsh(A, k=4, sigma=0, return_eigenvectors=False))
 for j, l in enumerate(lam, 1):
     print(f"mode {j}: computed {l:9.4f}   exact {(j*np.pi)**2:9.4f}")

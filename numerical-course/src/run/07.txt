@@ -1,0 +1,32 @@
+@@
+import numpy as np
+A = np.array([[4., 1], [2, 3]]); x = np.array([1., 0])
+#---
+old = None
+for k in range(1, 7):
+    y = A @ x
+    scale = y[np.argmax(abs(y))]
+    x = y/scale
+    rate = "" if old is None else f"  error ratio {(5 - scale)/(5 - old):.3f}"
+    print(f"{k}  scale={scale:.5f}  x={x.round(5)}{rate}")
+    old = scale
+@@
+import numpy as np
+B = np.array([[2., -1, 0], [-1, 2, -1], [0, -1, 2]]); v = np.ones(3)
+#---
+for k in range(1, 5):
+    v = np.linalg.solve(B, v)
+    v /= np.linalg.norm(v)
+    print(f"{k}  v={v.round(6)}  Rayleigh quotient={v @ B @ v:.8f}")
+print(f"exact {2 - 2**.5:.8f}")
+@@
+import numpy as np
+A = np.array([[2., 1], [1, 3]])
+#---
+A1 = A.copy()
+for k in range(1, 6):
+    Q, R = np.linalg.qr(A1)
+    s = np.sign(np.diag(R)); Q, R = Q*s, (R.T*s).T      # positive diagonal in R
+    A1 = R @ Q
+    print(f"step {k}\n{A1.round(4)}   trace {np.trace(A1):.4f}, det {np.linalg.det(A1):.4f}")
+print("eigenvalues", np.linalg.eigvalsh(A).round(4))

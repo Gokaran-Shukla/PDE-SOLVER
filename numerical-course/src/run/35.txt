@@ -1,0 +1,30 @@
+@@
+import math
+f1, f2, f3, r, Fs = 0.9713, 0.9705, 0.9675, 2, 1.25    # fine, medium, coarse
+#---
+p = math.log((f3 - f2)/(f2 - f1))/math.log(r)
+best = f1 + (f1 - f2)/(r**p - 1)
+g12 = Fs*abs((f2 - f1)/f1)/(r**p - 1)
+g23 = Fs*abs((f3 - f2)/f2)/(r**p - 1)
+print(f"order {p:.3f}, extrapolated {best:.5f}")
+print(f"GCI fine {g12:.4%}, coarse {g23:.4%}, asymptotic check {g23/(r**p*g12):.4f}")
+@@
+import sympy as sp
+x, t = sp.symbols("x t")
+u = sp.sin(sp.pi*x)*sp.exp(-t)
+#---
+f = sp.simplify(sp.diff(u, t) + u*sp.diff(u, x) - sp.Rational(1, 10)*sp.diff(u, x, 2))
+print("f =", f)
+print("f(0.25, 0) =", sp.N(f.subs({x: sp.Rational(1, 4), t: 0}), 6))
+@@
+import numpy as np
+mean = np.array([.8, 10, 20, .2]); sd = np.array([.08, .1, 1, .005])
+names = ["k", "A", "dT", "L"]
+#---
+q = lambda k, A, dT, L: k*A*dT/L
+rel = (sd/mean)**2
+print(f"q = {q(*mean):.0f} W, standard deviation {q(*mean)*rel.sum()**.5:.0f} W")
+for n, v in zip(names, rel/rel.sum()): print(f"{n:3s} {v:.0%} of the variance")
+rng = np.random.default_rng(0)
+s = q(*(mean[:, None] + sd[:, None]*rng.standard_normal((4, 200000))))
+print(f"Monte Carlo check: {s.mean():.0f} W, {s.std():.0f} W")

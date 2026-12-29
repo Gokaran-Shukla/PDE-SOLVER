@@ -1,0 +1,38 @@
+@@
+import numpy as np
+P = np.array([[0., 0], [2, 0], [0, 1]]); k = 1.0
+#---
+x, y = P.T
+b = np.roll(y, -1) - np.roll(y, -2)
+c = np.roll(x, -2) - np.roll(x, -1)
+A = (b[0]*c[1] - b[1]*c[0])/2
+K = k*(np.outer(b, b) + np.outer(c, c))/(4*A)
+print("area", A, " b", b, " c", c, "\nK =\n", K)
+print("row sums", K.sum(1), " energy of u = x:", x @ K @ x/2)
+@@
+import numpy as np
+Q = np.array([[0., 0], [4, 0], [5, 3], [1, 2]])
+#---
+def J(s, t):
+    dN = np.array([[-(1-t), 1-t, 1+t, -(1+t)], [-(1-s), -(1+s), 1+s, 1-s]])/4
+    return dN @ Q
+print("J at the centre\n", J(0, 0), f"\ndeterminant {np.linalg.det(J(0, 0)):.4f}")
+g = 3**-.5
+d = [np.linalg.det(J(s, t)) for s in (-g, g) for t in (-g, g)]
+x, y = Q.T
+print("at the Gauss points", np.round(d, 4), f"\narea {sum(d):.4f}, shoelace {.5*abs(x @ np.roll(y, -1) - y @ np.roll(x, -1)):.4f}")
+@@
+import numpy as np
+P = np.array([[0., 0], [1, 0], [1, 1], [0, 1], [.5, .5]])
+T = [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]]
+#---
+K = np.zeros((5, 5)); F = np.zeros(5)
+for t in T:
+    x, y = P[t].T
+    b = np.roll(y, -1) - np.roll(y, -2); c = np.roll(x, -2) - np.roll(x, -1)
+    A = (b[0]*c[1] - b[1]*c[0])/2
+    K[np.ix_(t, t)] += (np.outer(b, b) + np.outer(c, c))/(4*A)
+    F[t] += A/3
+u = F[4]/K[4, 4]                      # only the centre node is free
+print(f"K = {K[4, 4]:.4f}, F = {F[4]:.4f}, u = {u:.5f}")
+print(f"exact 0.07367, error {u/0.0736713 - 1:.0%}")

@@ -1,0 +1,34 @@
+@@
+import numpy as np
+f = np.exp
+x, w = np.polynomial.legendre.leggauss(20)      # integrates over [-1, 1]
+#---
+c0 = (w @ f(x))/2
+c1 = (w @ (x*f(x)))*3/2
+norm = lambda e: np.sqrt(w @ e**2)
+print(f"best line {c0:.5f} + {c1:.5f} x")
+print(f"L2 error {norm(f(x) - c0 - c1*x):.4f}, Taylor line {norm(f(x) - 1 - x):.4f}")
+t = np.linspace(-1, 1, 60)
+plot(t, f(t), "exp x"); plot(t, c0 + c1*t, "best line"); plot(t, 1 + t, "Taylor line")
+@@
+import numpy as np
+u = np.array([1., 2, 0, -1])
+#---
+E0, E1 = u[0] + u[2], u[0] - u[2]     # transform of the even samples
+O0, O1 = u[1] + u[3], u[1] - u[3]     # transform of the odd samples
+hat = np.array([E0 + O0, E1 - 1j*O1, E0 - O0, E1 + 1j*O1])
+print("by hand ", hat)
+print("NumPy   ", np.fft.fft(u))
+print("Parseval", (u**2).sum(), (abs(hat)**2).sum()/4)
+@@
+import numpy as np
+tol = 0.01
+#---
+S, m = 0.0, 0
+while 4/(np.pi*(2*m + 1)) > tol:      # first omitted term
+    S += 4/np.pi*np.sin((2*m + 1)*np.pi/2)/(2*m + 1); m += 1
+print(f"{m} terms, value at pi/2 = {S:.6f}, error {abs(S - 1):.4f}")
+x = np.linspace(-np.pi, np.pi, 600)
+for m in (3, 15):
+    k = 2*np.arange(m) + 1
+    plot(x, 4/np.pi*(np.sin(np.outer(x, k))/k).sum(1), f"{m} terms")

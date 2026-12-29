@@ -1,0 +1,35 @@
+@@
+import numpy as np
+n, f = 3, 2.0                         # -u'' = f, u(0) = u(1) = 0
+#---
+h = 1/n; K = np.zeros((n + 1, n + 1)); F = np.zeros(n + 1)
+for e in range(n):                    # assembly, element by element
+    i = [e, e + 1]
+    K[np.ix_(i, i)] += np.array([[1, -1], [-1, 1]])/h
+    F[i] += f*h/2
+print("K =\n", K, "\nF =", F.round(4))
+u = np.zeros(n + 1); u[1:-1] = np.linalg.solve(K[1:-1, 1:-1], F[1:-1])
+x = np.linspace(0, 1, n + 1); s = np.linspace(0, 1, 80)
+print("u =", u.round(6), " exact", (x*(1 - x)).round(6))
+plot(x, u, "finite elements", kind="both"); plot(s, s*(1 - s), "exact")
+@@
+import numpy as np
+EA = [4e6, 2e6]; h = [1.0, 1.0]; force = 10e3
+#---
+K = np.zeros((3, 3))
+for e in range(2): K[e:e+2, e:e+2] += EA[e]/h[e]*np.array([[1, -1], [-1, 1]])
+u = np.r_[0, np.linalg.solve(K[1:, 1:], [0, force])]
+print("displacements (mm)", (u*1e3).round(4))
+print("element forces (kN)", [round(float(EA[e]*(u[e+1] - u[e])/h[e]/1e3), 4) for e in range(2)])
+print("reaction (kN)", (K[0] @ u/1e3).round(4))
+@@
+import numpy as np
+#---
+g, w = np.polynomial.legendre.leggauss(4); x = (g + 1)/2; w = w/2
+N = 4*x*(1 - x); dN = 4 - 8*x         # shape function of the middle node
+K = w @ (dN*dN); F = w @ (12*x*N)
+U = F/K
+print(f"K = {K:.4f}, F = {F:.4f}, U = {U:.4f}")
+s = np.linspace(0, 1, 81); uh, ex = U*4*s*(1 - s), 2*s - 2*s**3
+print(f"at x = 1/4: {uh[20]:.5f}, exact {ex[20]:.5f}")
+plot(s, uh, "one quadratic element"); plot(s, ex, "exact")

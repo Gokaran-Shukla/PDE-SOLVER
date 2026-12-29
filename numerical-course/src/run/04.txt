@@ -1,0 +1,31 @@
+@@
+import numpy as np
+A = np.array([[10., -1, 2], [-1, 11, -1], [2, -1, 10]])
+b = np.array([6., 25, -11])
+#---
+jac, gs = np.zeros(3), np.zeros(3)
+for k in range(1, 6):
+    jac = (b - A @ jac + np.diag(A)*jac)/np.diag(A)     # all old values
+    for i in range(3):                                  # newest values at once
+        gs[i] = (b[i] - A[i] @ gs + A[i, i]*gs[i])/A[i, i]
+    print(k, "Jacobi", jac.round(5), " Gauss-Seidel", gs.round(5))
+print("exact", np.linalg.solve(A, b).round(5))
+@@
+import numpy as np
+A = np.array([[10., -1, 2], [-1, 11, -1], [2, -1, 10]])
+#---
+rho = lambda G: abs(np.linalg.eigvals(G)).max()
+I = np.eye(3)
+r = {"Jacobi": rho(I - np.linalg.solve(np.diag(np.diag(A)), A)),
+     "Gauss-Seidel": rho(I - np.linalg.solve(np.tril(A), A))}
+for name, v in r.items():
+    print(f"{name}: spectral radius {v:.4f}, steps per digit {-1/np.log10(v):.2f}")
+@@
+import math
+n = 20; h = 1/(n + 1); target = 1e-6
+#---
+rj = math.cos(math.pi*h)
+w = 2/(1 + math.sin(math.pi*h))
+print(f"best omega {w:.4f}")
+for name, r in (("Jacobi", rj), ("Gauss-Seidel", rj**2), ("SOR", w - 1)):
+    print(f"{name:13s} rho={r:.5f}  sweeps={math.ceil(math.log(target)/math.log(r))}")

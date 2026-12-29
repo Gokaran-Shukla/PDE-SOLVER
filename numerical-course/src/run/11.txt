@@ -1,0 +1,38 @@
+@@
+import numpy as np
+f = lambda x: np.exp(-x**2)
+exact = 0.746824132812427
+#---
+x = np.linspace(0, 1, 5); y = f(x); h = 0.25
+T = h*(y[0]/2 + y[1:4].sum() + y[4]/2)
+S = h/3*(y[0] + 4*y[1] + 2*y[2] + 4*y[3] + y[4])
+g, w = np.polynomial.legendre.leggauss(3)
+G = w @ f((g + 1)/2)/2
+for name, v in (("trapezoid", T), ("Simpson", S), ("Gauss, 3 points", G)):
+    print(f"{name:16s} {v:.6f}  error {v - exact:.1e}")
+@@
+import math
+f, a, b = (lambda x: 1/x), 1.0, 2.0
+#---
+def trap(n):
+    h = (b - a)/n
+    return h*(f(a)/2 + f(b)/2 + sum(f(a + i*h) for i in range(1, n)))
+R = []
+for k in range(4):
+    row = [trap(2**k)]
+    for j in range(1, k + 1): row.append(row[-1] + (row[-1] - R[k-1][j-1])/(4**j - 1))
+    R.append(row); print(2**k, "  ".join(f"{v:.8f}" for v in row))
+print(f"error of the last entry {abs(R[3][3] - math.log(2)):.1e}")
+@@
+import numpy as np
+tol = 1e-6
+#---
+nt = int(np.ceil(np.sqrt(np.pi**3/12/tol)))
+ns = int(np.ceil((np.pi**5/180/tol)**.25)); ns += ns % 2       # Simpson needs an even number
+x = np.linspace(0, np.pi, nt + 1); y = np.sin(x); h = np.pi/nt
+print(f"trapezoid n={nt}, actual error {abs(h*(y.sum() - (y[0] + y[-1])/2) - 2):.1e}")
+x = np.linspace(0, np.pi, ns + 1); y = np.sin(x); h = np.pi/ns
+S = h/3*(y[0] + y[-1] + 4*y[1:-1:2].sum() + 2*y[2:-1:2].sum())
+print(f"Simpson   n={ns}, actual error {abs(S - 2):.1e}")
+g, w = np.polynomial.legendre.leggauss(5)
+print(f"Gauss with 5 points, actual error {abs(np.pi/2*(w @ np.sin((g + 1)*np.pi/2)) - 2):.1e}")

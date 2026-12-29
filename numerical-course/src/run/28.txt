@@ -1,0 +1,30 @@
+@@
+import numpy as np
+u = np.array([0., 1, 0, -1]); N = len(u); h = 2*np.pi/N
+#---
+k = np.fft.fftfreq(N, 1/N); k[N//2] = 0     # the highest mode has no derivative
+w = np.fft.ifft(1j*k*np.fft.fft(u)).real
+print("transform", np.fft.fft(u).round(4))
+print("spectral derivative", w.round(4))
+print("central difference ", ((np.roll(u, -1) - np.roll(u, 1))/(2*h)).round(4))
+@@
+import numpy as np
+N = 2                                 # any N of 2 or more is exact here
+#---
+x = np.cos(np.pi*np.arange(N + 1)/N)
+c = np.r_[2, np.ones(N - 1), 2]*(-1.)**np.arange(N + 1)
+X = np.tile(x, (N + 1, 1)).T
+D = np.outer(c, 1/c)/(X - X.T + np.eye(N + 1)); D -= np.diag(D.sum(1))
+D2 = D @ D
+u = np.zeros(N + 1); u[1:-1] = np.linalg.solve(D2[1:-1, 1:-1], np.full(N - 1, 2.))
+print("D =\n", D.round(4), "\nD^2 =\n", D2.round(4))
+print("u =", u.round(6), " exact", (x**2 - 1).round(6))
+@@
+import numpy as np
+tol, rho = 1e-8, 1.8
+#---
+ns = int(np.ceil(np.log(1/tol)/np.log(rho))); nf = int(np.ceil(np.sqrt(3/tol)))
+print(f"Chebyshev {ns} points, second order {nf} points")
+print(f"in three dimensions {ns**3:.1e} against {nf**3:.1e}")
+N = np.arange(2, 60)
+plot(N, rho**(-N.astype(float)), "Chebyshev", log="y"); plot(N, 3/N**2, "second order", log="y")

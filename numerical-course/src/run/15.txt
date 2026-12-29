@@ -1,0 +1,52 @@
+@@
+import numpy as np
+def shoot(s, n=100):                  # y'' = y, y(0) = 0, y'(0) = s, by RK4
+    f = lambda u: np.array([u[1], u[0]]); u = np.array([0., s]); h = 1/n
+    for _ in range(n):
+        a = f(u); b = f(u + h/2*a); c = f(u + h/2*b); u = u + h/6*(a + 2*b + 2*c + f(u + h*c))
+    return u[0]
+#---
+y1, y2 = shoot(1.0), shoot(2.0)
+s = 1 + (2 - y1)/(y2 - y1)            # the target is y(1) = 2
+print(f"shots land at {y1:.5f} and {y2:.5f}, so s = {s:.5f}")
+print(f"check: y(1) = {shoot(s):.6f}, y(0.5) = {s*np.sinh(.5):.5f}")
+@@
+import numpy as np
+from scipy.integrate import solve_ivp
+def miss(s):
+    r = solve_ivp(lambda x, y: [y[1], 1.5*y[0]**2], (0, 1), [4, s], rtol=1e-11, atol=1e-12)
+    return r.y[0, -1] - 1
+#---
+def secant(a, b):
+    fa, fb = miss(a), miss(b)
+    for k in range(20):
+        a, b, fa = b, b - fb*(b - a)/(fb - fa), fb
+        fb = miss(b); print(f"  s={b:.6f}  miss={fb:.1e}")
+        if abs(fb) < 1e-8: return b
+print("from -5 and -10"); secant(-5., -10.)
+print("from -35 and -37, the second solution"); secant(-35., -37.)
+@@
+import numpy as np
+#---
+exact = lambda x: x - np.sinh(x)/np.sinh(1)
+def solve(n):                         # -y'' + y = x, y = 0 at both ends
+    h = 1/n; x = np.linspace(0, 1, n + 1); y = 0*x; m = n - 1
+    A = np.diag([2/h**2 + 1]*m) - np.diag([1/h**2]*(m-1), 1) - np.diag([1/h**2]*(m-1), -1)
+    y[1:-1] = np.linalg.solve(A, x[1:-1]); return x, y
+x, y = solve(4); print("computed", y[1:-1].round(6), " exact", exact(x[1:-1]).round(6))
+old = None
+for n in (4, 8, 16, 32):
+    x, y = solve(n); e = abs(y - exact(x)).max()
+    print(f"n={n:2d}  largest error {e:.2e}" + (f"  ratio {old/e:.2f}" if old else "")); old = e
+@@
+import numpy as np
+n = 2; h = 1/n                        # y'' = -2, y'(0) = 0, y(1) = 0
+#---
+A = np.zeros((n, n)); b = np.full(n, -2*h*h)
+for i in range(n):
+    A[i, i] = -2
+    if i > 0:     A[i, i-1] = 1
+    if i < n - 1: A[i, i+1] = 1
+A[0, 1] = 2                           # ghost point: y[-1] = y[1]
+y = np.linalg.solve(A, b); x = h*np.arange(n)
+print("computed", y, " exact", 1 - x**2)

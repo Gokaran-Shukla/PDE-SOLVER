@@ -1,0 +1,36 @@
+@@
+import numpy as np
+inflow, outflow, d = 10.0, 10.0, 2.0
+ustar = np.array([8., 11])
+#---
+# continuity in A and B with u = u* + d (p_left - p_right), and p_C = 0
+M = np.array([[d, -d], [-d, 2*d]])
+rhs = np.array([inflow - ustar[0], ustar[0] - ustar[1]])
+p = np.r_[np.linalg.solve(M, rhs), 0.]
+u = ustar + d*(p[:-1] - p[1:])
+print("p' =", p, " corrected velocities", u)
+print("imbalance per cell", np.diff(np.r_[inflow, u, outflow]))
+@@
+import numpy as np
+u = np.array([3., 1, 2, 2])           # face velocities on a periodic grid
+#---
+D = u - np.roll(u, 1)
+k = 2*np.pi*np.fft.fftfreq(4)
+lap = 2*np.cos(k) - 2; lap[0] = 1     # the mean of p is free
+ph = np.fft.fft(D)/lap; ph[0] = 0
+p = np.fft.ifft(ph).real
+g = np.roll(p, -1) - p
+print("divergence", D, " p", p.round(4), " gradient", g.round(4))
+print("projected ", (u - g).round(6))
+@@
+import numpy as np
+mu, rho, H, G = 1e-3, 1000.0, 0.002, 3.0
+n = 4                                 # cells across the gap: any number will do
+#---
+h = H/n; m = n - 1
+A = mu*(2*np.eye(m) - np.eye(m, k=1) - np.eye(m, k=-1))/h**2
+y = np.linspace(0, H, n + 1); u = np.r_[0, np.linalg.solve(A, np.full(m, G)), 0]
+exact = G*y*(H - y)/(2*mu)
+print(f"peak {G*H*H/(8*mu):.2e} m/s, mean {G*H*H/(12*mu):.2e} m/s, Re = {rho*G*H*H/(12*mu)*H/mu:.1f}")
+print(f"largest error on {n} cells: {abs(u - exact).max():.1e} m/s")
+plot(y*1000, u, "computed", kind="dots"); plot(y*1000, exact, "exact")

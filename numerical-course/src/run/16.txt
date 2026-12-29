@@ -1,0 +1,33 @@
+@@
+import math
+#---
+def classify(A, B, C):                # A u_xx + 2B u_xy + C u_yy
+    d = B*B - A*C
+    return "hyperbolic" if d > 0 else "parabolic" if d == 0 else "elliptic"
+print("(a)", classify(1, 2, 3))
+print("(b)", classify(1, 1, 1))
+print("(c)", classify(+1, 0, 1), "for y > 0,", classify(-1, 0, 1), "for y < 0")
+d = math.sqrt(2**2 - 1*3)
+print("(a) characteristic slopes dy/dx =", 2 + d, "and", 2 - d)
+@@
+import numpy as np
+r = 5.0
+#---
+theta = np.linspace(0, np.pi, 181)
+s = np.sin(theta/2)**2
+g = (1 - 2*r*s)/(1 + 2*r*s)
+print(f"g at theta = pi: {g[-1]:.4f},  largest |g|: {abs(g).max():.4f}")
+for q in (0.1, 1, 10, 1000):
+    print(f"r={q}: largest |g| = {abs((1 - 2*q*s)/(1 + 2*q*s)).max():.4f}")
+plot(theta, g, "Crank-Nicolson")
+plot(theta, np.exp(-r*theta**2), "exact decay")
+@@
+import numpy as np
+nu = 0.5
+#---
+g = abs(1 - 1j*nu*np.sin(np.pi/2))
+print(f"|g| = {g:.4f}, growth in 100 steps {g**100:.1e}")
+x = np.arange(80); u = np.exp(-(x - 40)**2/20.); start = u.max()       # try it on a pulse
+for n in range(60): u = u - nu/2*(np.roll(u, -1) - np.roll(u, 1))
+print(f"a pulse of height {start:.1f} reaches {abs(u).max():.1f} after 60 steps")
+plot(x, np.exp(-(x - 40)**2/20.), "start"); plot(x, u, "after 60 steps")

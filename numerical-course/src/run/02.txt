@@ -1,0 +1,48 @@
+@@
+import math
+f = lambda x: x**3 - x - 2
+a, b = 1.0, 2.0
+#---
+for n in range(1, 7):
+    m = (a + b)/2
+    print(f"{n}  a={a:.6f}  b={b:.6f}  mid={m:.6f}  f(mid)={f(m):.5f}")
+    if f(a)*f(m) < 0: b = m
+    else:             a = m
+print(f"root lies in [{a:.6f}, {b:.6f}]")
+print("steps for 1e-6:", math.ceil(math.log2(1e6) - 1))
+@@
+import math
+f  = lambda x: math.cos(x) - x
+df = lambda x: -math.sin(x) - 1
+x, exact = 1.0, 0.7390851332151607
+#---
+old = abs(x - exact)
+for n in range(1, 5):
+    x -= f(x)/df(x)
+    e = abs(x - exact)
+    print(f"{n}  x={x:.12f}  error={e:.2e}  error/old^2={e/old**2:.3f}")
+    if e < 1e-9: break
+    old = e
+@@
+import math
+f = lambda x: x*x - 2
+x0, x1 = 1.0, 2.0
+#---
+errors = [abs(x0 - 2**.5), abs(x1 - 2**.5)]
+for n in range(2, 7):
+    x0, x1 = x1, x1 - f(x1)*(x1 - x0)/(f(x1) - f(x0))
+    errors.append(abs(x1 - 2**.5))
+    print(f"{n}  x={x1:.10f}  error={errors[-1]:.2e}")
+p = math.log(errors[6]/errors[5])/math.log(errors[5]/errors[4])
+print(f"observed order {p:.3f}")
+@@
+import math
+Re, rough = 1e5, 1e-4
+f = 0.02
+#---
+for n in range(1, 8):
+    new = (-2*math.log10(rough/3.7 + 2.51/(Re*math.sqrt(f))))**-2
+    print(f"{n}  f={new:.8f}  change={new - f:.1e}")
+    if abs(new - f) < 1e-10: break
+    f = new
+print(f"friction factor {f:.5f}")

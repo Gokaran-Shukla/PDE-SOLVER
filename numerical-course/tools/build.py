@@ -28,7 +28,7 @@ def render(s,ns,where):
     def code(m):
         lang,c=m.group(1),m.group(2)
         out=ns['__out__'].get(c,'')
-        h=f'<figure class="code"><div class="codebar"><span>{"Python" if lang=="python" else "Algorithm"}</span><button class="copy">Copy</button></div><pre><code>{html.escape(c.rstrip())}</code></pre>'
+        h=f'<figure class="code{" py" if lang=="python" else ""}"><div class="codebar"><span>{"Python" if lang=="python" else "Algorithm"}</span><button class="copy">Copy</button></div><pre><code>{html.escape(c.rstrip())}</code></pre>'
         if out: h+=f'<div class="codebar"><span>Output</span></div><pre class="out">{html.escape(out.rstrip())}</pre>'
         return '\n\n'+stash(h+'</figure>')+'\n\n'
     s=re.sub(r'^```(\w*)\n(.*?)^```\s*$',code,s,flags=re.S|re.M)
@@ -60,7 +60,14 @@ def build(p):
     for b in blocks:
         if b.startswith('py\n'): exec(b[3:],ns)
     ns['tab']=tab; ns['sci']=sci
+    runs=re.split(r'^@@\n',(R/'src/run'/(p.name[:2]+'.txt')).read_text(),flags=re.M)[1:]
     o={'id':C['id'],'title':C['title'],'part':int(C['part']),'time':int(C['time']),'goals':[inline(g,ns,C['id']) for g in C['goals'].split(' | ')],'books':C['books'].split(),'text':[],'problems':[],'quizzes':[]}
+    outputs=[]
+    for r in runs:                      # the runnable solution of each problem, on its own
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out): exec(r.replace('#---\n',''),{'__name__':'__main__','plot':lambda *a,**k:None,'image':lambda *a,**k:None})
+        assert out.getvalue() and r.count('#---\n')==1,(p.name,r[:80])
+        given,solve=r.split('#---\n'); outputs.append({'s':given.rstrip()+'\n\n# Your solution\n','c':(given+solve).rstrip()})
     for b in blocks:
         kind,_,body=b.partition('\n'); kind,_,name=kind.strip().partition(' '); w=C['id']+'/'+kind+'/'+name
         if kind=='text':
@@ -68,7 +75,7 @@ def build(p):
                 if not sec.strip(): continue
                 t,_,x=sec.partition('\n'); o['text'].append({'t':t.strip(),'h':render(x,ns,w)})
         elif kind=='problem':
-            q,a=re.split(r'^---$',body,maxsplit=1,flags=re.M); o['problems'].append({'t':name,'q':render(q,ns,w),'a':render(a,ns,w)})
+            q,a=re.split(r'^---$',body,maxsplit=1,flags=re.M); o['problems'].append({'t':name,'q':render(q,ns,w),'a':render(a,ns,w),'run':outputs[len(o['problems'])]})
         elif kind=='quiz':
             Q=[]
             for it in re.split(r'^Q ',body,flags=re.M)[1:]:
@@ -91,7 +98,7 @@ def build(p):
 BK={};topic=''
 for l in (R/'src/books.txt').read_text().splitlines():
     if l.startswith('#'): topic=l[2:]
-    elif l: k,a,t=l.split('|'); BK[k]={'a':a,'t':t,'s':topic,'c':[]}
+    elif l: k,a,t,u=l.split('|'); BK[k]={'a':a,'t':t,'s':topic,'c':[],'u':u.removeprefix('review '),'r':int(u.startswith('review '))}
 if __name__=='__main__':
     only=sys.argv[1:]; idx=[]; bad=0
     for p in sorted((R/'src/chapters').glob('*.txt')):

@@ -43,7 +43,7 @@ import numpy as np, scipy.sparse as sp
 from scipy.sparse.linalg import spsolve
 def poisson(N):
     h = 1/N; x = np.linspace(0, 1, N + 1)[1:-1]; X, Y = np.meshgrid(x, x)
-    T = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(N-1, N-1))/h**2
+    T = sp.diags([-1., 2., -1.], [-1, 0, 1], shape=(N-1, N-1))/h**2
     A = sp.csc_matrix(sp.kronsum(T, T))
     exact = np.sin(np.pi*X)*np.exp(Y)*Y*(1 - Y)
     f = np.sin(np.pi*X)*np.exp(Y)*(np.pi**2*Y*(1 - Y) + 3*Y + Y**2)
@@ -74,7 +74,7 @@ M=np.array([[4.,-1,-1,0],[-1,4,0,-1],[-1,0,4,-1],[0,-1,-1,4]]);sl=np.linalg.solv
 def lam(m,n,h): return 4/h**2*(math.sin(m*math.pi*h/2)**2+math.sin(n*math.pi*h/2)**2)
 pc={h:1/lam(1,1,h) for h in(.5,.25,.125)}
 def cen(N):
-    h=1/N;T=sp.diags([-1,2,-1],[-1,0,1],shape=(N-1,N-1))/h**2
+    h=1/N;T=sp.diags([-1.,2.,-1.],[-1,0,1],shape=(N-1,N-1))/h**2
     u=spsolve(sp.csc_matrix(sp.kronsum(T,T)),np.ones((N-1)**2));return u.reshape(N-1,N-1)[N//2-1,N//2-1]
 tr=0.0736713533
 ===problem A heated plate on a coarse grid

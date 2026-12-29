@@ -638,7 +638,9 @@
 "differentiation",
 "integration",
 "bvp"
-]
+],
+"u": "https://doi.org/10.2307/2321633",
+"r": 1
 },
 {
 "a": "Kendall Atkinson",
@@ -647,7 +649,9 @@
 "c": [
 "differentiation",
 "integration"
-]
+],
+"u": "https://doi.org/10.2307/2008519",
+"r": 1
 },
 {
 "a": "Endre Süli & David Mayers",
@@ -656,7 +660,9 @@
 "c": [
 "interpolation",
 "ivp"
-]
+],
+"u": "https://doi.org/10.1017/cbo9780511801181",
+"r": 0
 },
 {
 "a": "Josef Stoer & Roland Bulirsch",
@@ -665,7 +671,9 @@
 "c": [
 "interpolation",
 "bvp"
-]
+],
+"u": "https://doi.org/10.1007/978-1-4757-5592-3",
+"r": 0
 },
 {
 "a": "Quarteroni, Sacco & Saleri",
@@ -673,7 +681,9 @@
 "s": "General numerical analysis",
 "c": [
 "interpolation"
-]
+],
+"u": "https://doi.org/10.1007/b98885",
+"r": 0
 },
 {
 "a": "David Kincaid & Ward Cheney",
@@ -683,7 +693,9 @@
 "interpolation",
 "differentiation",
 "bvp"
-]
+],
+"u": "https://doi.org/10.2307/2152998",
+"r": 1
 },
 {
 "a": "Steven Chapra & Raymond Canale",
@@ -693,7 +705,9 @@
 "roots",
 "parabolic",
 "structures"
-]
+],
+"u": "https://www.mheducation.com/highered/product/numerical-methods-engineers-chapra-canale/1264150105.html",
+"r": 0
 },
 {
 "a": "Michael Heath",
@@ -704,7 +718,9 @@
 "systems",
 "montecarlo",
 "scale"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611975581",
+"r": 0
 },
 {
 "a": "Timothy Sauer",
@@ -712,7 +728,9 @@
 "s": "General numerical analysis",
 "c": [
 "roots"
-]
+],
+"u": "https://www.pearson.com/en-us/subject-catalog/p/numerical-analysis/P200000006340/9780134696454",
+"r": 0
 },
 {
 "a": "Press, Teukolsky, Vetterling & Flannery",
@@ -727,7 +745,9 @@
 "montecarlo",
 "verification",
 "scale"
-]
+],
+"u": "https://doi.org/10.2307/1269484",
+"r": 1
 },
 {
 "a": "Germund Dahlquist & Åke Björck",
@@ -735,7 +755,9 @@
 "s": "General numerical analysis",
 "c": [
 "errors"
-]
+],
+"u": "https://doi.org/10.1137/1018129",
+"r": 1
 },
 {
 "a": "Richard Hamming",
@@ -743,7 +765,9 @@
 "s": "General numerical analysis",
 "c": [
 "errors"
-]
+],
+"u": "https://doi.org/10.2307/2005584",
+"r": 1
 },
 {
 "a": "Eugene Isaacson & Herbert Keller",
@@ -751,7 +775,9 @@
 "s": "General numerical analysis",
 "c": [
 "iterative"
-]
+],
+"u": "https://doi.org/10.1137/1011025",
+"r": 1
 },
 {
 "a": "Anthony Ralston & Philip Rabinowitz",
@@ -759,7 +785,9 @@
 "s": "General numerical analysis",
 "c": [
 "differentiation"
-]
+],
+"u": "https://doi.org/10.2307/1266707",
+"r": 1
 },
 {
 "a": "Uri Ascher & Chen Greif",
@@ -768,7 +796,9 @@
 "c": [
 "differentiation",
 "systems"
-]
+],
+"u": "https://doi.org/10.1137/9780898719987",
+"r": 0
 },
 {
 "a": "Anne Greenbaum & Timothy Chartier",
@@ -776,7 +806,9 @@
 "s": "General numerical analysis",
 "c": [
 "integration"
-]
+],
+"u": "https://amath.washington.edu/research/publications/numerical-methods-design-analysis-and-computer-implementation-algorithms",
+"r": 0
 },
 {
 "a": "Francis Hildebrand",
@@ -785,7 +817,9 @@
 "c": [
 "integration",
 "bem"
-]
+],
+"u": "https://doi.org/10.2307/2005338",
+"r": 1
 },
 {
 "a": "Rainer Kress",
@@ -793,7 +827,9 @@
 "s": "General numerical analysis",
 "c": [
 "bem"
-]
+],
+"u": "https://doi.org/10.1007/978-1-4612-0599-9",
+"r": 0
 },
 {
 "a": "Walter Gautschi",
@@ -802,7 +838,9 @@
 "c": [
 "fourier",
 "integration"
-]
+],
+"u": "https://doi.org/10.1007/978-0-8176-8259-0",
+"r": 0
 },
 {
 "a": "Gilbert Strang",
@@ -815,7 +853,9 @@
 "bem",
 "montecarlo",
 "scale"
-]
+],
+"u": "https://math.mit.edu/~gs/cse/",
+"r": 0
 },
 {
 "a": "Nicholas Higham",
@@ -825,7 +865,9 @@
 "errors",
 "direct",
 "verification"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898718027",
+"r": 0
 },
 {
 "a": "Michael Overton",
@@ -833,7 +875,9 @@
 "s": "Errors and floating point",
 "c": [
 "errors"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898718072",
+"r": 0
 },
 {
 "a": "Jean-Michel Muller et al.",
@@ -841,7 +885,9 @@
 "s": "Errors and floating point",
 "c": [
 "errors"
-]
+],
+"u": "https://doi.org/10.1007/978-3-319-76526-6",
+"r": 0
 },
 {
 "a": "James Wilkinson",
@@ -849,7 +895,9 @@
 "s": "Errors and floating point",
 "c": [
 "errors"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611977523",
+"r": 0
 },
 {
 "a": "Lloyd N. Trefethen & David Bau",
@@ -860,7 +908,9 @@
 "krylov",
 "least-squares",
 "eigen"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898719574",
+"r": 0
 },
 {
 "a": "Gene Golub & Charles Van Loan",
@@ -873,7 +923,9 @@
 "least-squares",
 "eigen",
 "scale"
-]
+],
+"u": "https://doi.org/10.56021/9781421407944",
+"r": 0
 },
 {
 "a": "James Demmel",
@@ -886,7 +938,9 @@
 "eigen",
 "multigrid",
 "scale"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611971446",
+"r": 0
 },
 {
 "a": "Yousef Saad",
@@ -897,7 +951,9 @@
 "krylov",
 "multigrid",
 "scale"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898718003",
+"r": 0
 },
 {
 "a": "Yousef Saad",
@@ -905,7 +961,9 @@
 "s": "Linear algebra",
 "c": [
 "eigen"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611970739",
+"r": 0
 },
 {
 "a": "Anne Greenbaum",
@@ -914,7 +972,9 @@
 "c": [
 "iterative",
 "krylov"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611970937",
+"r": 0
 },
 {
 "a": "Richard Varga",
@@ -923,7 +983,9 @@
 "c": [
 "iterative",
 "elliptic"
-]
+],
+"u": "https://doi.org/10.1007/978-3-642-05156-2",
+"r": 0
 },
 {
 "a": "David Young",
@@ -931,7 +993,9 @@
 "s": "Linear algebra",
 "c": [
 "iterative"
-]
+],
+"u": "https://doi.org/10.1016/c2013-0-11733-3",
+"r": 0
 },
 {
 "a": "Timothy Davis",
@@ -940,7 +1004,9 @@
 "c": [
 "direct",
 "scale"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898718881",
+"r": 0
 },
 {
 "a": "Beresford Parlett",
@@ -948,7 +1014,9 @@
 "s": "Linear algebra",
 "c": [
 "eigen"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611971163",
+"r": 0
 },
 {
 "a": "James Wilkinson",
@@ -956,7 +1024,9 @@
 "s": "Linear algebra",
 "c": [
 "eigen"
-]
+],
+"u": "https://doi.org/10.1137/1008125",
+"r": 1
 },
 {
 "a": "Åke Björck",
@@ -964,7 +1034,9 @@
 "s": "Linear algebra",
 "c": [
 "least-squares"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611971484",
+"r": 0
 },
 {
 "a": "David Watkins",
@@ -974,7 +1046,9 @@
 "direct",
 "least-squares",
 "eigen"
-]
+],
+"u": "https://doi.org/10.1002/0471249718",
+"r": 0
 },
 {
 "a": "Gérard Meurant",
@@ -982,7 +1056,9 @@
 "s": "Linear algebra",
 "c": [
 "direct"
-]
+],
+"u": "https://shop.elsevier.com/books/computer-solution-of-large-linear-systems/meurant/978-0-444-50169-1",
+"r": 0
 },
 {
 "a": "C. T. Kelley",
@@ -993,7 +1069,9 @@
 "iterative",
 "krylov",
 "systems"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611970944",
+"r": 0
 },
 {
 "a": "John Dennis & Robert Schnabel",
@@ -1002,7 +1080,9 @@
 "c": [
 "roots",
 "systems"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611971200",
+"r": 0
 },
 {
 "a": "James Ortega & Werner Rheinboldt",
@@ -1011,7 +1091,9 @@
 "c": [
 "roots",
 "systems"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898719468",
+"r": 0
 },
 {
 "a": "Jorge Nocedal & Stephen Wright",
@@ -1020,7 +1102,9 @@
 "c": [
 "least-squares",
 "systems"
-]
+],
+"u": "https://doi.org/10.1007/978-0-387-40065-5",
+"r": 0
 },
 {
 "a": "Stephen Boyd & Lieven Vandenberghe",
@@ -1028,7 +1112,9 @@
 "s": "Nonlinear equations and optimisation",
 "c": [
 "systems"
-]
+],
+"u": "https://doi.org/10.1017/cbo9780511804441",
+"r": 0
 },
 {
 "a": "Lloyd N. Trefethen",
@@ -1039,7 +1125,9 @@
 "fourier",
 "integration",
 "spectral"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611975949",
+"r": 0
 },
 {
 "a": "Carl de Boor",
@@ -1047,7 +1135,9 @@
 "s": "Approximation, interpolation, quadrature",
 "c": [
 "interpolation"
-]
+],
+"u": "https://doi.org/10.1007/978-1-4612-6333-3",
+"r": 0
 },
 {
 "a": "Philip Davis & Philip Rabinowitz",
@@ -1057,7 +1147,9 @@
 "interpolation",
 "integration",
 "montecarlo"
-]
+],
+"u": "https://doi.org/10.1137/1028042",
+"r": 1
 },
 {
 "a": "M. J. D. Powell",
@@ -1066,7 +1158,9 @@
 "c": [
 "interpolation",
 "fourier"
-]
+],
+"u": "https://doi.org/10.1017/cbo9781139171502",
+"r": 0
 },
 {
 "a": "William Briggs & Van Emden Henson",
@@ -1074,7 +1168,9 @@
 "s": "Approximation, interpolation, quadrature",
 "c": [
 "fourier"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611971514",
+"r": 0
 },
 {
 "a": "Hairer, Nørsett & Wanner",
@@ -1083,7 +1179,9 @@
 "c": [
 "ivp",
 "stiff"
-]
+],
+"u": "https://doi.org/10.1007/978-3-662-12607-3",
+"r": 0
 },
 {
 "a": "Ernst Hairer & Gerhard Wanner",
@@ -1091,7 +1189,9 @@
 "s": "Ordinary differential equations",
 "c": [
 "stiff"
-]
+],
+"u": "https://doi.org/10.1007/978-3-642-05221-7",
+"r": 0
 },
 {
 "a": "Hairer, Lubich & Wanner",
@@ -1100,7 +1200,9 @@
 "c": [
 "ivp",
 "meshfree"
-]
+],
+"u": "https://doi.org/10.1007/978-3-662-05018-7",
+"r": 0
 },
 {
 "a": "John Butcher",
@@ -1109,16 +1211,20 @@
 "c": [
 "ivp",
 "stiff"
-]
+],
+"u": "https://doi.org/10.1002/0470868279",
+"r": 0
 },
 {
 "a": "John Lambert",
-"t": "Numerical Methods for Ordinary Differential Systems",
+"t": "Numerical Methods for Ordinary Differential Systems: The Initial Value Problem",
 "s": "Ordinary differential equations",
 "c": [
 "ivp",
 "stiff"
-]
+],
+"u": "https://doi.org/10.2307/2153266",
+"r": 1
 },
 {
 "a": "Uri Ascher & Linda Petzold",
@@ -1128,7 +1234,9 @@
 "ivp",
 "stiff",
 "bvp"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611971392",
+"r": 0
 },
 {
 "a": "Ascher, Mattheij & Russell",
@@ -1136,7 +1244,9 @@
 "s": "Ordinary differential equations",
 "c": [
 "bvp"
-]
+],
+"u": "https://doi.org/10.1137/1.9781611971231",
+"r": 0
 },
 {
 "a": "Arieh Iserles",
@@ -1147,7 +1257,9 @@
 "stiff",
 "bvp",
 "spectral"
-]
+],
+"u": "https://doi.org/10.1017/cbo9780511995569",
+"r": 0
 },
 {
 "a": "Randall LeVeque",
@@ -1160,7 +1272,9 @@
 "parabolic",
 "elliptic",
 "hyperbolic"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898717839",
+"r": 0
 },
 {
 "a": "John Strikwerda",
@@ -1171,7 +1285,9 @@
 "parabolic",
 "elliptic",
 "hyperbolic"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898717938",
+"r": 0
 },
 {
 "a": "K. W. Morton & D. F. Mayers",
@@ -1182,7 +1298,9 @@
 "parabolic",
 "elliptic",
 "hyperbolic"
-]
+],
+"u": "https://doi.org/10.1017/cbo9780511812248",
+"r": 0
 },
 {
 "a": "G. D. Smith",
@@ -1192,7 +1310,9 @@
 "fd-theory",
 "parabolic",
 "elliptic"
-]
+],
+"u": "https://doi.org/10.1137/1022071",
+"r": 1
 },
 {
 "a": "Robert Richtmyer & K. W. Morton",
@@ -1202,7 +1322,9 @@
 "fd-theory",
 "hyperbolic",
 "shocks"
-]
+],
+"u": "https://doi.org/10.1137/1010073",
+"r": 1
 },
 {
 "a": "J. W. Thomas",
@@ -1211,7 +1333,9 @@
 "c": [
 "fd-theory",
 "hyperbolic"
-]
+],
+"u": "https://doi.org/10.1007/978-1-4899-7278-1",
+"r": 0
 },
 {
 "a": "Gustafsson, Kreiss & Oliger",
@@ -1220,7 +1344,9 @@
 "c": [
 "fd-theory",
 "hyperbolic"
-]
+],
+"u": "https://doi.org/10.1002/9781118548448",
+"r": 0
 },
 {
 "a": "Alfio Quarteroni & Alberto Valli",
@@ -1231,7 +1357,9 @@
 "fem-advanced",
 "bem",
 "meshfree"
-]
+],
+"u": "https://doi.org/10.1007/978-3-540-85268-1",
+"r": 0
 },
 {
 "a": "Willem Hundsdorfer & Jan Verwer",
@@ -1240,7 +1368,9 @@
 "c": [
 "stiff",
 "parabolic"
-]
+],
+"u": "https://doi.org/10.1007/978-3-662-09017-6",
+"r": 0
 },
 {
 "a": "Suhas Patankar",
@@ -1249,7 +1379,9 @@
 "c": [
 "fvm",
 "incompressible"
-]
+],
+"u": "https://doi.org/10.1201/9781482234213",
+"r": 0
 },
 {
 "a": "H. K. Versteeg & W. Malalasekera",
@@ -1260,7 +1392,9 @@
 "incompressible",
 "cfd-practice",
 "verification"
-]
+],
+"u": "https://libcat.library.tamu.edu/Record/in00002232627",
+"r": 0
 },
 {
 "a": "Randall LeVeque",
@@ -1269,7 +1403,9 @@
 "c": [
 "shocks",
 "dg"
-]
+],
+"u": "https://doi.org/10.1017/cbo9780511791253",
+"r": 0
 },
 {
 "a": "Eleuterio Toro",
@@ -1278,7 +1414,9 @@
 "c": [
 "shocks",
 "dg"
-]
+],
+"u": "https://doi.org/10.1007/b79761",
+"r": 0
 },
 {
 "a": "Joel Ferziger & Milovan Perić",
@@ -1290,7 +1428,9 @@
 "cfd-practice",
 "lbm",
 "verification"
-]
+],
+"u": "https://doi.org/10.1007/978-3-319-99693-6",
+"r": 0
 },
 {
 "a": "Charles Hirsch",
@@ -1301,7 +1441,9 @@
 "shocks",
 "lbm",
 "verification"
-]
+],
+"u": "https://doi.org/10.1016/b978-0-7506-6594-0.x5037-1",
+"r": 0
 },
 {
 "a": "John D. Anderson",
@@ -1311,7 +1453,9 @@
 "hyperbolic",
 "incompressible",
 "cfd-practice"
-]
+],
+"u": "https://libcat.library.tamu.edu/Record/in00004813915",
+"r": 0
 },
 {
 "a": "Tannehill, Anderson & Pletcher",
@@ -1320,7 +1464,9 @@
 "c": [
 "parabolic",
 "shocks"
-]
+],
+"u": "https://doi.org/10.1201/b12884",
+"r": 0
 },
 {
 "a": "Moukalled, Mangani & Darwish",
@@ -1329,7 +1475,9 @@
 "c": [
 "fvm",
 "incompressible"
-]
+],
+"u": "https://doi.org/10.1007/978-3-319-16874-6",
+"r": 0
 },
 {
 "a": "Jiri Blazek",
@@ -1339,7 +1487,9 @@
 "fvm",
 "shocks",
 "cfd-practice"
-]
+],
+"u": "https://doi.org/10.1016/c2013-0-19038-1",
+"r": 0
 },
 {
 "a": "David Wilcox",
@@ -1347,7 +1497,9 @@
 "s": "Finite volumes and computational fluid dynamics",
 "c": [
 "cfd-practice"
-]
+],
+"u": "https://bibbase.org/network/publication/wilcox-turbulencemodelingforcfd-2006",
+"r": 0
 },
 {
 "a": "Stephen Pope",
@@ -1355,7 +1507,9 @@
 "s": "Finite volumes and computational fluid dynamics",
 "c": [
 "cfd-practice"
-]
+],
+"u": "https://doi.org/10.1017/cbo9781316179475",
+"r": 0
 },
 {
 "a": "Zienkiewicz, Taylor & Zhu",
@@ -1365,7 +1519,9 @@
 "fem-1d",
 "fem-2d",
 "structures"
-]
+],
+"u": "https://doi.org/10.1016/c2009-0-24909-9",
+"r": 0
 },
 {
 "a": "Thomas J. R. Hughes",
@@ -1376,7 +1532,9 @@
 "fem-2d",
 "structures",
 "fem-advanced"
-]
+],
+"u": "https://doi.org/10.1111/j.1467-8667.1989.tb00025.x",
+"r": 1
 },
 {
 "a": "Klaus-Jürgen Bathe",
@@ -1385,7 +1543,9 @@
 "c": [
 "fem-2d",
 "structures"
-]
+],
+"u": "https://www10.aeccafe.com/book/0133014584/Summary.html",
+"r": 0
 },
 {
 "a": "Gilbert Strang & George Fix",
@@ -1393,7 +1553,9 @@
 "s": "Finite elements",
 "c": [
 "fem-1d"
-]
+],
+"u": "https://doi.org/10.1137/1017062",
+"r": 1
 },
 {
 "a": "Susanne Brenner & Ridgway Scott",
@@ -1403,7 +1565,9 @@
 "fem-1d",
 "fem-2d",
 "fem-advanced"
-]
+],
+"u": "https://doi.org/10.1007/978-1-4757-4338-8",
+"r": 0
 },
 {
 "a": "Philippe Ciarlet",
@@ -1411,7 +1575,9 @@
 "s": "Finite elements",
 "c": [
 "fem-2d"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898719208",
+"r": 0
 },
 {
 "a": "Dietrich Braess",
@@ -1421,7 +1587,9 @@
 "fem-2d",
 "structures",
 "fem-advanced"
-]
+],
+"u": "https://doi.org/10.1017/cbo9780511618635",
+"r": 0
 },
 {
 "a": "Claes Johnson",
@@ -1431,16 +1599,20 @@
 "elliptic",
 "fem-1d",
 "fem-advanced"
-]
+],
+"u": "https://doi.org/10.2307/2008668",
+"r": 1
 },
 {
 "a": "J. N. Reddy",
-"t": "An Introduction to the Finite Element Method",
+"t": "Introduction to the Finite Element Method",
 "s": "Finite elements",
 "c": [
 "fem-1d",
 "structures"
-]
+],
+"u": "https://libcat.library.tamu.edu/Record/in00005504008",
+"r": 0
 },
 {
 "a": "Mats Larson & Fredrik Bengzon",
@@ -1451,7 +1623,9 @@
 "fem-2d",
 "fem-advanced",
 "dg"
-]
+],
+"u": "https://doi.org/10.1007/978-3-642-33287-6",
+"r": 0
 },
 {
 "a": "Jean Donea & Antonio Huerta",
@@ -1461,7 +1635,9 @@
 "incompressible",
 "fem-advanced",
 "meshfree"
-]
+],
+"u": "https://doi.org/10.1002/0470013826",
+"r": 0
 },
 {
 "a": "Howard Elman, David Silvester & Andrew Wathen",
@@ -1474,7 +1650,9 @@
 "fem-2d",
 "fem-advanced",
 "multigrid"
-]
+],
+"u": "https://doi.org/10.1093/acprof:oso/9780199678792.001.0001",
+"r": 0
 },
 {
 "a": "Lloyd N. Trefethen",
@@ -1482,7 +1660,9 @@
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
 "c": [
 "spectral"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898719598",
+"r": 0
 },
 {
 "a": "John P. Boyd",
@@ -1491,7 +1671,9 @@
 "c": [
 "fourier",
 "spectral"
-]
+],
+"u": "https://doi.org/10.1007/978-3-642-83876-7",
+"r": 0
 },
 {
 "a": "Canuto, Hussaini, Quarteroni & Zang",
@@ -1500,7 +1682,9 @@
 "c": [
 "spectral",
 "dg"
-]
+],
+"u": "https://doi.org/10.1007/978-3-540-30726-6",
+"r": 0
 },
 {
 "a": "Jan Hesthaven & Tim Warburton",
@@ -1509,7 +1693,9 @@
 "c": [
 "dg",
 "scale"
-]
+],
+"u": "https://doi.org/10.1007/978-0-387-72067-8",
+"r": 0
 },
 {
 "a": "C. A. Brebbia & J. Dominguez",
@@ -1517,7 +1703,9 @@
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
 "c": [
 "bem"
-]
+],
+"u": "https://doi.org/10.1115/1.2897280",
+"r": 1
 },
 {
 "a": "Gregory Fasshauer",
@@ -1525,7 +1713,9 @@
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
 "c": [
 "meshfree"
-]
+],
+"u": "https://doi.org/10.1142/6437",
+"r": 0
 },
 {
 "a": "Timm Krüger et al.",
@@ -1533,7 +1723,9 @@
 "s": "Spectral, high-order, boundary, meshfree and particle methods",
 "c": [
 "lbm"
-]
+],
+"u": "https://doi.org/10.1007/978-3-319-44649-3",
+"r": 0
 },
 {
 "a": "Briggs, Henson & McCormick",
@@ -1541,7 +1733,9 @@
 "s": "Multilevel, stochastic and verification",
 "c": [
 "multigrid"
-]
+],
+"u": "https://doi.org/10.1137/1.9780898719505",
+"r": 0
 },
 {
 "a": "Trottenberg, Oosterlee & Schüller",
@@ -1549,7 +1743,9 @@
 "s": "Multilevel, stochastic and verification",
 "c": [
 "multigrid"
-]
+],
+"u": "https://doi.org/10.1002/zamm.200390015",
+"r": 1
 },
 {
 "a": "Peter Kloeden & Eckhard Platen",
@@ -1557,7 +1753,9 @@
 "s": "Multilevel, stochastic and verification",
 "c": [
 "montecarlo"
-]
+],
+"u": "https://doi.org/10.1007/978-3-662-12616-5",
+"r": 0
 },
 {
 "a": "Patrick Roache",
@@ -1566,7 +1764,9 @@
 "c": [
 "cfd-practice",
 "verification"
-]
+],
+"u": "https://libcat.library.tamu.edu/Record/in00001629481",
+"r": 0
 }
 ]
 }

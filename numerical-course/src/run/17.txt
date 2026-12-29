@@ -1,0 +1,28 @@
+@@
+import numpy as np
+alpha, dx, dt = 0.04, 1.0, 10.0
+u = np.array([0., 100, 100, 100, 0])
+#---
+r = alpha*dt/dx**2
+print("r =", r)
+for n in range(1, 5):
+    u[1:-1] = u[1:-1] + r*(u[:-2] - 2*u[1:-1] + u[2:])
+    print(f"t={n*dt:.0f} s ", u.round(2)); plot(np.arange(5), u, f"{n*dt:.0f} s")
+@@
+import numpy as np
+r = 0.75
+u = np.array([0., 0, 1, 0, 0])
+#---
+for n in range(1, 5):
+    u[1:-1] = u[1:-1] + r*(u[:-2] - 2*u[1:-1] + u[2:])
+    print(n, u.round(4)); plot(np.arange(5), u, f"step {n}")
+print(f"factor of the highest mode {1 - 4*r*np.sin(3*np.pi/8)**2:.4f}")
+@@
+import numpy as np
+n = 4; dx = 1/n; dt = 0.0625
+#---
+x = np.linspace(0, 1, n + 1); u = np.sin(np.pi*x); r = dt/dx**2; m = n - 1
+T = 2*np.eye(m) - np.eye(m, k=1) - np.eye(m, k=-1)
+new = np.linalg.solve(np.eye(m) + r/2*T, (np.eye(m) - r/2*T) @ u[1:-1])
+print("r =", r, " U =", new.round(5))
+print(f"exact middle value {np.exp(-np.pi**2*dt):.5f}, error {new[m//2] - np.exp(-np.pi**2*dt):.4f}")

@@ -1,0 +1,35 @@
+@@
+import numpy as np
+P = np.array([[0., 0], [1, 0], [1, 1], [0, 1]])     # corners, anticlockwise
+#---
+A, B = P, np.roll(P, -1, 0); M = (A + B)/2; L = np.hypot(*(B - A).T)
+print(f"G11 = {L[0]/(2*np.pi)*(1 - np.log(L[0]/2)):.5f}")
+def angle(m, a, b):
+    u, v = a - m, b - m
+    return np.arctan2(u[0]*v[1] - u[1]*v[0], u @ v)
+H = np.array([.5 if j == 0 else -angle(M[0], A[j], B[j])/(2*np.pi) for j in range(4)])
+print("row of H", H.round(5), f" sum {H.sum():.1e}")
+@@
+import numpy as np
+m = 1                                 # elements per side: try 8
+#---
+t = np.arange(m)/m; o = 0*t
+P = np.r_[np.c_[t, o], np.c_[o+1, t], np.c_[1-t, o+1], np.c_[o, 1-t]]
+A, B = P, np.roll(P, -1, 0); M = (A + B)/2; d = B - A; L = np.hypot(*d.T); nn = np.c_[d[:, 1], -d[:, 0]]/L[:, None]
+g, w = np.polynomial.legendre.leggauss(8)
+R = (M[:, None] + d[:, None]/2*g[None, :, None])[None] - M[:, None, None]; r2 = (R**2).sum(-1)
+G = -(np.log(r2) @ w)/(4*np.pi)*L/2; H = -((R*nn[None, :, None]).sum(-1)/(2*np.pi*r2) @ w)*L/2
+i = np.arange(4*m); G[i, i] = L/(2*np.pi)*(1 - np.log(L/2)); H[i, i] = .5
+side = np.repeat([0, 1, 2, 3], m); given_u = side % 2 == 1; u = np.where(side == 1, 100., 0.)
+s = np.linalg.solve(np.where(given_u, -G, H), np.where(given_u, -H, G) @ u)
+U, q = np.where(given_u, u, s), np.where(given_u, s, 0)
+for k, name in enumerate(("bottom", "right", "top", "left")):
+    print(f"{name:7s} u={U[side == k].mean():7.2f}  q={q[side == k].mean():8.2f}")
+print("exact flux on the right: 100")
+@@
+n = 100
+#---
+fem, bem = n**3, 6*n*n
+print(f"FEM: {fem:.0e} unknowns, {27*fem*12/1e9:.2f} GB")
+print(f"BEM: {bem:.0e} unknowns, {bem**2*8/1e9:.0f} GB real, {bem**2*16/1e9:.0f} GB complex")
+print(f"{fem/bem:.0f} times fewer unknowns, {bem**2*8/(27*fem*12):.0f} times more memory")

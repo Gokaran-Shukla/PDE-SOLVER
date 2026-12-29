@@ -74,7 +74,7 @@ window.lab=lab;
 const L=(k,o)=>LABS[k]=o,pw=v=>pow(10,v).toExponential(1);
 // Tridiagonal solve
 const tri=(a,b,c,d)=>{const n=b.length,C=[],D=[];for(let i=0;i<n;i++){const m=b[i]-(i?a[i]*C[i-1]:0);C[i]=c[i]/m;D[i]=(d[i]-(i?a[i]*D[i-1]:0))/m}for(let i=n-2;i>=0;i--)D[i]-=C[i]*D[i+1];return D};
-Object.assign(window,{labKit:{range,lin,tri,f3,pw,L,field,COL,RAMP}});
+Object.assign(window,{labKit:{plot,range,lin,tri,f3,pw,L,field,COL,RAMP}});
 
 L('float',{t:'Truncation against rounding',s:'Error of the central difference for the derivative of sin x at x = 1. Move the step size and find the bottom of the valley.',c:[['h','Step h',-14,0,.1,-5,pw]],d(p,A){
   const E=h=>max(abs((sin(1+h)-sin(1-h))/(2*h)-cos(1)),1e-17),X=lin(-14,0,141).map(v=>pow(10,v)),h=pow(10,p.h);

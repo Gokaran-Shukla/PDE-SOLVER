@@ -56,7 +56,7 @@ def pcg(A, b, Msolve=lambda r: r, tol=1e-8, maxit=5000):
     return x, maxit
 
 for N in (32, 64, 128):
-    T = sp.diags([-1, 2, -1], [-1, 0, 1], shape=(N, N))
+    T = sp.diags([-1., 2., -1.], [-1, 0, 1], shape=(N, N))
     A = sp.csc_matrix(sp.kronsum(T, T)); b = np.random.default_rng(0).random(N*N)
     w = 2 / (1 + np.sin(np.pi / (N + 1))); D = A.diagonal()      # SSOR preconditioner
     L = sla.splu(sp.csc_matrix(sp.tril(A, -1) + sp.diags(D / w)),

@@ -1,0 +1,29 @@
+@@
+import numpy as np
+e = np.array([0., 1, 2, 1, 0]); h = 0.25     # error of the current guess
+#---
+r = np.zeros(5); r[1:-1] = -(2*e[1:-1] - e[:-2] - e[2:])/h**2
+rc = (r[1] + 2*r[2] + r[3])/4                # full weighting
+ec = rc*(2*h)**2/2                           # one coarse unknown
+corr = np.array([0, ec/2, ec, ec/2, 0])      # linear interpolation
+print("residual", r[1:-1], " restricted", rc, " coarse solution", ec)
+print("new error", (e + corr)[1:-1])
+@@
+import math
+n, tol, factor = 256, 1e-6, 0.1
+#---
+cycle = 6/(1 - 1/8)
+mg = cycle*math.ceil(round(math.log(tol)/math.log(factor), 9))
+rate = -2*math.log(math.cos(math.pi/(n + 1)))
+gs = math.log(1/tol)/rate
+print(f"one V-cycle costs {cycle:.2f} sweeps, multigrid needs {mg:.0f}")
+print(f"Gauss-Seidel: -ln rho = {rate:.3e}, {gs:.0f} sweeps, {gs/mg:.0f} times more")
+@@
+left_end, right_start = 0.6, 0.4             # subdomains (0, 0.6) and (0.4, 1)
+#---
+a = 0.0; old = left_end - a
+for k in range(1, 9):
+    b = a*right_start/left_end               # left problem, read at 0.4
+    a = b + (1 - b)*(left_end - right_start)/(1 - right_start)
+    err = left_end - a
+    print(f"{k}  value at 0.6: {a:.4f}  error factor {err/old:.4f}"); old = err

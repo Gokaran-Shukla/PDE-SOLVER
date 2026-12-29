@@ -1,0 +1,49 @@
+@@
+import math
+f = lambda t, y: y - t*t + 1
+t, y, h = 0.0, 0.5, 0.2
+#---
+k1 = f(t, y)
+k2 = f(t + h/2, y + h/2*k1)
+k3 = f(t + h/2, y + h/2*k2)
+k4 = f(t + h, y + h*k3)
+y1 = y + h/6*(k1 + 2*k2 + 2*k3 + k4)
+exact = (t + h + 1)**2 - .5*math.exp(t + h)
+print(f"k1={k1:.4f}  k2={k2:.4f}  k3={k3:.4f}  k4={k4:.5f}")
+print(f"y1={y1:.7f}  exact={exact:.7f}  error={abs(y1 - exact):.1e}")
+@@
+import numpy as np
+f = lambda t, y: y - t*t + 1
+exact = lambda t: (t + 1)**2 - .5*np.exp(t)
+#---
+def euler(t, y, h): return y + h*f(t, y)
+def heun(t, y, h):
+    k = f(t, y); return y + h/2*(k + f(t + h, y + h*k))
+def rk4(t, y, h):
+    a = f(t, y); b = f(t + h/2, y + h/2*a); c = f(t + h/2, y + h/2*b)
+    return y + h/6*(a + 2*b + 2*c + f(t + h, y + h*c))
+def run(step, n):
+    y = [0.5]
+    for i in range(n): y.append(step(i/n, y[-1], 1/n))
+    return np.array(y)
+t = np.linspace(0, 1, 6)
+for name, s in (("Euler", euler), ("Heun", heun), ("RK4", rk4)):
+    e = [abs(run(s, n)[-1] - exact(1)) for n in (5, 10, 20)]
+    print(f"{name:6s}", run(s, 5).round(6), " errors", " ".join(f"{v:.2e}" for v in e), f" last ratio {e[1]/e[2]:.1f}")
+    plot(t, run(s, 5), name)
+print("exact ", exact(t).round(6)); plot(t, exact(t), "exact")
+@@
+import numpy as np
+x, v, h = 1.0, 0.0, 0.5
+#---
+for i in range(1, 4):
+    v -= h/2*x
+    x += h*v
+    v -= h/2*x
+    print(f"t={i*h:.1f}  x={x:.6f}  v={v:.6f}  energy={.5*(x*x + v*v):.6f}")
+print(f"Euler's energy after three steps {.5*(1 + h*h)**3:.4f}")
+X, V, E = [1.0], [0.0], []            # a long run: the energy stays in a band
+for i in range(200):
+    w = V[-1] - h/2*X[-1]; X.append(X[-1] + h*w); V.append(w - h/2*X[-1])
+E = .5*(np.array(X)**2 + np.array(V)**2)
+plot(h*np.arange(201), E, "energy of velocity Verlet")

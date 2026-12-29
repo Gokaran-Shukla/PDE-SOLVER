@@ -1,0 +1,41 @@
+@@
+import numpy as np
+u0 = lambda x: np.clip(1 - x, 0, 1)
+#---
+x = np.linspace(-1, 3, 4001)
+tb = -1/np.gradient(u0(x), x).min()
+print(f"breaking time {tb:.3f}")
+speed = .5*(1 + 0)
+print(f"shock at t=3: x = {1 + speed*(3 - tb):.3f}")
+for t in (0.0, 0.5, 1.0): plot((x + u0(x)*t)[::40], u0(x)[::40], f"t = {t}")
+@@
+import numpy as np
+c = 0.25                              # dt/dx
+U = np.array([2., 2, 2, 0, 0, 0])
+#---
+f = lambda u: u*u/2
+def flux(l, r):
+    if l <= r: return 0. if l <= 0 <= r else min(f(l), f(r))
+    return max(f(l), f(r))
+for n in range(1, 5):
+    V = np.r_[2., U, 0.]
+    F = np.array([flux(V[i], V[i+1]) for i in range(len(V) - 1)])
+    U = U - c*np.diff(F)
+    print(n, U.round(4), " total", U.sum().round(4)); plot(np.arange(1, 7), U, f"step {n}")
+@@
+a, b, c = 1.0, 2.0, 5.0               # three neighbouring cell averages
+#---
+r = (b - a)/(c - b)
+limiters = {"minmod": max(0, min(1, r)), "van Leer": (r + abs(r))/(1 + abs(r)),
+            "superbee": max(0, min(2*r, 1), min(r, 2)), "central": 1.0}
+print(f"r = {r:.4f}")
+for name, psi in limiters.items():
+    print(f"{name:9s} psi={psi:.4f}  face value {b + psi*(c - b)/2:.3f}")
+@@
+g, M = 1.4, 2.0
+#---
+p = 1 + 2*g/(g + 1)*(M*M - 1)
+rho = (g + 1)*M*M/((g - 1)*M*M + 2)
+M2 = ((1 + (g - 1)/2*M*M)/(g*M*M - (g - 1)/2))**.5
+print(f"pressure ratio {p:.3f}, density ratio {rho:.4f}, downstream Mach number {M2:.4f}")
+print(f"temperature ratio {p/rho:.4f}")

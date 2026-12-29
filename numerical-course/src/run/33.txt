@@ -1,0 +1,36 @@
+@@
+import numpy as np
+x = np.array([.1, .4, .7, .9]); f = lambda x: np.sqrt(1 - x*x)
+#---
+y = f(x); se = y.std(ddof=1)/len(y)**.5
+print("values", y.round(4), f" mean {y.mean():.4f}, standard error {se:.4f}")
+print(f"95% interval {y.mean():.3f} +/- {3.182*se:.3f}")
+sigma = np.sqrt(2/3 - (np.pi/4)**2)
+print(f"sigma {sigma:.4f}, samples needed {(1.96*sigma/5e-5)**2/1e6:.0f} million")
+rng = np.random.default_rng(0); N = 10**6; y = f(rng.random(N))
+print(f"with a million samples: {y.mean():.5f} +/- {1.96*y.std()/N**.5:.5f}, exact {np.pi/4:.5f}")
+@@
+import numpy as np
+mu, s, dt = 0.1, 0.2, 0.25
+Z = np.array([.5, -1, .8, .2])
+#---
+em = mi = 100.0; path = [em]
+for n, z in enumerate(Z, 1):
+    dW = np.sqrt(dt)*z
+    em += mu*em*dt + s*em*dW
+    mi += mu*mi*dt + s*mi*dW + .5*s*s*mi*(dW**2 - dt)
+    path.append(em); print(f"{n}  Euler-Maruyama {em:.4f}  Milstein {mi:.4f}")
+print(f"exact {100*np.exp((mu - s*s/2)*1 + s*np.sqrt(dt)*Z.sum()):.4f}")
+plot(dt*np.arange(5), path, "Euler-Maruyama", kind="both")
+@@
+import numpy as np
+start, end, walks = 2, 5, 2400
+#---
+rng = np.random.default_rng(1)
+x = np.full(walks, start); steps = 0
+while ((x > 0) & (x < end)).any():
+    inside = (x > 0) & (x < end); steps += inside.sum()
+    x[inside] += rng.choice([-1, 1], inside.sum())
+v = 100.0*(x == end)
+print(f"expected {100*start/end:.1f}, sigma {100*np.sqrt(.4*.6):.1f}")
+print(f"estimate {v.mean():.2f} +/- {v.std()/walks**.5:.2f}, average walk {steps/walks:.2f} steps")
